@@ -342,22 +342,15 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         }
     }
 
-    let _readReplyBatchKey = '';
+    let _replyBatchKey = '';
     if (!isBackground) {
         isGenerating = true;
-        // 在前台聊天页里触发的这轮回复：整轮（含拆条延迟落地的后续气泡）都算已读，
-        // 用户中途返回列表也不会给这轮回复累计未读/弹顶栏通知。
-        const _roomEl = document.getElementById('chat-room-screen');
-        const _roomVisible = !!(_roomEl && _roomEl.classList.contains('active'));
-        const _cView = (window.CMode && typeof window.CMode.isViewingChat === 'function')
-            ? window.CMode.isViewingChat(chatId) : null;
-        const _sameChat = chatId === currentChatId && chatType === currentChatType;
-        const _viewingAtStart = (_cView !== null) ? (_cView === true && _sameChat) : (_sameChat && _roomVisible);
-        if (_viewingAtStart) {
-            _readReplyBatchKey = chatType + ':' + chatId;
-            window.__mieReadReplyBatches = window.__mieReadReplyBatches || new Set();
-            window.__mieReadReplyBatches.add(_readReplyBatchKey);
-        }
+        // 前台触发的这轮回复先登记为「进行中的回复批次」：只有用户真正在聊天页里看到第一条
+        // 角色回复气泡时（addMessageBubble 里判断），才把整轮标成已读，后续拆条延迟气泡不再
+        // 涨未读/弹通知。若用户在回复落地前就离开聊天页，这轮不预设已读，回复照常累计未读+通知。
+        _replyBatchKey = chatType + ':' + chatId;
+        window.__mieActiveReplyBatches = window.__mieActiveReplyBatches || new Set();
+        window.__mieActiveReplyBatches.add(_replyBatchKey);
         if (typeof getReplyBtn !== 'undefined' && getReplyBtn) getReplyBtn.disabled = true;
         if (typeof regenerateBtn !== 'undefined' && regenerateBtn) regenerateBtn.disabled = true;
         const typingName = chatType === 'private' ? (chat.remarkName || chat.name || '') : (chat.name || '');
@@ -1529,7 +1522,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                     await _mirrorTurn.beforeReplyRender();
                 } catch (mirrorErr) { console.warn('[镜像输入框] 兼容模式解析失败', mirrorErr); }
             }
-            await handleAiReplyContent(_utFinal, chat, chatId, chatType, isBackground, (_utRes && _utRes.fullReasoning) || '');
+            await handleAiReplyContent(_utFinal, chat, chatId, chatType, isBackground, (_utRes && _utRes.fullReasoning) || '', _mirrorTurn);
             if (_mirrorTurn) { try { _mirrorTurn.afterReplyRender(); } catch (mirrorErr) { console.warn('[镜像输入框] 轨迹保存失败', mirrorErr); } }
             notifyAltChatActivity(chat, chatType);
             return;
@@ -1623,7 +1616,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                     await _mirrorTurn.beforeReplyRender();
                 } catch (mirrorErr) { console.warn('[镜像输入框] 兼容模式解析失败', mirrorErr); }
             }
-            await handleAiReplyContent(fullResponse, chat, chatId, chatType, isBackground, nativeReasoning);
+            await handleAiReplyContent(fullResponse, chat, chatId, chatType, isBackground, nativeReasoning, _mirrorTurn);
             if (_mirrorTurn) { try { _mirrorTurn.afterReplyRender(); } catch (mirrorErr) { console.warn('[镜像输入框] 轨迹保存失败', mirrorErr); } }
             notifyAltChatActivity(chat, chatType);
         }
@@ -1635,10 +1628,18 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         } else if (!isBackground) showApiError(error);
         else console.error("Background Auto-Reply Error:", error);
     } finally {
-        if (_readReplyBatchKey && window.__mieReadReplyBatches) {
-            window.__mieReadReplyBatches.delete(_readReplyBatchKey);
-            if (!window.__mieReadReplyBatches.size) {
-                try { delete window.__mieReadReplyBatches; } catch (e) { /* ignore */ }
+        if (_replyBatchKey) {
+            if (window.__mieActiveReplyBatches) {
+                window.__mieActiveReplyBatches.delete(_replyBatchKey);
+                if (!window.__mieActiveReplyBatches.size) {
+                    try { delete window.__mieActiveReplyBatches; } catch (e) { /* ignore */ }
+                }
+            }
+            if (window.__mieReadReplyBatches) {
+                window.__mieReadReplyBatches.delete(_replyBatchKey);
+                if (!window.__mieReadReplyBatches.size) {
+                    try { delete window.__mieReadReplyBatches; } catch (e) { /* ignore */ }
+                }
             }
         }
         if (_abortCtrl && activeReplyAbortController === _abortCtrl) activeReplyAbortController = null;
@@ -1787,7 +1788,7 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
     if (mirrorTurn) {
         try { await mirrorTurn.beforeReplyRender(); } catch (mirrorErr) { console.warn('[镜像输入框] 流式收尾失败', mirrorErr); }
     }
-    await handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground, fullReasoning);
+    await handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground, fullReasoning, mirrorTurn);
     if (mirrorTurn) { try { mirrorTurn.afterReplyRender(); } catch (mirrorErr) { console.warn('[镜像输入框] 轨迹保存失败', mirrorErr); } }
     notifyAltChatActivity(chat, targetChatType);
     return { empty: false, fullResponse, fullReasoning };
@@ -2104,7 +2105,7 @@ function pruneThinkingMsgs(chat) {
     if (idsToRemove.size > 0) chat.history = chat.history.filter(m => !idsToRemove.has(m.id));
 }
 
-async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground = false, nativeReasoning = "") {
+async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground = false, nativeReasoning = "", mirrorTurn = null) {
     /* 生成途中被删好友：这一轮还没落地的回复直接作废，不能事后再冒出来 */
     if (targetChatType === 'private' && chat && chat.friendRemoved) {
         if (typeof endThoughtPending === 'function') { try { endThoughtPending(targetChatId, targetChatType); } catch (e) { } }
@@ -2427,6 +2428,12 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
         let remainingMessages = [];
 
         for (const item of messagesToProcess) {
+            if (targetChatType === 'group' && window.GroupActivities && typeof window.GroupActivities.consumeAiMarkers === 'function') {
+                try {
+                    item.content = window.GroupActivities.consumeAiMarkers(chat, item.content);
+                    if (!String(item.content || '').trim()) continue;
+                } catch (e) { /* ignore */ }
+            }
             const content = item.content.trim();
             momentPostWithImageMatch = content.match(momentPostWithImageRegex);
             momentPostMatch = content.match(momentPostRegex);
@@ -2602,6 +2609,7 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
         }
 
         let firstMessageProcessed = false;
+        let mirrorBubbleIndex = 0;
 
         for (const item of messages) {
             // 拍一拍（仅 WECHAT 模式）：[拍一拍后缀:xxx] 改自己被拍后缀；[拍一拍] 回拍对方
@@ -3043,6 +3051,11 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
             }
 
             if (targetChatType === 'private') {
+                // 镜像输入框：每出一条普通文字气泡，等输入框把对应的那次 send 演完再出现
+                if (mirrorTurn && item.type === 'text' && unwrapAiMsgWrapper(item.content)) {
+                    try { await mirrorTurn.waitForSend(mirrorBubbleIndex); } catch (e) { /* ignore */ }
+                    mirrorBubbleIndex++;
+                }
                 const character = chat;
                 const myName = character.myName;
 

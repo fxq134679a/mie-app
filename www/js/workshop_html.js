@@ -82,6 +82,13 @@ function injectWorkshopHTML() {
     /* 收起时把内层的上下内边距也收掉：0fr 只能压到内容 0 高，padding 仍会漏出一条 */
     #drawing-workshop-screen .ws-section:not(.open) > .ws-fold > div { padding-top: 0 !important; padding-bottom: 0 !important; }
 
+    /* 提示词扩写关闭时：隐藏折叠箭头，下面的扩写设置不可展开 */
+    #drawing-workshop-screen #workshop-llm-section:not(.llm-enabled) .ws-fold-head { cursor: default; }
+    #drawing-workshop-screen #workshop-llm-section:not(.llm-enabled) .ws-fold-head:active { background: transparent; }
+    #drawing-workshop-screen #workshop-llm-section:not(.llm-enabled) .ws-chev { display: none; }
+    #drawing-workshop-screen #workshop-llm-section:not(.llm-enabled) > .ws-fold { grid-template-rows: 0fr !important; }
+    #drawing-workshop-screen #workshop-llm-section:not(.llm-enabled) > .ws-fold > div { padding-top: 0 !important; padding-bottom: 0 !important; }
+
     /* 卡片内部的小折叠（造型等） */
     #drawing-workshop-screen .ws-subfold {
         display: grid; grid-template-rows: 0fr;
@@ -588,9 +595,15 @@ function injectWorkshopHTML() {
         <div class="ws-section" id="workshop-llm-section" data-fold="llm">
             <div class="ws-sec-head ws-fold-head" data-fold-toggle>
                 <div class="ws-sec-title">提示词扩写</div>
-                <span class="ws-chev"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="8" viewBox="0 0 12 8" fill="none"><path d="M1.5 1.5L6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label class="kkt-switch kkt-switch-small" data-no-fold onclick="event.stopPropagation()">
+                        <input type="checkbox" id="workshop-llm-expansion-enabled">
+                        <span class="kkt-slider"></span>
+                    </label>
+                    <span class="ws-chev"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="8" viewBox="0 0 12 8" fill="none"><path d="M1.5 1.5L6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                </div>
             </div>
-            <div class="ws-fold">
+            <div class="ws-fold" id="workshop-llm-settings-fold">
                 <div>
                     <div class="ws-row">
                         <div class="ws-label">独立 API 配置</div>

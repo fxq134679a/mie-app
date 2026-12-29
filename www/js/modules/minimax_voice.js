@@ -25,7 +25,7 @@
         { host: 'https://api.minimax.io', group: false }
     ];
     const MM_AUTH_CODES = [1004, 2049, 2057];
-    const MM_MODEL_FALLBACKS = ['speech-2.8-hd', 'speech-2.8-turbo', 'speech-2.6-hd', 'speech-2.6-turbo', 'speech-2.5-hd-preview', 'speech-2.5-turbo-preview'];
+    const MM_MODEL_FALLBACKS = ['speech-2.8-hd', 'speech-2.8-turbo', 'speech-2.6-hd', 'speech-2.6-turbo', 'speech-02-hd', 'speech-02-turbo', 'speech-01-hd', 'speech-01-turbo', 'speech-2.5-hd-preview', 'speech-2.5-turbo-preview'];
     function cleanMinimaxKey(v) {
         let s = String(v == null ? '' : v).trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
         s = s.replace(/^(?:Authorization\s*[:：]\s*)?Bearer\s+/i, '').trim();
@@ -1119,7 +1119,7 @@
     async function fetchMinimaxModels() {
         const cfg = voiceCfgFromUI();
         if (!cfg.apiKey) throw new Error('请先填写 API Key');
-        if (!cfg.groupId) throw new Error('请先填写 Group ID');
+        // Group ID 不再强制：新版国内站点 api.minimax.cn 免 Group ID，只有旧版/国际站候选才需要
         const paths = ['/v1/models', '/v1/model/list', '/v1/get_model_list'];
         let last = null;
         for (const p of paths) {
@@ -1141,13 +1141,15 @@
                 /* /v1/models 可能混着文本/视频模型，只保留语音合成相关模型 */
                 if (/^speech[-_]/i.test(m.id) || /\b(tts|voice|audio|speech)\b/i.test(m.id + ' ' + m.note)) out.push(m);
             });
-            return { models: out, connected: true, host: res.host };
+            /* 有的站点 /v1/models 只返回文本模型：继续试下一个路径，不把空列表当成最终结果 */
+            if (out.length) return { models: out, connected: true, host: res.host };
         }
         if (last && last.authFailed) throw new Error(mmExplainError(last));
-        /* 模型列表接口不可用时，用「查询音色」接口确认 Key 和区域是对的 */
+        /* MiniMax 没有稳定公开的语音模型列表接口：用「查询音色」接口确认 Key 和站点可用后，
+           回退到官方内置语音模型列表，避免连上了却提示「未找到任何模型」 */
         try {
             await fetchMinimaxVoices();
-            return { models: [], connected: true, host: cfg.apiHost || '' };
+            return { models: MM_MODEL_FALLBACKS.slice(), connected: true, host: cfg.apiHost || '', builtin: true };
         } catch (e2) {
             throw new Error(e2.message || mmExplainError(last, '拉取失败'));
         }
@@ -1179,8 +1181,11 @@
             }
         } catch (e) {
             const msg = e.message || '拉取失败';
-            setModelSelectPlaceholder('拉取失败');
-            if (!opts.silent) showToast(msg);
+            /* 展开设置页时的静默刷新失败不要清掉已有模型下拉，只有手动点拉取才显示失败 */
+            if (!opts.silent) {
+                setModelSelectPlaceholder('拉取失败');
+                showToast(msg);
+            }
         }
         if (btn) { btn.classList.remove('loading'); btn.disabled = false; }
     }
@@ -1229,7 +1234,7 @@
                 const group = mmHead.closest('.kkt-collapsible');
                 if (!group || !group.classList.contains('collapsed')) return;
                 const liveCfg = voiceCfgFromUI();
-                if (!liveCfg.apiKey || !liveCfg.groupId) return;
+                if (!liveCfg.apiKey) return;
                 pullVoiceModels(document.getElementById('minimax-model-pull'), { silent: true });
             });
         }
@@ -1402,12 +1407,11 @@
         } catch (e) { return null; }
     }
 
-    /* 拉取 MiniMax 音色列表：POST /v1/get_voice（voice_type=all），走国内版域名并带 GroupId */
+    /* 拉取 MiniMax 音色列表：POST /v1/get_voice（voice_type=all）；候选站点与 GroupId 由 mmRequest 统一处理 */
     async function fetchMinimaxVoices() {
         const cfg = voiceCfgFromUI();
         if (!cfg.apiKey) throw new Error('请先填写 API Key');
-        if (!cfg.groupId) throw new Error('请先填写 Group ID');
-        const res = await mmRequest('/v1/get_voice' + mmQuery(cfg), {
+        const res = await mmRequest('/v1/get_voice', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
             body: JSON.stringify({ voice_type: 'all' })

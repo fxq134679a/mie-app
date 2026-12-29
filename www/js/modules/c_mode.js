@@ -314,6 +314,10 @@
             };
         if ((m = raw.match(/\[(.*?)邀请(.*?)加入了群聊\]/)))
             return { who: 'sys', text: m[1] + '邀请' + m[2] + '加入了群聊' };
+        if ((m = raw.match(/\[(.*?)邀请了(.*?)进入了群聊\]/)))
+            return { who: 'sys', text: m[1] + '邀请了' + m[2] + '进入了群聊' };
+        if ((m = raw.match(/\[(.*?)已将(.*?)移出了群聊\]/)))
+            return { who: 'sys', text: m[1] + '已将' + m[2] + '移出了群聊' };
         if ((m = raw.match(/\[(.*?)修改群名为[：:](.*?)\]/)))
             return { who: 'sys', text: m[1] + '修改群名为“' + m[2] + '”' };
         // 角色更新状态：和 A/B 一致，只更新状态，不显示成普通聊天气泡
@@ -325,6 +329,14 @@
                 : { who: 'hide', text: '' };
         }
         if (C_INVISIBLE_RE.test(raw)) return { who: 'hide', text: '' };
+
+        // 群投票 / 群接龙卡片
+        if (msg.type === 'group-poll' && msg.poll) {
+            return { who: msg.role === 'user' ? 'me' : 'ai', text: '', activity: msg };
+        }
+        if (msg.type === 'group-solitaire' && msg.solitaire) {
+            return { who: msg.role === 'user' ? 'me' : 'ai', text: '', activity: msg };
+        }
 
         // 角色点外卖 / 下单：[A为B下单了：配送方式|金额|商品清单] → 渲染外卖卡片（不显示原始指令）
         if ((m = raw.match(/\[(.*?)为(.*?)下单了[：:](.*?)\|(.*?)\|(.*?)\]/))) {
@@ -596,6 +608,7 @@
                 </header>
                 <div class="c-block-tip" id="c-block-tip" style="display:none"></div>
                 <div class="mg-pill" id="mg-pill-c" style="display:none"></div>
+                <div class="c-group-notice" id="c-group-notice" style="display:none"></div>
                 <div id="c-list"></div>
                 <footer class="c-foot">
                     <button class="c-btn" id="c-voice" title="语音">${IC.wave}</button>
@@ -821,6 +834,9 @@
         // 点自己这侧的头像＝催 TA 回一句（原来放在右上角菜单里的「让 TA 回复」）
         app.querySelector('#c-list').addEventListener('click', (e) => {
             if (e.target.closest('.c-av.me')) cTrigger();
+        });
+        app.querySelector('#c-group-notice').addEventListener('click', (e) => {
+            if (e.target.closest('.c-gnotice-head')) cToggleGroupNotice();
         });
         // 拍一拍（仅 WECHAT 模式）：单击角色头像打开资料卡，双击仍是「我拍了拍 TA」。
         // 单击延迟 260ms 等第二下：第二下在双击窗口内就取消打开资料卡、改拍一拍。
@@ -1624,8 +1640,8 @@
         const isTransferMessage = /\[.*?给你转账：.*?\]|\[.*?的转账：.*?\]|\[.*?向.*?转账：.*?\]/.test(msg.content);
         const isGiftMessage = /\[.*?送来的礼物：.*?\]|\[.*?向.*?送来了礼物：.*?\]/.test(msg.content);
         const invisibleRegex = chat.showStatusUpdateMsg
-            ? /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/
-            : /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
+            ? /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/
+            : /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
         const isInvisibleMessage = invisibleRegex.test(msg.content || '');
         const isWithdrawn = !!msg.isWithdrawn;
         const canEditText = !isImageRecognitionMsg && !isVoiceMessage && !isStickerMessage && !isPhotoVideoMessage && !isTransferMessage && !isGiftMessage && !isInvisibleMessage;
@@ -3965,6 +3981,8 @@
         'voice-message-btn': () => setVoiceMode(true),
         'song-btn': () => cSongRequest(),
         'chat-game-btn': () => { if (window.ChatMagic && typeof window.ChatMagic.openGames === 'function') window.ChatMagic.openGames(); },   // 魔法：打开顶部魔法抽屉（小小魔法）
+        'group-poll-btn': () => { if (window.GroupActivities) window.GroupActivities.openPollCreator(); else cToast('群投票模块未加载'); },
+        'group-solitaire-btn': () => { if (window.GroupActivities) window.GroupActivities.openSolitaireCreator(); else cToast('群接龙模块未加载'); },
         'chat-nursery-btn': () => {
             if (window.CrabNursery && typeof window.CrabNursery.open === 'function') window.CrabNursery.open(currentChatId, currentChatType);
             else window.dispatchEvent(new CustomEvent('mie:nursery-open', { detail: { chatId: currentChatId, chatType: currentChatType } }));
@@ -3982,7 +4000,13 @@
         const order = (cfg && Array.isArray(cfg.order)) ? cfg.order : [];
         const hidden = (cfg && Array.isArray(cfg.hidden)) ? cfg.hidden : [];
         const map = {};
-        nodes.forEach(n => { if (n.id && n.id !== 'chat-nursery-btn' && !map[n.id] && n.dataset.panelRule !== 'hide') map[n.id] = n; });
+        nodes.forEach(n => {
+            if (!n.id || n.id === 'chat-nursery-btn' || map[n.id]) return;
+            const groupOnly = n.id === 'group-poll-btn' || n.id === 'group-solitaire-btn' || n.id === 'group-voice-btn';
+            if (groupOnly && currentChatType !== 'group') return;
+            if (n.dataset.panelRule === 'hide' && !groupOnly) return;
+            map[n.id] = n;
+        });
         let ids = order.filter(id => map[id] && hidden.indexOf(id) < 0);
         Object.keys(map).forEach(id => { if (ids.indexOf(id) < 0 && hidden.indexOf(id) < 0) ids.push(id); });
         // 红包在 C 模式一直发得出去，管理页里藏了也留着；点歌（海绵音乐）同
@@ -4424,12 +4448,9 @@
                 '<button type="button" class="c-gs-minibtn" data-act="cgs-model-fetch">拉取</button></div>';
         }
         featHtml += cgsSwitchRow('开启允许群内私聊', !!g.allowGossip, 'allowGossip') +
-            cgsSwitchRow('群语音通话', !!g.groupVoiceEnabled, 'groupVoiceEnabled');
-        if (g.groupVoiceEnabled) {
-            featHtml += cgsSwitchRow('自动语音', !!g.groupAutoVoice, 'groupAutoVoice') +
-                cgsSwitchRow('我的语音', !!g.groupUserVoiceEnabled, 'groupUserVoiceEnabled');
-        }
-                featHtml += '</div>';
+            cgsSwitchRow('自动语音', !!g.groupAutoVoice, 'groupAutoVoice') +
+            cgsSwitchRow('我的语音', g.groupUserVoiceEnabled !== false, 'groupUserVoiceEnabled') +
+            '</div>';
 
         // —— 聊天与显示 ——
         const themeList = (typeof colorThemes !== 'undefined' && colorThemes) ? Object.keys(colorThemes).map(k => [k, colorThemes[k].name || k]) : [['white_pink', '白/粉']];
@@ -4739,9 +4760,17 @@
             onOk: body => {
                 const on = body.querySelector('#c-gs-notice-en').dataset.on === '1';
                 const ta = body.querySelector('#c-gs-notice-ta');
+                const oldShow = !!g.showNotice;
+                const oldText = String(g.notice || '').trim();
                 g.showNotice = on;
                 g.notice = ta ? ta.value.trim() : '';
+                if (on && g.notice && (!oldShow || oldText !== g.notice)) {
+                    g.noticeUnread = true;
+                } else if (!on || !g.notice) {
+                    g.noticeUnread = false;
+                }
                 cgsSave(); cgsRefreshChat();
+                cNoticeSig = ''; cRenderGroupNotice(g);
                 openCGroupSettings({ scroll: sc });
                 cToast('群公告已保存');
             }
@@ -4864,7 +4893,7 @@
                     if (!confirm('将「' + oldNm + '」移出群聊？')) return;
                     g.members = g.members.filter(x => x.id !== m.id);
                     if (!Array.isArray(g.history)) g.history = [];
-                    g.history.push({ id: 'msg_' + Date.now(), role: 'system', content: '[' + (g.me.nickname || '我') + '将' + oldNm + '移出了群聊]', timestamp: Date.now() });
+                    g.history.push({ id: 'msg_' + Date.now(), role: 'system', content: '[群主已将' + oldNm + '移出了群聊]', timestamp: Date.now() });
                     cgsSave(); cgsRefreshChat();
                     openCGroupSettings({ scroll: sc });
                     cToast('已移出群聊');
@@ -4920,7 +4949,7 @@
                 });
                 if (!names.length) return;
                 if (!Array.isArray(g.history)) g.history = [];
-                g.history.push({ id: 'msg_' + Date.now(), role: 'system', content: '[' + (g.me.nickname || '我') + '邀请' + names.join('、') + '加入了群聊]', timestamp: Date.now() });
+                g.history.push({ id: 'msg_' + Date.now(), role: 'system', content: '[群主邀请了' + names.join('、') + '进入了群聊]', timestamp: Date.now() });
                 cgsSave(); cgsRefreshChat();
                 openCGroupSettings({ scroll: sc });
                 cToast('已添加群成员');
@@ -8109,6 +8138,7 @@
             else if (act === 'cgs-member') openCGMenEdit(el.dataset.mid);
             else if (act === 'cgs-add-member') openCGAddMembers();
             else if (act === 'cgs-more') cgsToggleMore(el);
+            else if (act === 'c-gnotice-toggle') cToggleGroupNotice();
             else if (act === 'cgs-name') openCGNameEdit();
             else if (act === 'cgs-avatar') pickCGSAvatar();
             else if (act === 'cgs-notice') openCGNoticeEdit();
@@ -8334,6 +8364,60 @@
     let cKeepAnchor = null;
     let cOpenScroll = false;
 
+    let cNoticeChatKey = '';
+    let cNoticeExpanded = false;
+    let cNoticeSig = '';
+
+    function cRenderGroupNotice(chat) {
+        const box = document.getElementById('c-group-notice');
+        if (!box) return;
+        const key = (currentChatType || '') + ':' + ((chat && chat.id) || '');
+        const noticeText = (chat && currentChatType === 'group') ? String(chat.notice || '').trim() : '';
+        if (!chat || currentChatType !== 'group' || !chat.showNotice || !noticeText) {
+            box.style.display = 'none';
+            box.innerHTML = '';
+            cNoticeSig = '';
+            cNoticeExpanded = false;
+            cNoticeChatKey = key;
+            return;
+        }
+        if (cNoticeChatKey !== key) {
+            cNoticeChatKey = key;
+            cNoticeExpanded = false;
+            cNoticeSig = '';
+        }
+        const sig = key + '|' + noticeText + '|' + (chat.noticeUnread ? '1' : '0') + '|' + (cNoticeExpanded ? '1' : '0');
+        if (sig === cNoticeSig) {
+            box.style.display = 'block';
+            return;
+        }
+        cNoticeSig = sig;
+        const preview = noticeText.replace(/\s+/g, ' ');
+        box.style.display = 'block';
+        box.classList.toggle('open', cNoticeExpanded);
+        box.classList.toggle('has-unread', !!chat.noticeUnread);
+        box.innerHTML =
+            '<button type="button" class="c-gnotice-head" data-act="c-gnotice-toggle">' +
+                '<span class="c-gnotice-dot"></span>' +
+                '<span class="c-gnotice-label">群公告</span>' +
+                '<span class="c-gnotice-preview">' + esc(preview) + '</span>' +
+                '<svg class="c-gnotice-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>' +
+            '</button>' +
+            '<div class="c-gnotice-body">' + esc(noticeText) + '</div>';
+    }
+
+    function cToggleGroupNotice() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat || currentChatType !== 'group') return;
+        if (!chat.showNotice || !String(chat.notice || '').trim()) return;
+        cNoticeExpanded = !cNoticeExpanded;
+        if (cNoticeExpanded && chat.noticeUnread) {
+            chat.noticeUnread = false;
+            try { saveData(); } catch (e) { /* ignore */ }
+        }
+        cRenderGroupNotice(chat);
+    }
+
     function cLoadOlderPage() {
         const list = document.getElementById('c-list');
         if (!list || cPageFirst <= 0) return false;
@@ -8367,8 +8451,9 @@
         if (!list || cPage !== 'chat' || !appVisible()) return;
         syncStickerBtn();
         const chat = chatOf(currentChatId, currentChatType);
-        if (!chat) { list.innerHTML = ''; return; }
+        if (!chat) { list.innerHTML = ''; cRenderGroupNotice(null); return; }
         if (!chat.history) chat.history = [];
+        cRenderGroupNotice(chat);
 
         const cTotal = chat.history.length;
         const cKey = chat.id + '|' + currentChatType;
@@ -8423,7 +8508,7 @@
         visibleMsgs.forEach((msg) => {
             if (msg && msg.genPhotoId) cResolveGenPhoto(msg);
             const info = displayOf(msg, chat);
-            if (info.who === 'hide' || (!info.text && !info.imgs && !info.stk && !info.pk && !info.tr && !info.voice && !info.song && !info.touch && !info.magic && !info.call && !info.note && !info.orderCard)) return;
+            if (info.who === 'hide' || (!info.text && !info.imgs && !info.stk && !info.pk && !info.tr && !info.voice && !info.song && !info.touch && !info.magic && !info.call && !info.note && !info.orderCard && !info.activity)) return;
             if (msg.timestamp - lastT > 5 * 60 * 1000 ||
                 new Date(msg.timestamp).toDateString() !== new Date(lastT).toDateString()) {
                 html += '<div class="c-time">' + esc(fmtTime(msg.timestamp)) + '</div>';
@@ -8489,7 +8574,9 @@
                 : esc(avName.charAt(0))) + '</div>';
             let body = '<div class="c-body' + (info.orderCard ? ' c-body-card' : '') + '">';
             if (!me && info.name) body += '<div class="c-who">' + esc(info.name) + '</div>';
-            if (info.note) {
+            if (info.activity && window.GroupActivities) {
+                body += '<div class="ga-wrap">' + window.GroupActivities.activityCardHtml(msg, chat) + '</div>';
+            } else if (info.note) {
                 const nst = (window.CrumplePaper && window.CrumplePaper.styles && window.CrumplePaper.styles[info.note.style]) || {};
                 const nlabel = nst.label || '小纸条';
                 body += '<div class="c-note-wrap"><button type="button" class="note-ball ' + (me ? 'sent' : 'received') + '" data-note-mid="' + esc(msg.id) + '" aria-label="打开小纸条" style="--nb-paper:' + esc(nst.paper || '#f7f4ea') + ';--nb-ink:' + esc(nst.ink || '#31405c') + ';">' +

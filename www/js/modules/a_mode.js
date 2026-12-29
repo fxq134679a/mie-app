@@ -135,6 +135,10 @@
             return { who: 'sys', text: m[1].trim() };
         if ((m = raw.match(/\[(.*?)邀请(.*?)加入了群聊\]/)))
             return { who: 'sys', text: m[1] + '邀请' + m[2] + '加入了群聊' };
+        if ((m = raw.match(/\[(.*?)邀请了(.*?)进入了群聊\]/)))
+            return { who: 'sys', text: m[1] + '邀请了' + m[2] + '进入了群聊' };
+        if ((m = raw.match(/\[(.*?)已将(.*?)移出了群聊\]/)))
+            return { who: 'sys', text: m[1] + '已将' + m[2] + '移出了群聊' };
         if ((m = raw.match(/\[(.*?)修改群名为[：:](.*?)\]/)))
             return { who: 'sys', text: m[1] + '修改群名为“' + m[2] + '”' };
         if ((m = raw.match(/\[(.*?)\s*更新状态为\s*[：:]\s*(.*?)\]/))) {

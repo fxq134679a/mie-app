@@ -221,6 +221,8 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
                 /\[.*?已接收礼物\]/.source,
                 /\[system:.*?\]/.source,
                 /\[.*?邀请.*?加入了群聊\]/.source,
+                    /\[.*?邀请了.*?进入了群聊\]/.source,
+                    /\[.*?已将.*?移出了群聊\]/.source,
                 /\[.*?修改群名为：.*?\]/.source,
                 /\[.*?同意了.*?的代付请求\]/.source,
                 /\[.*?拒绝了.*?的代付请求\]/.source,
@@ -240,6 +242,8 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
                 /\[.*?已接收礼物\]/.source,
                 /\[system:.*?\]/.source,
                 /\[.*?邀请.*?加入了群聊\]/.source,
+                    /\[.*?邀请了.*?进入了群聊\]/.source,
+                    /\[.*?已将.*?移出了群聊\]/.source,
                 /\[.*?修改群名为：.*?\]/.source,
                 /\[system-display:.*?\]/.source,
                 /\[.*?同意了.*?的代付请求\]/.source,
@@ -816,6 +820,8 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
 
     const timeSkipRegex = /\[system-display:([\s\S]+?)\]/;
     const inviteRegex = /\[(.*?)邀请(.*?)加入了群聊\]/;
+    const inviteEnterRegex = /\[(.*?)邀请了(.*?)进入了群聊\]/;
+    const kickRegex = /\[(.*?)已将(.*?)移出了群聊\]/;
     const renameRegex = /\[(.*?)修改群名为[：:](.*?)\]/;
     const updateStatusRegex = /\[(.*?)\s*更新状态为\s*[：:]\s*(.*?)\]/;
     const callInviteRegex = /\[(.*?)向(.*?)发起了(视频|语音)通话\]/;
@@ -823,6 +829,8 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
 
     const timeSkipMatch = content.match(timeSkipRegex);
     const inviteMatch = content.match(inviteRegex);
+    const inviteEnterMatch = content.match(inviteEnterRegex);
+    const kickMatch = content.match(kickRegex);
     const renameMatch = content.match(renameRegex);
     const updateStatusMatch = content.match(updateStatusRegex);
     const callInviteMatch = content.match(callInviteRegex);
@@ -914,12 +922,14 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         return wrapper;
     }
     // 【新增】 && !isThinking —— 只有当不是思考过程时，才允许渲染成系统通知气泡
-    if ((timeSkipMatch || inviteMatch || renameMatch || (updateStatusMatch && chat.showStatusUpdateMsg) || callInviteMatch || callRejectMatch) && !isThinking) {
+    if ((timeSkipMatch || inviteMatch || inviteEnterMatch || kickMatch || renameMatch || (updateStatusMatch && chat.showStatusUpdateMsg) || callInviteMatch || callRejectMatch) && !isThinking) {
         wrapper.className = 'message-wrapper system-notification';
         if (message.isContextDisabled) wrapper.classList.add('context-disabled');
         let bubbleText = '';
         if (timeSkipMatch) bubbleText = timeSkipMatch[1];
         if (inviteMatch) bubbleText = `${inviteMatch[1]}邀请${inviteMatch[2]}加入了群聊`;
+        if (inviteEnterMatch) bubbleText = `${inviteEnterMatch[1]}邀请了${inviteEnterMatch[2]}进入了群聊`;
+        if (kickMatch) bubbleText = `${kickMatch[1]}已将${kickMatch[2]}移出了群聊`;
         if (renameMatch) bubbleText = `${renameMatch[1]}修改群名为“${renameMatch[2]}”`;
         if (updateStatusMatch) bubbleText = `${String(updateStatusMatch[1]).trim()} 更新状态为：${String(updateStatusMatch[2]).trim()}`;
         if (callInviteMatch) bubbleText = `${callInviteMatch[1]}向${callInviteMatch[2]}发起了${callInviteMatch[3]}通话`;
@@ -1122,6 +1132,10 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         } else {
             pickupBtn.disabled = true;
         }
+    } else if (message && (message.type === 'group-poll' || message.type === 'group-solitaire') && window.GroupActivities && typeof window.GroupActivities.activityCardHtml === 'function') {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = window.GroupActivities.activityCardHtml(message, chat);
+        bubbleElement = tmp.firstElementChild || tmp;
     } else if (redPacketMatch || message.type === 'red-packet') {
         const senderName = redPacketMatch ? redPacketMatch[1] : (isSent ? '你' : '用户');
         const regexRemark = redPacketMatch ? redPacketMatch[3] : '';
@@ -1847,7 +1861,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     // Append Time Stamp to Bubble (if style is bubble)
     // 注意：旧小票 (receipt-bubble) 和新外卖卡片 (shop-wm) 内部自带时间/日期信息，不需要外部时间戳
     // 红包 (red-packet-card) 也不需要外部时间戳
-    if (bubbleElement && timestampStyle === 'bubble' && !bubbleElement.classList.contains('receipt-bubble') && !bubbleElement.classList.contains('shop-wm') && !bubbleElement.classList.contains('red-packet-card') && !bubbleElement.classList.contains('mg-card')) {
+    if (bubbleElement && timestampStyle === 'bubble' && !bubbleElement.classList.contains('receipt-bubble') && !bubbleElement.classList.contains('shop-wm') && !bubbleElement.classList.contains('red-packet-card') && !bubbleElement.classList.contains('mg-card') && !bubbleElement.classList.contains('ga-card')) {
         bubbleElement.appendChild(timeSpan);
     }
     
@@ -2292,6 +2306,17 @@ function addMessageBubble(message, targetChatId, targetChatType) {
         : (sameChat && chatRoomVisible);
     // 自己发出的消息（role === 'user'）永远不算「收到新消息」：不涨未读红点、不弹角色通知栏。
     const isOwnMessage = !!(message && message.role === 'user');
+    const replyBatchKey = (targetChatType || '') + ':' + targetChatId;
+    // 正看着这个聊天时，第一条真正落地的角色回复气泡出现，才把当前这轮回复标成已读：
+    // 之后用户再离开，剩余拆条延迟气泡不重复涨未读/弹通知；如果离开时一条回复都还没落地，
+    // 这轮不会被标已读，回复在别处落地时照常累计未读红点并弹顶部通知栏。
+    const visibleAssistantReply = !!(message && message.role === 'assistant' &&
+        message.isThinking !== true && !/^\s*<think(?:ing)?[\s>]/i.test(String(message.content || '')));
+    if (viewingThisChat && !isOwnMessage && visibleAssistantReply &&
+        window.__mieActiveReplyBatches && window.__mieActiveReplyBatches.has(replyBatchKey)) {
+        window.__mieReadReplyBatches = window.__mieReadReplyBatches || new Set();
+        window.__mieReadReplyBatches.add(replyBatchKey);
+    }
     if (!viewingThisChat) {
         if (isOwnMessage) return;
         const senderChat = (targetChatType === 'private')
@@ -2339,8 +2364,8 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             // （顶栏通知只放角色真正说出口的话，别把状态栏内容糊上去）
             const hiddenNotice = !!(message && (message.isStatusUpdate === true || message.isThinking === true));
 
-            // 这轮回复是在当前聊天页里由用户触发的：整轮拆条后续气泡都按已读处理，不涨未读、不弹顶栏通知
-            const replyBatchRead = !!(window.__mieReadReplyBatches && window.__mieReadReplyBatches.has((targetChatType || '') + ':' + targetChatId));
+            // 这轮回复已在用户看着聊天时落地过（第一条已读）：后续拆条气泡按已读处理，不涨未读、不弹顶栏通知
+            const replyBatchRead = !!(window.__mieReadReplyBatches && window.__mieReadReplyBatches.has(replyBatchKey));
             if (!hiddenNotice && !invisibleRegex.test(message.content) && !replyBatchRead) {
                 senderChat.unreadCount = (senderChat.unreadCount || 0) + 1;
                 saveData();
@@ -2631,6 +2656,8 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     /\[.*?拒绝了.*?的代付请求\]/.source,
                     /\[system:.*?\]/.source,
                     /\[.*?邀请.*?加入了群聊\]/.source,
+                    /\[.*?邀请了.*?进入了群聊\]/.source,
+                    /\[.*?已将.*?移出了群聊\]/.source,
                     /\[.*?修改群名为：.*?\]/.source,
                     /\[system-display:.*?\]/.source,
                     /\[.*?拒绝了.*?的(?:视频|语音)通话\]/.source,
@@ -2650,6 +2677,8 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     /\[.*?拒绝了.*?的代付请求\]/.source,
                     /\[system:.*?\]/.source,
                     /\[.*?邀请.*?加入了群聊\]/.source,
+                    /\[.*?邀请了.*?进入了群聊\]/.source,
+                    /\[.*?已将.*?移出了群聊\]/.source,
                     /\[.*?修改群名为：.*?\]/.source,
                     /\[system-display:.*?\]/.source,
                     /\[.*?拒绝了.*?的(?:视频|语音)通话\]/.source,
@@ -2742,6 +2771,8 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 /\[.*?已接收礼物\]/.source,
                 /\[system:.*?\]/.source,
                 /\[.*?邀请.*?加入了群聊\]/.source,
+                    /\[.*?邀请了.*?进入了群聊\]/.source,
+                    /\[.*?已将.*?移出了群聊\]/.source,
                 /\[.*?修改群名为：.*?\]/.source,
                 /\[system-display:.*?\]/.source,
                 /\[.*?拒绝了.*?的(?:视频|语音)通话\]/.source,
@@ -2759,6 +2790,8 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 /\[.*?已接收礼物\]/.source,
                 /\[system:.*?\]/.source,
                 /\[.*?邀请.*?加入了群聊\]/.source,
+                    /\[.*?邀请了.*?进入了群聊\]/.source,
+                    /\[.*?已将.*?移出了群聊\]/.source,
                 /\[.*?修改群名为：.*?\]/.source,
                 /\[system-display:.*?\]/.source,
                 /\[.*?拒绝了.*?的(?:视频|语音)通话\]/.source,

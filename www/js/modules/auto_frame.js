@@ -4,8 +4,9 @@
    App 在后台被系统冻结时定时器不跑，所以不用 setInterval 倒计时，
    而是在「打开 App / 回前台 / 切换聊天」这些时刻检查真实时间差，
    过了该档位的随机门槛就换一个框，并把这次的时间记下来。
-   配置：localStorage mieAutoFrame = { on, level, lastAt, lastId }
+   配置：localStorage mieAutoFrame = { on, level, lastAt, lastId, cats }
      level: low(48~72h) | mid(24~48h) | high(≈24h)
+     cats: 选中的头像框分类 id 数组；空数组 = 不限制分类（全部头像框）
    框素材与位置全部复用现成的 uwu_avatar_frames_lib + FrameMediaStore，
    换框时复制一份独立副本（afm_own_）到 IndexedDB，删库不影响正在用的框。
    ============================================================ */
@@ -14,21 +15,36 @@
 
     const CFG_KEY = 'mieAutoFrame';
     const LIB_KEY = 'uwu_avatar_frames_lib';
+    const CAT_KEY = 'afm_frame_cats';
     const DAY = 24 * 60 * 60 * 1000;
+
+    function existingCatIds() {
+        try {
+            const arr = JSON.parse(localStorage.getItem(CAT_KEY) || '[]');
+            return Array.isArray(arr) ? arr.map(c => c && c.id).filter(Boolean) : [];
+        } catch (e) { return []; }
+    }
 
     function cfg() {
         try {
             const c = JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {};
+            // 只保留还存在的分类；分类被删后自动从筛选条件里移除
+            const alive = new Set(existingCatIds());
+            const cats = Array.isArray(c.cats)
+                ? [...new Set(c.cats.filter(id => typeof id === 'string' && alive.has(id)))]
+                : [];
             return {
                 on: !!c.on,
                 level: (['low', 'mid', 'high'].indexOf(c.level) >= 0) ? c.level : 'mid',
                 lastAt: Number(c.lastAt) || 0,
-                lastId: String(c.lastId || '')
+                lastId: String(c.lastId || ''),
+                cats: cats
             };
-        } catch (e) { return { on: false, level: 'mid', lastAt: 0, lastId: '' }; }
+        } catch (e) { return { on: false, level: 'mid', lastAt: 0, lastId: '', cats: [] }; }
     }
     function saveCfg(patch) {
         const c = Object.assign(cfg(), patch || {});
+        if (!Array.isArray(c.cats)) c.cats = [];
         try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (e) { /* 配额满就算了 */ }
         return c;
     }
@@ -71,8 +87,14 @@
     let busy = false;
 
     // 挑一个可用的框条目：排除上次用过的（能挑到别的就换，实在只剩一个才允许重复）
+    // 设置了自动换框分类时，只从勾选分类里的头像框中挑；分类里没框就返回 null（不乱用别的分类）
     function pickItem(lib, c) {
-        const usable = lib.filter(it => it && (it.id || it.src));
+        const usableAll = lib.filter(it => it && (it.id || it.src));
+        if (!usableAll.length) return null;
+        const cats = Array.isArray(c && c.cats) ? c.cats : [];
+        const usable = cats.length
+            ? usableAll.filter(it => it.cat && cats.indexOf(it.cat) >= 0)
+            : usableAll;
         if (!usable.length) return null;
         const others = usable.filter(it => String(it.id || it.src) !== c.lastId && String(it.id || it.src) !== currentLibId(currentChar()));
         const pool = others.length ? others : usable;

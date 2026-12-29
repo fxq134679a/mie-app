@@ -563,9 +563,9 @@ function renderChatList() {
         if (chat.history && chat.history.length > 0) {
             let invisibleRegex;
             if (chat.showStatusUpdateMsg) {
-                invisibleRegex = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
+                invisibleRegex = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
             } else {
-                invisibleRegex = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
+                invisibleRegex = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
             }
             /* 状态栏 / 思考过程 / 已撤回的消息聊天流里不显示，预览也跳过，取角色真正说的最后一句 */
             /* 单次遍历取「可见消息里时间戳最大的一条」，不再 filter 出新数组（大历史时避免额外占用和二次遍历） */
@@ -647,14 +647,18 @@ function renderChatList() {
                 /* 全是不可见消息时兜底：同样按时间戳取最新一条系统类消息 */
                 const lastEverMsg = chat.history.reduce((a, b) => ((Number(b.timestamp) || 0) >= (Number(a.timestamp) || 0) ? b : a));
                 const inviteRegex = /\[(.*?)邀请(.*?)加入了群聊\]/;
+                const inviteEnterRegex = /\[.*?邀请了.*?进入了群聊\]/;
+                const kickRegex = /\[.*?已将.*?移出了群聊\]/;
                 const renameRegex = /\[.*?修改群名为：.*?\]/;
                 const timeSkipRegex = /\[system-display:([\s\S]+?)\]/;
                 const timeSkipMatch = lastEverMsg.content.match(timeSkipRegex);
 
                 if (timeSkipMatch) {
                     lastMessageText = timeSkipMatch[1];
-                } else if (inviteRegex.test(lastEverMsg.content)) {
+                } else if (inviteRegex.test(lastEverMsg.content) || inviteEnterRegex.test(lastEverMsg.content)) {
                     lastMessageText = '新成员加入了群聊';
+                } else if (kickRegex.test(lastEverMsg.content)) {
+                    lastMessageText = '群主将成员移出了群聊';
                 } else if (renameRegex.test(lastEverMsg.content)) {
                     lastMessageText = '群聊名称已修改';
                     } else {

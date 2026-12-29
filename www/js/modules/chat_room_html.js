@@ -41,6 +41,16 @@ const chatRoomHtml = `
         <div class="char-block-banner" id="char-block-banner" style="display:none;"></div>
         <!-- 小小魔法：生效中的魔法胶囊（魔法名 · 剩余 N 轮 · 解除魔法），由 chat_magic.js 控制显示 -->
         <div class="mg-pill" id="mg-pill-b" style="display:none;"></div>
+        <!-- 群公告：聊天页顶部展示，点开看全文并清除未读红点 -->
+        <div class="group-notice-banner" id="group-notice-banner" style="display:none;">
+            <button type="button" class="group-notice-head" id="group-notice-toggle">
+                <span class="group-notice-dot"></span>
+                <span class="group-notice-label">群公告</span>
+                <span class="group-notice-preview" id="group-notice-preview"></span>
+                <svg class="group-notice-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="group-notice-body" id="group-notice-body"></div>
+        </div>
         <header class="app-header" id="chat-room-header-select" style="display: none;">
             <button class="action-btn" id="cancel-multi-select-btn">取消</button>
             <div class="title-container">
@@ -162,6 +172,18 @@ const chatRoomHtml = `
                             </svg>
                         </div>
                         <span class="expansion-item-name">群语音</span>
+                    </div>
+                    <div class="expansion-item" id="group-poll-btn" data-panel-rule="hide" style="display:none">
+                        <div class="expansion-item-icon">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 9h3v10H5V9zm5-4h3v14h-3V5zm5 7h3v7h-3v-7z"/></svg>
+                        </div>
+                        <span class="expansion-item-name">群投票</span>
+                    </div>
+                    <div class="expansion-item" id="group-solitaire-btn" data-panel-rule="hide" style="display:none">
+                        <div class="expansion-item-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1" fill="currentColor" stroke="none"/></svg>
+                        </div>
+                        <span class="expansion-item-name">群接龙</span>
                     </div>
                     <div class="expansion-item" id="wallet-btn">
                         <div class="expansion-item-icon">

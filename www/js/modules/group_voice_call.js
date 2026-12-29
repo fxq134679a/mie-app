@@ -482,7 +482,7 @@
             state.active = true;
             state.groupId = group.id;
             state.seconds = 0;
-            state.muted = false;              // 麦克风默认开启
+            state.muted = (group.groupUserVoiceEnabled === false); // 按「我的语音」设置决定进通话时是否开麦
             state.speakingId = null;
             state.memberStates = {};
             state.minimized = false;

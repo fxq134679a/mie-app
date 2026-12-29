@@ -162,12 +162,12 @@
     }
     </style>
     <!-- CSS Split: Base & Layout -->
-    <link rel="stylesheet" href="css/base.css?v=20261228errdetail1">
+    <link rel="stylesheet" href="css/base.css?v=20261229afcat1">
     <link rel="stylesheet" href="css/layout.css?v=20261228homefade1">
 
     <!-- CSS Split: Core Features -->
     <link rel="stylesheet" href="css/chat.css?v=20261229airdrop1">
-    <link rel="stylesheet" href="css/settings.css?v=20261228mm5">
+    <link rel="stylesheet" href="css/settings.css?v=20261230gossip1">
     <link rel="stylesheet" href="css/modules/gift_modal_glass.css?v=20261212gg1">
     <link rel="stylesheet" href="css/modules/menu_preset_upload.css?v=20261212pu1">
     <link rel="stylesheet" href="css/a_mode.css?v=20261226ns1">
@@ -185,11 +185,11 @@
     <link rel="stylesheet" href="css/modules/chat_archives.css">
     <link rel="stylesheet" href="css/modules/steps.css">
     <link rel="stylesheet" href="css/modules/more.css?v=20261211mbg1">
-        <link rel="stylesheet" href="css/modules/monitor.css">
+        <link rel="stylesheet" href="css/modules/monitor.css?v=20261230gossip1">
     <link rel="stylesheet" href="css/modules/tutorial.css">
     <link rel="stylesheet" href="css/modules/knowledge.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/shop.css?v=20261227cats1">
-    <link rel="stylesheet" href="css/modules/mirror_typing.css?v=20261228mirror2">
+    <link rel="stylesheet" href="css/modules/mirror_typing.css?v=20261230mirror9">
     <link rel="stylesheet" href="css/modules/shop_order_card.css?v=20261227wm1">
     <link rel="stylesheet" href="css/modules/ios_checkbox.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/sim_phone.css?v=20261228simr2">
@@ -230,7 +230,7 @@
     <link rel="stylesheet" href="css/modules/card_draw.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/crumple_paper.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/chat_note.css?v=20261225fs2">
-    <link rel="stylesheet" href="css/modules/chat_block.css?v=20261227fd6">
+    <link rel="stylesheet" href="css/modules/chat_block.css?v=20261230gpollglass2">
         <link rel="stylesheet" href="css/modules/my_profile.css?v=20261226altexp1">
     <link rel="stylesheet" href="css/modules/chatlist_day_text.css?v=20261216clt2"> <!-- 主屏日间：Chats 文字深色（含毛玻璃材质） -->
     <link rel="stylesheet" href="css/modules/chat_toy.css?v=20261211fs1">
@@ -4660,6 +4660,14 @@ html.a-boot .phone-screen { visibility: hidden !important; }
             </form>
         </div>
     </div>
+    <!-- Group Kick Member Modal -->
+    <div id="group-kick-modal" class="modal-overlay">
+        <div class="modal-window">
+            <h3>选择要移出的成员</h3>
+            <ul id="group-kick-selection-list"></ul>
+            <button type="button" class="btn btn-danger" id="confirm-kick-btn" style="margin-top: 20px;" disabled>移出群聊</button>
+        </div>
+    </div>
     <!-- Add Member to Group Action Sheet -->
     <div id="add-member-actionsheet" class="action-sheet-overlay">
         <div class="action-sheet">
@@ -6332,14 +6340,14 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/lsdb.js?v=20261211fs1"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
 <script src="js/perf_tune.js?v=20261216perf3"></script>
 <script src="js/perf_pause.js?v=20261226univ1"></script>
-<script src="js/db.js?v=20261229cmb1"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
+<script src="js/db.js?v=20261229noexpand2"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
 <script src="js/modules/worldbook_engine.js?v=20261216wb3"></script> <!-- 世界书触发引擎：关键词/范围/优先级/递归/时序 -->
 
 <script src="libs/pako.min.js"></script>
 <script src="libs/qrcode.js"></script>
 <!-- sfx_data.js（192KB 默认音效）改为启动后懒加载：见 js/modules/lazy_boot.js?v=20261217opt3，运行时经 window.MIE_SFX_DATA 访问 -->
 <script src="js/modules/binaural_voice.js?v=20261211fs1"></script>
-<script src="js/modules/minimax_voice.js?v=20261229stream1"></script>
+<script src="js/modules/minimax_voice.js?v=20261229mmfix1"></script>
 <script src="js/modules/haimian.js?v=20261226cp1"></script>
 <script src="js/modules/touch_translate.js?v=20261211fs1"></script>
 <script src="js/modules/touch_surface.js?v=20261211fs1"></script>
@@ -6358,7 +6366,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/ui.js?v=20261229nurui2"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面、炼金术固定不返回） -->
 <script src="js/modules/social_notify.js?v=20261226icon2"></script> <!-- 社交 APP 通知栏：仿 iOS 顶部横幅 -->
 <!-- Chat Modules -->
-<script src="js/modules/chat_list.js?v=20261228shared1"></script>
+<script src="js/modules/chat_list.js?v=20261229gkick1"></script>
 <script src="js/modules/shuizhi_notes.js?v=20261226loop1"></script> <!-- 水枝主题增强：顶部四图点击上传 + 最近聊天角色头像 -->
 <script src="js/modules/bubble_arrival.js?v=20261211fs1"></script> <!-- 气泡整列同推进场 + 上翻历史时的下方未读角标 -->
 <script src="js/modules/character_import.js?v=20261228momdef1"></script>
@@ -6366,34 +6374,36 @@ html.a-boot .phone-screen { visibility: hidden !important; }
     <script src="js/modules/backup_extras.js?v=20261225delhy1"></script> <!-- 头像框媒体存储（IndexedDB，大文件不进 localStorage） -->
 <script src="js/modules/glass_lazy.js?v=20261226gl2"></script>
 <script src="js/modules/shop_order_card.js?v=20261228fix1"></script>
-<script src="js/modules/mirror_typing.js?v=20261228mirror2"></script>
+<script src="js/modules/mirror_typing.js?v=20261230mirror9"></script>
 <script src="js/modules/user_thought.js?v=20261229ut3"></script> <!-- 用户思维链：双击我的头像填写 + 按需读取协议 -->
-<script src="js/modules/chat_render.js?v=20261229ut3"></script>
+<script src="js/modules/chat_render.js?v=20261230gact1"></script>
 <script src="js/modules/chat_archives.js?v=20261227fd3"></script>
-    <script src="js/modules/chat_ai_airdrop.js?v=20261229airdrop1"></script>
+    <script src="js/modules/chat_ai_airdrop.js?v=20261229noexpand2"></script>
     <script src="js/modules/wx_emoji.js?v=20261211fs1"></script>
     <script src="js/modules/jjwxc_emoji.js?v=20261223jj1"></script> <!-- 默认「晋江表情」分组素材表 + 首次安装 -->
 <script src="js/modules/chat_ai_prompt.js?v=20261228nursery13"></script>
 <script src="js/modules/mailbox_role.js?v=20261227mail4"></script> <!-- 角色收信：信箱里我寄给角色的信，聊天时注入给角色 -->
 <script src="js/modules/chat_ai_call.js?v=20261229stream1"></script>
-    <script src="js/modules/chat_ai.js?v=20261229ut1"></script>
+    <script src="js/modules/chat_ai.js?v=20261230gact1"></script>
 <script src="js/modules/chat_features.js?v=20261228voice1"></script>
-<script src="js/modules/chat_ops.js?v=20261229msbtn1"></script>
+<script src="js/modules/chat_ops.js?v=20261229gkick1"></script>
 <script src="js/modules/lg_pop.js?v=20261211fs1"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
 <script src="js/modules/keepsake.js?v=20261227ks3"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
-<script src="js/modules/group_voice_call.js?v=20261211fs1"></script> <!-- 群语音通话：骨架与生命周期 -->
-<script src="js/modules/group_voice_ai.js?v=20261224preset1"></script> <!-- 群语音 AI 引擎：轮流开口 + 自动语音 + 语音识别 -->
+<script src="js/modules/group_voice_call.js?v=20261230gvoice1"></script> <!-- 群语音通话：骨架与生命周期 -->
+<script src="js/modules/group_voice_ai.js?v=20261230gvmulti1"></script>
+    <!-- 群投票 / 群接龙：聊天页卡片、创建弹窗与 AI 标记解析 -->
+    <script src="js/modules/group_activities.js?v=20261230gpollglass2"></script> <!-- 群语音 AI 引擎：多人接话 + 自动语音 + 语音识别 -->
 <script src="js/modules/hongbao.js?v=20261226hb18"></script>
-<script src="js/chat.js?v=20261229ut1"></script>
+<script src="js/chat.js?v=20261230gact1"></script>
 <script src="js/alts.js?v=20261227altname1"></script>
     <script src="js/modules/block_outreach.js?v=20261226altcover2"></script>
 <script src="js/modules/friend_relation.js?v=20261227fd6"></script>
 <script src="js/modules/alts_center.js?v=20261227fd3"></script> <!-- 陌生人与小号：总控页 -->
-<script src="js/group_chat.js?v=20261228shared1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
+<script src="js/group_chat.js?v=20261230gact1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
 <script src="assets/baobao-icons/icons.js?v=20261211fs1"></script> <!-- 豹宝图标清单（本地） -->
 <script src="js/modules/bubble_library.js?v=20261211imp1"></script> <!-- 气泡库 -->
 <script src="js/contacts.js?v=20261228phonefast1"></script> <!-- 联系人：好友列表、名片 -->
-<script src="js/modules/chat_room_html.js?v=20261228nursery5"></script> <!-- 聊天室HTML注入 -->
+<script src="js/modules/chat_room_html.js?v=20261230gact1"></script> <!-- 聊天室HTML注入 -->
 <script src="js/modules/sim_phone.js?v=20261211fs1"></script> <!-- 模拟手机外框 -->
 <script src="js/modules/chat_stickers.js?v=20261215tm3"></script> <!-- 表情回应与背景贴纸 -->
 <script src="js/lib/avatar-fling.js?v=20261228fidget1"></script> <!-- 弹弹乐：拖拽头像 -->
@@ -6404,13 +6414,13 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/modules/chat_fx.js?v=20261225fx6"></script>
 <script src="js/modules/glass_progress.js?v=20261225gp2"></script> <!-- 液态玻璃进度条：右缘滑入 --> <!-- 聊天关键词特效：14 种演出 + 设置 + 预览 -->
 <script src="js/modules/chat_emotext.js?v=20261215fx4"></script> <!-- 情绪文字特效：冷/伤心等情绪词加动画 -->
-<script src="js/modules/auto_frame.js?v=20261211fs1"></script> <!-- 角色自动换头像框：真实时间+随机门槛 -->
-<script src="js/modules/chat_settings_html.js?v=20261228mirror1"></script> <!-- 聊天设置HTML注入 -->
-<script src="js/modules/group_settings_html.js?v=20261226cp1"></script> <!-- 群聊设置HTML注入 -->
+<script src="js/modules/auto_frame.js?v=20261229afcat1"></script> <!-- 角色自动换头像框：真实时间+随机门槛 -->
+<script src="js/modules/chat_settings_html.js?v=20261229afcat1"></script> <!-- 聊天设置HTML注入 -->
+<script src="js/modules/group_settings_html.js?v=20261230gkick5"></script> <!-- 群聊设置HTML注入 -->
 <script src="js/modules/my_profile_html.js?v=20261218p18"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261227cats1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261225rc1"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261228mirror1"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261229afcat1"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/lgs_switch.js?v=20261211fs1"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
 <script src="js/modules/memory_core.js?v=20261216b10"></script> <!-- 记忆核心：四层骨架 + 原文碎片（只存引用） -->
 <script src="js/modules/memory_vector_ui.js?v=20261226ord1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
@@ -7409,8 +7419,8 @@ export default {
 <script src="js/modules/call_memo.js?v=20261211fs1"></script> <!-- 通话记录·语音备忘录页面（功能集入口） -->
 <script src="js/modules/video_call.js?v=20261229stream1"></script> <!-- 视频通话模块 -->
     <script type="module" src="js/modules/livliv_call.js?v=20261211fs1"></script> <!-- LivLiv 2.5D 通话形象 -->
-<script src="js/workshop_html.js?v=20261213clean1"></script> <!-- 绘图工坊HTML注入 -->
-<script src="js/modules/image-workshop/settings.js?v=20261213api2"></script>
+<script src="js/workshop_html.js?v=20261229noexpand2"></script> <!-- 绘图工坊HTML注入 -->
+<script src="js/modules/image-workshop/settings.js?v=20261229noexpand2"></script>
 <script src="js/modules/image-workshop/prompts.js"></script>
 <script src="js/modules/image-workshop/generation.js?v=20261228ratio1"></script>
 <script src="js/modules/image-workshop/history.js"></script>
@@ -7443,11 +7453,11 @@ export default {
 <script src="js/lib/strands/strands.js?v=20261225vs3"></script> <!-- React Bits Strands（MIT）：A 模式语音图标「光丝」动画 -->
 <script src="js/lib/sling-button/sling.js?v=20261225sl12"></script> <!-- React Bits SlingButton（MIT）：A 模式发送按钮「Sling 吊带」样式 -->
 <script src="js/modules/a_electric_border.js?v=20261225eb4"></script>
-<script src="js/modules/a_mode.js?v=20261228mirror1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
+<script src="js/modules/a_mode.js?v=20261229gkick1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
 <script src="js/modules/chat_photo_stack.js?v=20261211fs1"></script> <!-- 聊天多图折叠组件（MIT, TheSAAADSalmon） -->
 <script src="js/modules/chat_pat.js?v=20261228pat4"></script> <!-- 拍一拍（仅 WECHAT 模式）：双击角色头像 -->
 <script src="js/modules/chat_swipe_back.js?v=20261227swipe2"></script> <!-- 聊天页左边缘右滑返回聊天列表（简化版，只滑当前页） -->
-<script src="js/modules/c_mode.js?v=20261228voice1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
+<script src="js/modules/c_mode.js?v=20261230gact1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261211fs1"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
 <script src="js/modules/clawd400_data.js?v=20261225c400"></script> <!-- 捉宠：Clawd 400 像素动图数据（CC BY 4.0，Clawd 400 by 风花叶） -->
 <script src="js/modules/a_petx.js?v=20261226loop1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->

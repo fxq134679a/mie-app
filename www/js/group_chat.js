@@ -2,6 +2,114 @@
 
 let gossipUnreadMap = {};
 
+function escapeGossipHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[ch]);
+}
+
+function gossipSessionKey(memberNames) {
+    return encodeURIComponent(JSON.stringify([...(memberNames || [])].map(String).sort()));
+}
+
+function parseGossipSessionKey(sessionId) {
+    try {
+        const arr = JSON.parse(decodeURIComponent(String(sessionId || '')));
+        return Array.isArray(arr) && arr.length === 2 ? arr.map(String) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function readGroupGossipUnread(group) {
+    const map = group && group.gossipUnread;
+    return (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+}
+window.readGroupGossipUnread = readGroupGossipUnread;
+
+function writeGroupGossipUnread(group) {
+    if (!group) return {};
+    if (!group.gossipUnread || typeof group.gossipUnread !== 'object' || Array.isArray(group.gossipUnread)) {
+        group.gossipUnread = {};
+    }
+    return group.gossipUnread;
+}
+
+function clearGroupGossipUnread(group) {
+    if (!group) return;
+    group.gossipUnread = {};
+    gossipUnreadMap = {};
+    try { saveData(); } catch (e) { /* ignore */ }
+}
+
+function clearGroupGossipSessionUnread(group, sessionId) {
+    const unread = readGroupGossipUnread(group);
+    if (!sessionId || !unread[sessionId]) return;
+    delete unread[sessionId];
+    gossipUnreadMap = unread;
+    try { saveData(); } catch (e) { /* ignore */ }
+}
+
+function syncGossipUnreadBadge(group) {
+    const peekBtn = document.getElementById('peek-btn');
+    const badge = document.getElementById('gossip-badge');
+    const hasUnread = Object.values(readGroupGossipUnread(group)).some(count => Number(count) > 0);
+    if (peekBtn) peekBtn.classList.toggle('has-unread', hasUnread);
+    if (badge) badge.style.display = hasUnread ? 'block' : 'none';
+}
+
+/* 群公告：聊天页顶部展示 / 新公告未读红点 / 点开看全文后清除未读 */
+let groupNoticeExpanded = false;
+let groupNoticeChatId = '';
+function renderGroupNoticeBanner(chat) {
+    const banner = document.getElementById('group-notice-banner');
+    if (!banner) return;
+    if (!chat) {
+        banner.style.display = 'none';
+        banner.classList.remove('open', 'has-unread');
+        groupNoticeChatId = '';
+        groupNoticeExpanded = false;
+        return;
+    }
+    if (groupNoticeChatId !== chat.id) {
+        groupNoticeChatId = chat.id;
+        groupNoticeExpanded = false;
+    }
+    const noticeText = String(chat.notice || '').trim();
+    if (!chat.showNotice || !noticeText) {
+        banner.style.display = 'none';
+        banner.classList.remove('open', 'has-unread');
+        groupNoticeExpanded = false;
+        return;
+    }
+    const preview = document.getElementById('group-notice-preview');
+    const body = document.getElementById('group-notice-body');
+    if (preview) preview.textContent = noticeText.replace(/\s+/g, ' ');
+    if (body) body.textContent = noticeText;
+    banner.style.display = 'block';
+    banner.classList.toggle('open', groupNoticeExpanded);
+    banner.classList.toggle('has-unread', !!chat.noticeUnread);
+}
+window.renderGroupNoticeBanner = renderGroupNoticeBanner;
+
+(function bindGroupNoticeBanner() {
+    if (window.__groupNoticeBannerBound) return;
+    window.__groupNoticeBannerBound = true;
+    document.addEventListener('click', (e) => {
+        if (!e.target || !e.target.closest) return;
+        const btn = e.target.closest('#group-notice-toggle');
+        if (!btn || currentChatType !== 'group') return;
+        const group = (db.groups || []).find(g => g.id === currentChatId);
+        if (!group || !group.showNotice || !String(group.notice || '').trim()) return;
+        groupNoticeExpanded = !groupNoticeExpanded;
+        if (groupNoticeExpanded && group.noticeUnread) {
+            group.noticeUnread = false;
+            try { saveData(); } catch (err) { /* ignore */ }
+        }
+        renderGroupNoticeBanner(group);
+    });
+})();
+
 function setupGroupChatSystem() {
     const createGroupForm = document.getElementById('create-group-form');
     const groupSettingsForm = document.getElementById('group-settings-form');
@@ -29,14 +137,13 @@ function setupGroupChatSystem() {
     if (peekBtn) {
         peekBtn.addEventListener('click', () => {
             if (currentChatType !== 'group') return;
+            const group = db.groups.find(g => g.id === currentChatId);
             const overlay = document.getElementById('private-chat-overlay');
             overlay.classList.add('visible');
+            // 打开时清除当前群的未读状态
+            clearGroupGossipUnread(group);
+            syncGossipUnreadBadge(group);
             renderPrivateChatMonitor();
-            // 打开时清除全局未读状态
-            peekBtn.classList.remove('has-unread');
-            document.getElementById('gossip-badge').style.display = 'none';
-            // 清空未读计数数据
-            gossipUnreadMap = {};
         });
     }
 
@@ -98,19 +205,22 @@ function setupGroupChatSystem() {
     // --- 手动保存：群聊设置改动先挂起（标脏），点右上角「保存」才写入 ---
     const groupAutoSaveInputs = [
         'setting-group-name', 'setting-group-my-nickname', 'setting-group-my-persona',
-        'setting-group-max-memory', 'setting-group-custom-bubble-css', 'setting-group-notice'
+        'setting-group-max-memory', 'setting-group-custom-bubble-css', 'setting-group-notice',
+        'setting-group-a-custom-bubble-css'
     ];
     groupAutoSaveInputs.forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.addEventListener('blur', () => markGroupSettingsDirty());
+        if (!el) return;
+        ['input', 'blur'].forEach(evt => el.addEventListener(evt, () => markGroupSettingsDirty()));
     });
 
     const groupAutoSaveChanges = [
-        'setting-group-theme-color', 'setting-group-use-custom-css', 'setting-group-bubble-dn-auto', 'setting-group-show-timestamp',
-        'setting-group-show-notice', 'setting-group-allow-gossip', 'setting-group-avatar-radius',
-        'setting-group-bilingual-mode', 'setting-group-bilingual-style', 'setting-group-exclusive-api-enabled',
-        'setting-group-exclusive-api-preset-select', 'setting-group-exclusive-api-model',
-        'setting-group-voice-enabled', 'setting-group-auto-voice', 'setting-group-user-voice-enabled'
+        'setting-group-theme-color', 'setting-group-use-custom-css', 'setting-group-a-use-custom-css',
+        'setting-group-bubble-dn-auto', 'setting-group-show-timestamp', 'setting-group-timestamp-style',
+        'setting-group-title-layout', 'setting-group-show-notice', 'setting-group-allow-gossip',
+        'setting-group-avatar-radius', 'setting-group-bilingual-mode', 'setting-group-bilingual-style',
+        'setting-group-exclusive-api-enabled', 'setting-group-exclusive-api-preset-select',
+        'setting-group-exclusive-api-model', 'setting-group-auto-voice', 'setting-group-user-voice-enabled'
     ];
     groupAutoSaveChanges.forEach(id => {
         const el = document.getElementById(id);
@@ -122,15 +232,6 @@ function setupGroupChatSystem() {
     if (showGroupNoticeCheckbox && groupNoticeTextarea) {
         showGroupNoticeCheckbox.addEventListener('change', (e) => {
             groupNoticeTextarea.disabled = !e.target.checked;
-        });
-    }
-
-    const gvEnabledToggle = document.getElementById('setting-group-voice-enabled');
-    if (gvEnabledToggle) {
-        gvEnabledToggle.addEventListener('change', (e) => {
-            const on = e.target.checked;
-            [document.getElementById('setting-group-voice-opts-row'), document.getElementById('setting-group-user-voice-row')]
-                .forEach(row => { if (row) row.style.display = on ? 'flex' : 'none'; });
         });
     }
 
@@ -169,21 +270,16 @@ function setupGroupChatSystem() {
         });
     }
     if (resetGroupCustomCssBtn) {
-        resetGroupCustomCssBtn.addEventListener('click', async () => {
+        resetGroupCustomCssBtn.addEventListener('click', () => {
             const group = db.groups.find(g => g.id === currentChatId);
             if (group) {
-                group.useCustomBubbleCss = false;
-                group.customBubbleCss = '';
-                group.bubbleThemeId = ''; /* 重置同时清掉气泡库选择 */
                 groupCustomCssTextarea.value = '';
                 useGroupCustomCssCheckbox.checked = false;
                 groupCustomCssTextarea.disabled = true;
+                pendingGroupBubbleReset = true;
                 const theme = colorThemes[group.theme || 'white_pink'];
                 updateBubbleCssPreview(groupPreviewBox, '', true, theme);
-                if (typeof applyBubbleThemeForChat === 'function') applyBubbleThemeForChat(currentChatId);
-                if (typeof setupBubbleLibraryUI === 'function') setupBubbleLibraryUI('group');
-                await saveData();
-                showToast('样式已重置为默认（气泡库选择已清空）');
+                markGroupSettingsDirty();
             }
         });
     }
@@ -219,11 +315,9 @@ function setupGroupChatSystem() {
                     });
                     const group = db.groups.find(g => g.id === currentChatId);
                     if (group) {
-                        group.chatBg = compressedUrl;
-                        if (typeof setChatRoomBgImage === 'function') setChatRoomBgImage(compressedUrl);
-                        if (window.AMode && window.AMode.refreshChatBg) window.AMode.refreshChatBg();
-                        await saveData();
-                        showToast('聊天背景已更换');
+                        pendingGroupChatBg = compressedUrl;
+                        markGroupSettingsDirty();
+                        e.target.value = '';
                     }
                 } catch (error) {
                     showToast('群聊背景压缩失败，请重试');
@@ -234,14 +328,11 @@ function setupGroupChatSystem() {
 
     const resetGroupChatBgBtn = document.getElementById('reset-group-chat-bg-btn');
     if (resetGroupChatBgBtn) {
-        resetGroupChatBgBtn.addEventListener('click', async () => {
+        resetGroupChatBgBtn.addEventListener('click', () => {
             const group = db.groups.find(g => g.id === currentChatId);
             if (group) {
-                group.chatBg = '';
-                if (typeof setChatRoomBgImage === 'function') setChatRoomBgImage(null);
-                if (window.AMode && window.AMode.refreshChatBg) window.AMode.refreshChatBg();
-                await saveData();
-                showToast('聊天背景已恢复默认');
+                pendingGroupChatBg = '';
+                markGroupSettingsDirty();
             }
         });
     }
@@ -317,6 +408,102 @@ function setupGroupChatSystem() {
         });
     }
 
+    const groupKickBtn = document.getElementById('group-kick-entry-btn');
+    const groupKickModal = document.getElementById('group-kick-modal');
+    const groupKickSelectionList = document.getElementById('group-kick-selection-list');
+    const confirmKickBtn = document.getElementById('confirm-kick-btn');
+    let pendingKickMemberId = '';
+
+    const closeGroupKickModal = () => {
+        if (groupKickModal) groupKickModal.classList.remove('visible');
+        pendingKickMemberId = '';
+    };
+
+    const renderGroupKickSelectionList = () => {
+        if (!groupKickSelectionList) return;
+        groupKickSelectionList.innerHTML = '';
+        pendingKickMemberId = '';
+        if (confirmKickBtn) confirmKickBtn.disabled = true;
+        const group = db.groups.find(g => g.id === currentChatId);
+        const members = (group && Array.isArray(group.members)) ? group.members : [];
+        if (members.length === 0) {
+            const empty = document.createElement('li');
+            empty.className = 'group-kick-empty';
+            empty.textContent = '群里还没有成员';
+            groupKickSelectionList.appendChild(empty);
+            return;
+        }
+        members.forEach(member => {
+            const name = member.groupNickname || member.realName || '成员';
+            const li = document.createElement('li');
+            li.className = 'invite-member-select-item group-kick-item';
+            li.dataset.id = member.id;
+            const input = document.createElement('input');
+            input.type = 'radio';
+            input.name = 'group-kick-radio';
+            input.id = `kick-select-${member.id}`;
+            input.value = member.id;
+            const label = document.createElement('label');
+            label.htmlFor = input.id;
+            const img = document.createElement('img');
+            img.src = member.avatar || 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
+            img.alt = name;
+            const span = document.createElement('span');
+            span.textContent = name;
+            label.appendChild(img);
+            label.appendChild(span);
+            li.appendChild(input);
+            li.appendChild(label);
+            groupKickSelectionList.appendChild(li);
+        });
+    };
+
+    if (groupKickBtn) {
+        groupKickBtn.addEventListener('click', () => {
+            if (currentChatType !== 'group') return;
+            renderGroupKickSelectionList();
+            if (groupKickModal) groupKickModal.classList.add('visible');
+        });
+    }
+
+    if (groupKickModal) {
+        groupKickModal.addEventListener('click', e => {
+            if (e.target === groupKickModal) closeGroupKickModal();
+        });
+    }
+
+    if (groupKickSelectionList) {
+        groupKickSelectionList.addEventListener('click', e => {
+            const li = e.target.closest('.group-kick-item');
+            if (!li) return;
+            pendingKickMemberId = li.dataset.id;
+            groupKickSelectionList.querySelectorAll('.group-kick-item').forEach(item => {
+                item.classList.toggle('on', item === li);
+            });
+            const radio = li.querySelector('input[type="radio"]');
+            if (radio) radio.checked = true;
+            if (confirmKickBtn) confirmKickBtn.disabled = false;
+        });
+    }
+
+    if (confirmKickBtn) {
+        confirmKickBtn.addEventListener('click', async () => {
+            const group = db.groups.find(g => g.id === currentChatId);
+            if (!group || !pendingKickMemberId) return;
+            const member = group.members.find(m => m.id === pendingKickMemberId);
+            if (!member) return;
+            const memberName = member.groupNickname || member.realName || '成员';
+            group.members = group.members.filter(m => m.id !== pendingKickMemberId);
+            sendKickNotification(group, memberName);
+            closeGroupKickModal();
+            if (document.getElementById('group-members-list-container')) renderGroupMembersInSettings(group);
+            renderMessages(false, true);
+            renderChatList();
+            showToast('已移出群聊');
+            await saveData();
+        });
+    }
+
     if (inviteExistingMemberBtn) {
         inviteExistingMemberBtn.addEventListener('click', () => {
             renderInviteSelectionList();
@@ -372,14 +559,16 @@ function setupGroupChatSystem() {
                         avatar: char.avatar
                     };
                     group.members.push(newMember);
-                    sendInviteNotification(group, newMember.realName);
+                    sendInviteNotification(group, newMember.groupNickname || newMember.realName);
                 }
             });
             if (selectedCharIds.length > 0) {
-                await saveData();
                 renderGroupMembersInSettings(group);
                 renderMessages(false, true);
                 showToast('已邀请新成员');
+                inviteMemberModal.classList.remove('visible');
+                await saveData();
+                return;
             }
             inviteMemberModal.classList.remove('visible');
         });
@@ -399,12 +588,12 @@ function setupGroupChatSystem() {
                 avatar: document.getElementById('create-group-member-avatar-preview').src,
             };
             group.members.push(newMember);
-            sendInviteNotification(group, newMember.realName);
-            await saveData();
+            sendInviteNotification(group, newMember.groupNickname || newMember.realName);
             renderGroupMembersInSettings(group);
             renderMessages(false, true);
             showToast(`新成员 ${newMember.groupNickname} 已加入`);
             createMemberForGroupModal.classList.remove('visible');
+            await saveData();
         });
     }
 
@@ -499,12 +688,16 @@ function setupRedPacketSystem() {
     if (sendRedPacketForm) {
         sendRedPacketForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const amount = parseFloat(document.getElementById('red-packet-amount-input').value);
-            const count = parseInt(document.getElementById('red-packet-count-input').value, 10);
+            const amountInput = parseFloat(document.getElementById('red-packet-amount-input').value);
+            let count = parseInt(document.getElementById('red-packet-count-input').value, 10);
             const remark = document.getElementById('red-packet-remark-input').value.trim() || '恭喜发财，大吉大利';
             
-            if (isNaN(amount) || amount <= 0) return showToast('请输入有效的金额');
+            if (!isFinite(amountInput) || amountInput <= 0) return showToast('请输入有效的金额');
             if (isNaN(count) || count <= 0) return showToast('请输入有效的个数');
+            const totalCents = Math.round(amountInput * 100);
+            if (count > totalCents) return showToast('红包个数不能超过' + totalCents + '个');
+            if (count > 100) return showToast('红包个数最多 100 个');
+            const amount = totalCents / 100;
 
             const group = db.groups.find(g => g.id === currentChatId);
             if (!group) return;
@@ -573,19 +766,22 @@ function setupRedPacketSystem() {
  * @returns {number[]} 分配金额数组
  */
 function distributeRedPacket(total, count) {
-    let remain = total;
-    let remainCount = count;
+    const totalCents = Math.round(Math.max(0, Number(total) || 0) * 100);
+    const safeCount = Math.max(1, Math.min(parseInt(count, 10) || 1, Math.max(1, totalCents)));
+    let remainCents = totalCents;
+    let remainCount = safeCount;
     const result = [];
-    for (let i = 0; i < count - 1; i++) {
-        // 每次分配范围：[0.01, 剩余平均值的2倍)
-        let amount = Math.random() * (remain / remainCount * 2 - 0.01) + 0.01;
-        amount = Math.floor(amount * 100) / 100;
-        if (amount < 0.01) amount = 0.01;
-        result.push(amount);
-        remain -= amount;
+    for (let i = 0; i < safeCount - 1; i++) {
+        const maxByRule = Math.floor(remainCents / remainCount * 2);
+        const maxByRemain = remainCents - (remainCount - 1);
+        const maxCents = Math.max(1, Math.min(maxByRule, maxByRemain));
+        let cents = Math.floor(Math.random() * maxCents) + 1;
+        cents = Math.min(Math.max(cents, 1), maxByRemain);
+        result.push(cents / 100);
+        remainCents -= cents;
         remainCount--;
     }
-    result.push(Math.round(remain * 100) / 100);
+    result.push(Math.max(remainCents, 1) / 100);
     return result;
 }
 
@@ -650,6 +846,8 @@ function setupGossipUI() {
             
             overlay.classList.toggle('visible');
             if (overlay.classList.contains('visible')) {
+                clearGroupGossipUnread(group);
+                syncGossipUnreadBadge(group);
                 renderPrivateChatMonitor();
             }
         });
@@ -686,10 +884,65 @@ function setupGossipUI() {
                 closePrivateSession(sessionId);
             } else if (tab) {
                 activePrivateSessionId = tab.dataset.id;
+                const group = db.groups.find(g => g.id === currentChatId);
+                clearGroupGossipSessionUnread(group, activePrivateSessionId);
+                syncGossipUnreadBadge(group);
                 renderPrivateChatMonitor();
             }
         });
     }
+
+    const contentContainer = document.getElementById('private-chat-content');
+    if (contentContainer && !contentContainer.__gossipEditBound) {
+        contentContainer.__gossipEditBound = true;
+        contentContainer.addEventListener('dblclick', (e) => {
+            const item = e.target.closest('.private-msg[data-msg-id]');
+            if (!item) return;
+            if (typeof window.openPrivateMsgEdit === 'function') {
+                window.openPrivateMsgEdit(item.dataset.msgId);
+            }
+        });
+    }
+}
+
+let gossipConfirmHandler = null;
+function ensureGossipConfirmModal() {
+    if (document.getElementById('gossip-confirm-modal')) return;
+    document.body.insertAdjacentHTML('beforeend', `
+    <div id="gossip-confirm-modal" class="modal-overlay">
+        <div class="modal-window">
+            <h3 id="gossip-confirm-title"></h3>
+            <div class="gossip-confirm-actions">
+                <button type="button" class="btn btn-neutral btn-small" id="gossip-confirm-cancel">取消</button>
+                <button type="button" class="btn btn-danger btn-small" id="gossip-confirm-ok">确定</button>
+            </div>
+        </div>
+    </div>`);
+    const modal = document.getElementById('gossip-confirm-modal');
+    const cancel = document.getElementById('gossip-confirm-cancel');
+    const ok = document.getElementById('gossip-confirm-ok');
+    const close = () => {
+        modal.classList.remove('visible');
+        gossipConfirmHandler = null;
+    };
+    cancel.addEventListener('click', close);
+    ok.addEventListener('click', () => {
+        const fn = gossipConfirmHandler;
+        close();
+        if (typeof fn === 'function') fn();
+    });
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) close();
+    });
+}
+
+function openGossipConfirm(title, okText, onConfirm) {
+    ensureGossipConfirmModal();
+    const modal = document.getElementById('gossip-confirm-modal');
+    document.getElementById('gossip-confirm-title').textContent = title || '';
+    document.getElementById('gossip-confirm-ok').textContent = okText || '确定';
+    gossipConfirmHandler = onConfirm || null;
+    modal.classList.add('visible');
 }
 
 function renderPrivateChatMonitor() {
@@ -721,7 +974,7 @@ function renderPrivateChatMonitor() {
         }
         
         const members = [sender, receiver].sort();
-        const key = members.join('_');
+        const key = gossipSessionKey(members);
         
         if (!sessions[key]) {
             sessions[key] = {
@@ -764,14 +1017,17 @@ function renderPrivateChatMonitor() {
     // Render Tabs
     tabsContainer.innerHTML = sessionList.map(s => {
         const isEnded = s.status === 'ended';
+        const safeId = escapeGossipHtml(s.id);
+        const safeNames = escapeGossipHtml(s.memberNames.join(' & '));
         return `
-        <div class="tab-open ${s.id === activePrivateSessionId ? 'active' : ''}" data-id="${s.id}" style="${isEnded ? 'opacity: 0.7;' : ''}">
+        <div class="tab-open ${s.id === activePrivateSessionId ? 'active' : ''}" data-id="${safeId}" style="${isEnded ? 'opacity: 0.7;' : ''}">
             <div class="rounded-l"><div class="mask-round"></div></div>
-            <span>${isEnded ? '🔒 ' : ''}${s.memberNames.join(' & ')}</span>
+            <span>${isEnded ? '🔒 ' : ''}${safeNames}</span>
             <div class="close-tab">✕</div>
             <div class="rounded-r"><div class="mask-round"></div></div>
         </div>
-    `}).join('');
+    `;
+    }).join('');
 
     // Render Content
     if (activePrivateSessionId && sessions[activePrivateSessionId]) {
@@ -810,10 +1066,12 @@ function renderPrivateChatMonitor() {
                 alignClass = 'left';
             }
             
+            const safeSender = escapeGossipHtml(sender);
+            const safeContent = escapeGossipHtml(msg.displayContent);
             return `
-                <div class="private-msg ${alignClass}" ondblclick="window.openPrivateMsgEdit('${msg.id}')">
-                    <div class="private-msg-sender">${sender}</div>
-                    <div class="private-msg-bubble">${msg.displayContent}</div>
+                <div class="private-msg ${alignClass}" data-msg-id="${escapeGossipHtml(msg.id)}">
+                    <div class="private-msg-sender">${safeSender}</div>
+                    <div class="private-msg-bubble">${safeContent}</div>
                 </div>
             `;
         }).join('');
@@ -828,30 +1086,27 @@ function renderPrivateChatMonitor() {
 }
 
 function closePrivateSession(sessionId) {
-    if (!confirm('确定要结束这个私聊话题吗？')) return;
+    const members = parseGossipSessionKey(sessionId);
+    if (!members) return;
 
-    const group = db.groups.find(g => g.id === currentChatId);
-    if (!group) return;
-    
-    // sessionId is "NameA_NameB"
-    const members = sessionId.split('_');
-    if (members.length !== 2) return;
-    
-    const [sender, receiver] = members;
-    
-    // 添加结束消息
-    const endContent = `[Private-End: ${sender} -> ${receiver}]`;
-    const endMsg = {
-        id: `msg_${Date.now()}`,
-        role: 'assistant',
-        content: endContent,
-        parts: [{type: 'text', text: endContent}],
-        timestamp: Date.now()
-    };
-    
-    group.history.push(endMsg);
-    saveData();
-    renderPrivateChatMonitor();
+    openGossipConfirm('结束私聊', '结束', () => {
+        const group = db.groups.find(g => g.id === currentChatId);
+        if (!group) return;
+
+        const [sender, receiver] = members;
+        const endContent = `[Private-End: ${sender} -> ${receiver}]`;
+        const endMsg = {
+            id: `msg_${Date.now()}`,
+            role: 'assistant',
+            content: endContent,
+            parts: [{type: 'text', text: endContent}],
+            timestamp: Date.now()
+        };
+
+        group.history.push(endMsg);
+        saveData();
+        renderPrivateChatMonitor();
+    });
 }
 
 function setupGossipInput() {
@@ -869,11 +1124,29 @@ function setupGossipInput() {
     });
 }
 
+function triggerGossipAutoReply(group) {
+    if (!group || typeof getAiReply !== 'function') return;
+    if (typeof isGenerating !== 'undefined' && isGenerating) return;
+    setTimeout(() => {
+        if (typeof isGenerating !== 'undefined' && isGenerating) return;
+        if (!db.groups.find(g => g.id === group.id)) return;
+        try {
+            const ret = getAiReply(group.id, 'group');
+            if (ret && typeof ret.catch === 'function') {
+                ret.catch(e => console.warn('[gossip] auto reply failed', e));
+            }
+        } catch (e) {
+            console.warn('[gossip] auto reply failed', e);
+        }
+    }, 30);
+}
+
 function sendGossipMessage(content) {
     const group = db.groups.find(g => g.id === currentChatId);
     if (!group || !activePrivateSessionId) return;
 
-    const sessionMembers = activePrivateSessionId.split('_');
+    const sessionMembers = parseGossipSessionKey(activePrivateSessionId);
+    if (!sessionMembers) return;
     const myName = group.me.nickname;
     
     // 确定接收者
@@ -883,8 +1156,9 @@ function sendGossipMessage(content) {
     const fullContent = `[Private: ${myName} -> ${targetName}: ${content}]`;
     
     const message = {
-        id: `msg_${Date.now()}`,
+        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         role: 'user', // 标记为用户发送
+        senderId: 'user_me',
         content: fullContent,
         parts: [{type: 'text', text: fullContent}],
         timestamp: Date.now()
@@ -893,8 +1167,7 @@ function sendGossipMessage(content) {
     group.history.push(message);
     saveData();
     renderPrivateChatMonitor();
-    
-    // 注意：此处不自动触发 getAiReply，等待用户在主界面操作
+    triggerGossipAutoReply(group);
 }
 
 // --- Private Chat Editing Logic ---
@@ -932,9 +1205,9 @@ function setupPrivateChatEditModal() {
     });
 
     document.getElementById('private-msg-delete-btn').addEventListener('click', () => {
-        if (confirm('确定要删除这条私聊消息吗？')) {
+        openGossipConfirm('删除私聊消息', '删除', () => {
             deletePrivateMsg();
-        }
+        });
     });
 }
 
@@ -1015,22 +1288,18 @@ function handleGossipMessage(group, content) {
         const sender = privateMatch[1];
         const receiver = privateMatch[2];
         const members = [sender, receiver].sort();
-        const sessionId = members.join('_');
+        const sessionId = gossipSessionKey(members);
         
         const overlay = document.getElementById('private-chat-overlay');
         const isOverlayVisible = overlay.classList.contains('visible');
 
         // 如果窗口未打开，或者打开了但不是当前会话 -> 增加未读
         if (!isOverlayVisible || activePrivateSessionId !== sessionId) {
-            gossipUnreadMap[sessionId] = (gossipUnreadMap[sessionId] || 0) + 1;
-            
-            // 更新全局入口按钮状态
-            const btn = document.getElementById('peek-btn');
-            const badge = document.getElementById('gossip-badge');
-            if (btn && badge) {
-                btn.classList.add('has-unread');
-                badge.style.display = 'block';
-            }
+            const unread = writeGroupGossipUnread(group);
+            unread[sessionId] = (unread[sessionId] || 0) + 1;
+            gossipUnreadMap = unread;
+            syncGossipUnreadBadge(group);
+            try { saveData(); } catch (e) { /* ignore */ }
         }
 
         // UI Update if monitor is open
@@ -1084,6 +1353,8 @@ function loadGroupSettingsToSidebar() {
     const group = db.groups.find(g => g.id === currentChatId);
     if (!group) return;
     clearGroupSettingsDirty();
+    pendingGroupChatBg = group.chatBg || '';
+    pendingGroupBubbleReset = false;
     const themeSelect = document.getElementById('setting-group-theme-color');
     if (themeSelect.options.length === 0) {
         Object.keys(colorThemes).forEach(key => {
@@ -1111,17 +1382,11 @@ function loadGroupSettingsToSidebar() {
     document.getElementById('setting-group-timestamp-style').value = group.timestampStyle || 'bubble';
     document.getElementById('setting-group-allow-gossip').checked = group.allowGossip || false;
 
-    // 群语音开关
-    const groupVoiceEnabledEl = document.getElementById('setting-group-voice-enabled');
+    // 群语音选项
     const groupAutoVoiceEl = document.getElementById('setting-group-auto-voice');
     const groupUserVoiceEl = document.getElementById('setting-group-user-voice-enabled');
-    const groupVoiceOptsRow = document.getElementById('setting-group-voice-opts-row');
-    const groupUserVoiceRow = document.getElementById('setting-group-user-voice-row');
-    if (groupVoiceEnabledEl) groupVoiceEnabledEl.checked = group.groupVoiceEnabled || false;
-    if (groupAutoVoiceEl) groupAutoVoiceEl.checked = group.groupAutoVoice || false;
-    if (groupUserVoiceEl) groupUserVoiceEl.checked = group.groupUserVoiceEnabled || false;
-    if (groupVoiceOptsRow) groupVoiceOptsRow.style.display = (group.groupVoiceEnabled || false) ? 'flex' : 'none';
-    if (groupUserVoiceRow) groupUserVoiceRow.style.display = (group.groupVoiceEnabled || false) ? 'flex' : 'none';
+    if (groupAutoVoiceEl) groupAutoVoiceEl.checked = !!group.groupAutoVoice;
+    if (groupUserVoiceEl) groupUserVoiceEl.checked = group.groupUserVoiceEnabled !== false;
 
     // 专属模型
     const groupExclusiveApiSwitch = document.getElementById('setting-group-exclusive-api-enabled');
@@ -1179,6 +1444,7 @@ function loadGroupSettingsToSidebar() {
     const radiusValue = document.getElementById('setting-group-avatar-radius-value');
     radiusSlider.oninput = () => {
         radiusValue.textContent = `${radiusSlider.value}%`;
+        markGroupSettingsDirty();
     };
 
     // --- 群公告设置 ---
@@ -1213,6 +1479,7 @@ function loadGroupSettingsToSidebar() {
                 
                 tag.addEventListener('click', () => {
                     tag.classList.toggle('selected');
+                    markGroupSettingsDirty();
                 });
                 
                 stickerGroupsContainer.appendChild(tag);
@@ -1731,6 +1998,8 @@ function renderGroupRecipientSelectionList(actionText) {
 
 /* 手动保存：群聊设置改动先标脏，点右上角「保存」才写入 */
 let groupSettingsDirty = false;
+let pendingGroupChatBg = '';
+let pendingGroupBubbleReset = false;
 function markGroupSettingsDirty() {
     groupSettingsDirty = true;
     const btn = document.getElementById('group-settings-save-btn');
@@ -1742,14 +2011,47 @@ function clearGroupSettingsDirty() {
     if (btn) btn.classList.remove('dirty');
 }
 
+/* 群设置页有未保存改动时，返回先确认放弃（只拦页面返回按钮，不影响保存） */
+(function bindGroupSettingsBackGuard() {
+    if (window.__groupSettingsBackGuardBound) return;
+    window.__groupSettingsBackGuardBound = true;
+    document.addEventListener('click', (e) => {
+        if (!e.target || !e.target.closest) return;
+        const backBtn = e.target.closest('#group-settings-screen .back-btn');
+        if (!backBtn || !groupSettingsDirty) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openGossipConfirm('放弃修改', '放弃', () => {
+            clearGroupSettingsDirty();
+            pendingGroupChatBg = '';
+            pendingGroupBubbleReset = false;
+            switchScreen('chat-room-screen');
+        });
+    }, true);
+})();
+
 async function saveGroupSettingsFromSidebar(showToastFlag = true) {
     const group = db.groups.find(g => g.id === currentChatId);
     if (!group) return;
     const oldName = group.name;
-    const newName = document.getElementById('setting-group-name').value;
+    const nameInput = document.getElementById('setting-group-name');
+    const newName = nameInput.value.trim();
+    if (!newName) {
+        if (showToastFlag) showToast('请输入群聊名称');
+        nameInput.focus();
+        return;
+    }
+    nameInput.value = newName;
     if (oldName !== newName) {
         group.name = newName;
         sendRenameNotification(group, newName);
+    }
+    const nextChatBg = pendingGroupChatBg || '';
+    const chatBgChanged = nextChatBg !== (group.chatBg || '');
+    group.chatBg = nextChatBg;
+    if (chatBgChanged) {
+        if (typeof setChatRoomBgImage === 'function') setChatRoomBgImage(nextChatBg || null);
+        if (window.AMode && window.AMode.refreshChatBg) window.AMode.refreshChatBg();
     }
     group.avatar = document.getElementById('setting-group-avatar-preview').src;
     group.me.avatar = document.getElementById('setting-group-my-avatar-preview').src;
@@ -1762,7 +2064,12 @@ async function saveGroupSettingsFromSidebar(showToastFlag = true) {
     group.stickerGroups = selectedGroups;
 
     group.theme = document.getElementById('setting-group-theme-color').value;
-    group.maxMemory = document.getElementById('setting-group-max-memory').value;
+    const maxMemoryEl = document.getElementById('setting-group-max-memory');
+    let maxMemory = parseInt(maxMemoryEl.value, 10);
+    if (!Number.isFinite(maxMemory) || maxMemory < 1) maxMemory = 100;
+    if (maxMemory > 999) maxMemory = 999;
+    maxMemoryEl.value = maxMemory;
+    group.maxMemory = maxMemory;
     
     const groupExclusiveApiSwitch = document.getElementById('setting-group-exclusive-api-enabled');
     if (groupExclusiveApiSwitch) {
@@ -1781,6 +2088,11 @@ async function saveGroupSettingsFromSidebar(showToastFlag = true) {
     /* 气泡库主题：由全屏气泡库选择器直接写入 group.bubbleThemeId，此处不再从 DOM 读取；
        互斥：开着自定义气泡样式的模式不套气泡库 */
     const gModes = (typeof chatBubbleThemeModes === 'function') ? chatBubbleThemeModes(group) : { b: true, a: true };
+    const didBubbleReset = pendingGroupBubbleReset;
+    if (didBubbleReset) {
+        group.bubbleThemeId = '';
+        pendingGroupBubbleReset = false;
+    }
     if (typeof applyBubbleThemeStyle === 'function') {
         if (group.bubbleThemeId && (gModes.b || gModes.a)) {
             applyBubbleThemeStyle(currentChatId, group.bubbleThemeId, { skipB: !gModes.b, skipA: !gModes.a });
@@ -1788,6 +2100,7 @@ async function saveGroupSettingsFromSidebar(showToastFlag = true) {
             applyBubbleThemeStyle(currentChatId, '');
         }
     }
+    if (didBubbleReset && typeof setupBubbleLibraryUI === 'function') setupBubbleLibraryUI('group');
     /* 成员专属气泡层跟随保存重应用 */
     if (typeof applyGroupMemberBubbleStyles === 'function') applyGroupMemberBubbleStyles(currentChatId);
     /* A 模式独立气泡样式（与 B 分开存储） */
@@ -1835,17 +2148,24 @@ async function saveGroupSettingsFromSidebar(showToastFlag = true) {
     group.bilingualModeEnabled = document.getElementById('setting-group-bilingual-mode').checked;
     group.bilingualBubbleStyle = document.getElementById('setting-group-bilingual-style').value;
 
-    // 群语音开关
-    const gvEnabledSaveEl = document.getElementById('setting-group-voice-enabled');
+    // 群语音选项
     const gvAutoSaveEl = document.getElementById('setting-group-auto-voice');
     const gvUserSaveEl = document.getElementById('setting-group-user-voice-enabled');
-    if (gvEnabledSaveEl) group.groupVoiceEnabled = gvEnabledSaveEl.checked;
     if (gvAutoSaveEl) group.groupAutoVoice = gvAutoSaveEl.checked;
     if (gvUserSaveEl) group.groupUserVoiceEnabled = gvUserSaveEl.checked;
 
     // --- 保存群公告 ---
-    group.showNotice = document.getElementById('setting-group-show-notice').checked;
-    group.notice = document.getElementById('setting-group-notice').value;
+    const oldShowNotice = !!group.showNotice;
+    const oldNotice = String(group.notice || '').trim();
+    const newShowNotice = document.getElementById('setting-group-show-notice').checked;
+    const newNotice = document.getElementById('setting-group-notice').value.trim();
+    group.showNotice = newShowNotice;
+    group.notice = newNotice;
+    if (newShowNotice && newNotice && (!oldShowNotice || oldNotice !== newNotice)) {
+        group.noticeUnread = true;
+    } else if (!newShowNotice || !newNotice) {
+        group.noticeUnread = false;
+    }
     
     const chatScreen = document.getElementById('chat-room-screen');
     if (group.showTimestamp) {
@@ -1865,6 +2185,7 @@ async function saveGroupSettingsFromSidebar(showToastFlag = true) {
     chatRoomTitle.textContent = group.name;
     renderChatList();
     renderMessages(false, true);
+    renderGroupNoticeBanner(group);
 }
 
 function openGroupMemberEditModal(memberId) {
@@ -1904,9 +2225,22 @@ function renderInviteSelectionList() {
 }
 
 function sendInviteNotification(group, newMemberRealName) {
-    const messageContent = `[${group.me.nickname}邀请${newMemberRealName}加入了群聊]`;
+    const messageContent = `[群主邀请了${newMemberRealName}进入了群聊]`;
     const message = {
-        id: `msg_${Date.now()}`,
+        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        role: 'user',
+        content: messageContent,
+        parts: [{type: 'text', text: messageContent}],
+        timestamp: Date.now(),
+        senderId: 'user_me'
+    };
+    group.history.push(message);
+}
+
+function sendKickNotification(group, memberRealName) {
+    const messageContent = `[群主已将${memberRealName}移出了群聊]`;
+    const message = {
+        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         role: 'user',
         content: messageContent,
         parts: [{type: 'text', text: messageContent}],
@@ -2058,6 +2392,12 @@ function generateGroupSystemPrompt(group, wbResult) {
         prompt += `\n【当前群公告/剧情背景】\n${group.notice}\n(系统提示：这是当前群聊的重要置顶信息，所有成员都已知晓，请根据此背景进行互动。)\n`;
     }
 
+    // --- 群投票 / 群接龙 ---
+    if (window.GroupActivities && typeof window.GroupActivities.buildPromptSection === 'function') {
+        const activityPrompt = window.GroupActivities.buildPromptSection(group);
+        if (activityPrompt) prompt += `\n${activityPrompt}\n`;
+    }
+
     if (worldBooksAfter) {
         prompt += `\n${worldBooksAfter}\n`;
     }
@@ -2072,7 +2412,7 @@ function generateGroupSystemPrompt(group, wbResult) {
     prompt += `   - \`[${group.me.nickname} 向 {某个成员真名} 送来了礼物：...]\`: 我给某个特定成员送了礼物。\n`;
     prompt += `   - \`[${group.me.nickname}的表情包：...]\`, \`[${group.me.nickname}的语音：...]\`, \`[${group.me.nickname}发来的照片/视频：...]\`: 我发送了特殊类型的消息，群成员可以对此发表评论。\n`;
     prompt += `   - \`[${group.me.nickname}引用{某个成员真名}的消息“...”并回复：...]\` / \`[${group.me.nickname}引用我的消息“...”并回复：...]\`: 我 **引用回复** 某位成员（或我自己）之前发过的消息。**谁被引用，我这句话就是在回复谁**——被引用的那位成员才是这一轮主要应该接话的人。被引用原文里如果出现 \`@某人\`，那只是那条旧消息当时的内容，**不代表我现在在 @ 或回复那个人**；被旧消息 @ 到的成员不要误以为我在问自己，也不要抢着替被引用者回答（除非确实有自然的插话理由）。\n`;
-    prompt += `   - \`[system: ...]\`, \`[...邀请...加入了群聊]\`, \`[...修改群名为...]\`: 系统通知或事件，群成员应据此作出反应，例如欢迎新人、讨论新群名等。\n\n`;
+    prompt += `   - \`[system: ...]\`, \`[...邀请...加入了群聊]\`, \`[群主邀请了{成员}进入了群聊]\`, \`[群主已将{成员}移出了群聊]\`, \`[...修改群名为...]\`, \`[群主发起了群投票：...]\`, \`[群主发起了群接龙：...]\`: 系统通知或事件，群成员应据此作出反应，例如欢迎新人、讨论新群名、参与群投票或群接龙等。被移出群聊的成员已不在群里，之后不得再以TA的身份发言，也不要再把TA当作群成员。\n\n`;
 
     // --- 表情包逻辑 ---
     const groups = (group.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(s => s && s !== '未分类');

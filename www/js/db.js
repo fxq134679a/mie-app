@@ -841,6 +841,7 @@ var db = {
         positivePrompt: '',
         characterPrompt: '',
         negativePrompt: '',
+        llmExpansionEnabled: false,
         llmIndependentApi: false,
         llmApiPresetId: '',
         gptLlmIndependentApi: false,
@@ -1291,7 +1292,7 @@ function initDatabase() {
             workshopSettings: {
                 provider: '', apiType: 'official', apiUrl: '', apiKey: '', model: '',
                 width: 832, height: 1216, cfgScale: 5.0, rateLimit: 45,
-                positivePrompt: '', characterPrompt: '', negativePrompt: '', llmIndependentApi: false, llmApiPresetId: '', gptLlmIndependentApi: false, gptLlmApiPresetId: '', boundCharacters: []
+                positivePrompt: '', characterPrompt: '', negativePrompt: '', llmExpansionEnabled: false, llmIndependentApi: false, llmApiPresetId: '', gptLlmIndependentApi: false, gptLlmApiPresetId: '', boundCharacters: []
             },
             workshopLlmPresets: [],
             workshopPromptPresets: [],
@@ -1665,7 +1666,7 @@ const loadDataOnce = async () => {
             workshopSettings: {
                 provider: '', apiType: 'official', apiUrl: '', apiKey: '', model: '',
                 width: 832, height: 1216, cfgScale: 5.0, rateLimit: 45,
-                positivePrompt: '', characterPrompt: '', negativePrompt: '', llmIndependentApi: false, llmApiPresetId: '', gptLlmIndependentApi: false, gptLlmApiPresetId: '', boundCharacters: []
+                positivePrompt: '', characterPrompt: '', negativePrompt: '', llmExpansionEnabled: false, llmIndependentApi: false, llmApiPresetId: '', gptLlmIndependentApi: false, gptLlmApiPresetId: '', boundCharacters: []
             },
             workshopLlmPresets: [],
             workshopPromptPresets: [],

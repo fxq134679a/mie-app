@@ -1063,6 +1063,92 @@ input:checked + .kkt-slider:before {
     object-fit: cover;
 }
 
+/* 群聊踢人成员选择弹窗 */
+#group-kick-modal {
+    z-index: 201;
+}
+
+#group-kick-modal .modal-window {
+    width: 90%;
+    max-width: 380px;
+}
+
+#group-kick-modal .modal-window h3 {
+    color: #333333;
+}
+
+#group-kick-selection-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    max-height: 40vh;
+    overflow-y: auto;
+}
+
+#group-kick-selection-list .group-kick-item {
+    cursor: pointer;
+    border-radius: 12px;
+    padding-left: 10px;
+    padding-right: 10px;
+    box-sizing: border-box;
+    transition: background 0.15s ease;
+}
+
+#group-kick-selection-list .group-kick-item.on {
+    background: rgba(239, 83, 80, 0.08);
+}
+
+#group-kick-selection-list input[type="radio"] {
+    margin-right: 15px;
+    width: 20px;
+    height: 20px;
+    accent-color: #ef5350;
+    flex-shrink: 0;
+}
+
+#group-kick-selection-list .group-kick-empty {
+    color: #aaa;
+    text-align: center;
+    padding: 14px 0;
+}
+
+#group-kick-modal .btn.btn-danger {
+    width: 100%;
+}
+
+#group-kick-modal .btn.btn-danger:disabled {
+    background: #e5e5e5;
+    color: #999999;
+    opacity: 1;
+    cursor: default;
+}
+
+/* 群内私聊确认弹窗 */
+#gossip-confirm-modal {
+    z-index: 205;
+}
+
+#gossip-confirm-modal .modal-window {
+    width: 82%;
+    max-width: 320px;
+}
+
+#gossip-confirm-modal .modal-window h3 {
+    color: #333333;
+    text-align: center;
+    margin-bottom: 18px;
+}
+
+#gossip-confirm-modal .gossip-confirm-actions {
+    display: flex;
+    gap: 10px;
+}
+
+#gossip-confirm-modal .gossip-confirm-actions .btn {
+    flex: 1;
+    margin: 0;
+}
+
 /* 存储分析 */
 .storage-detail-item {
     display: flex;

@@ -1217,6 +1217,11 @@ const chatSettingsHtml = `
                     <button type="button" class="afm-menu-item afm-auto-level" id="afm-auto-low"><span>低</span><span class="afm-menu-check" id="afm-auto-low-check"></span></button>
                     <button type="button" class="afm-menu-item afm-auto-level" id="afm-auto-mid"><span>中</span><span class="afm-menu-check" id="afm-auto-mid-check"></span></button>
                     <button type="button" class="afm-menu-item afm-auto-level" id="afm-auto-high"><span>高</span><span class="afm-menu-check" id="afm-auto-high-check"></span></button>
+                    <div class="afm-auto-cats-wrap" id="afm-auto-cats-wrap" style="display:none;">
+                        <div class="afm-menu-label">自动换框分类</div>
+                        <button type="button" class="afm-menu-item" id="afm-auto-cat-all"><span>全部</span><span class="afm-menu-check" id="afm-auto-cat-all-check"></span></button>
+                        <div id="afm-auto-cat-list"></div>
+                    </div>
                 </div>
                 <div class="afm-fs-stage">
                     <div class="afm-fs-side-switch">

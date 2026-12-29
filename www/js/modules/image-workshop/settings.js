@@ -30,6 +30,11 @@ async function initWorkshopSettings() {
     const settings = db.workshopSettings;
 
     let changed = migrateWorkshopImageApi(settings);
+    // 提示词扩写默认关闭：关闭时直接用照片的画面描述生图
+    if (typeof settings.llmExpansionEnabled !== 'boolean') {
+        settings.llmExpansionEnabled = false;
+        changed = true;
+    }
     // 旧「全局氛围/参考图库」入口已删除，其数据只会在生图时被误当成参考图
     if ('vibe' in settings || 'vibeLibrary' in settings) {
         delete settings.vibe;
@@ -66,8 +71,21 @@ async function initWorkshopSettings() {
     };
 
     // 绑定 LLM 设置
+    bindSwitch('workshop-llm-expansion-enabled', 'llmExpansionEnabled');
     bindSwitch('workshop-llm-independent-api', 'llmIndependentApi');
     bindInput('workshop-llm-api-preset', 'llmApiPresetId');
+
+    // 扩写开关：开启时可点击标题折叠/展开扩写设置；关闭时收起并隐藏
+    const llmExpansionToggle = document.getElementById('workshop-llm-expansion-enabled');
+    if (llmExpansionToggle) {
+        llmExpansionToggle.addEventListener('change', () => {
+            const on = !!db.workshopSettings.llmExpansionEnabled;
+            db.workshopSettings.foldState = { ...(db.workshopSettings.foldState || {}), llm: on };
+            syncWorkshopLlmExpansionUi();
+            saveData();
+        });
+    }
+    syncWorkshopLlmExpansionUi({ preserveOpen: true });
 
     populateWorkshopLlmApiPresets();
     if (!window.__workshopLlmApiPresetListenerBound) {
@@ -105,6 +123,21 @@ function bindWorkshopImageApiInputs() {
     }
 }
 
+// 提示词扩写总开关 UI：关闭时收起隐藏扩写设置，开启时允许点击标题折叠/展开
+function syncWorkshopLlmExpansionUi(options) {
+    const on = !!(db.workshopSettings && db.workshopSettings.llmExpansionEnabled === true);
+    const checkbox = document.getElementById('workshop-llm-expansion-enabled');
+    if (checkbox) checkbox.checked = on;
+    const section = document.getElementById('workshop-llm-section');
+    if (!section) return;
+    section.classList.toggle('llm-enabled', on);
+    if (!on) {
+        section.classList.remove('open');
+    } else if (!(options && options.preserveOpen)) {
+        section.classList.add('open');
+    }
+}
+
 // 折叠面板：点标题展开/收起，开合状态记住（重复初始化时不叠加监听，否则一次点击会开又关）
 function initWorkshopFolds() {
     const state = db.workshopSettings.foldState || {};
@@ -115,6 +148,8 @@ function initWorkshopFolds() {
         head.dataset.foldBound = '1';
         if (state[key]) section.classList.add('open');
         head.addEventListener('click', async () => {
+            // 「提示词扩写」关闭时不允许展开
+            if (section.id === 'workshop-llm-section' && !section.classList.contains('llm-enabled')) return;
             const open = section.classList.toggle('open');
             db.workshopSettings.foldState = { ...(db.workshopSettings.foldState || {}), [key]: open };
             await saveData();

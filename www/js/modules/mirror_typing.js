@@ -83,39 +83,9 @@
         return false;
     }
 
-    function themeFor(mode) {
-        const dark = isDarkFor(mode);
-        if (mode === 'c') {
-            return dark ? {
-                tint: '#1e9e57', btnColor: '#ffffff', panelBg: 'rgba(32,32,34,.95)', ink: '#f2f2f2',
-                border: 'rgba(255,255,255,.12)', shadow: '0 14px 34px rgba(0,0,0,.5)',
-                glow: '#7ee2ab', glow2: '#39d98a', ring: 'rgba(7,193,96,.28)', btnShadow: '0 5px 16px rgba(0,0,0,.4)'
-            } : {
-                tint: '#07c160', btnColor: '#ffffff', panelBg: 'rgba(255,255,255,.97)', ink: '#111111',
-                border: '#ffffff', shadow: '0 12px 30px rgba(0,0,0,.14)',
-                glow: '#69d99a', glow2: '#9be8b9', ring: 'rgba(7,193,96,.2)', btnShadow: '0 5px 14px rgba(7,193,96,.28)'
-            };
-        }
-        if (mode === 'a') {
-            return dark ? {
-                tint: '#b86543', btnColor: '#ffffff', panelBg: 'rgba(38,34,30,.95)', ink: '#f2ece4',
-                border: 'rgba(255,255,255,.12)', shadow: '0 14px 34px rgba(0,0,0,.42)',
-                glow: '#e7a57e', glow2: '#f0be9f', ring: 'rgba(199,109,71,.28)', btnShadow: '0 5px 16px rgba(0,0,0,.32)'
-            } : {
-                tint: '#c76d47', btnColor: '#ffffff', panelBg: 'rgba(255,252,246,.96)', ink: '#3c352c',
-                border: 'rgba(255,255,255,.92)', shadow: '0 12px 30px rgba(92,66,38,.16)',
-                glow: '#e6a57e', glow2: '#f2c3a5', ring: 'rgba(199,109,71,.22)', btnShadow: '0 5px 14px rgba(150,83,45,.25)'
-            };
-        }
-        return dark ? {
-            tint: '#4f5d72', btnColor: '#ffffff', panelBg: 'rgba(34,36,41,.95)', ink: '#eceef2',
-            border: 'rgba(255,255,255,.12)', shadow: '0 14px 34px rgba(0,0,0,.45)',
-            glow: '#8db3e6', glow2: '#afd0f5', ring: 'rgba(126,166,217,.26)', btnShadow: '0 5px 16px rgba(0,0,0,.35)'
-        } : {
-            tint: '#5f6f86', btnColor: '#ffffff', panelBg: 'rgba(248,250,253,.96)', ink: '#1e2633',
-            border: 'rgba(255,255,255,.96)', shadow: '0 12px 30px rgba(35,52,78,.16)',
-            glow: '#7ea6d9', glow2: '#a9c8ee', ring: 'rgba(95,111,134,.22)', btnShadow: '0 5px 14px rgba(56,75,103,.25)'
-        };
+    function themeFor() {
+        // 外观统一对齐 mirror-typing 在线体验页：蓝钮 #3679cf + 浅蓝白面板
+        return {};
     }
 
     function ensureHost() {
@@ -156,6 +126,32 @@
             h.classList.remove('on');
             delete h.dataset.owner;
         }
+        setReplyTriggerDots(h.classList.contains('on'));
+    }
+
+    /* 镜像输入演出期间：聊天页右下角“触发回复”按钮临时变成三个依次亮的点 */
+    function setReplyTriggerDots(active) {
+        try {
+            const btn = document.getElementById('get-reply-btn');
+            if (!btn) return;
+            const show = !!(active && activeMode() === 'phone');
+            let dots = btn.querySelector('.mirror-reply-dots');
+            if (show) {
+                if (!dots) {
+                    dots = document.createElement('span');
+                    dots.className = 'mirror-reply-dots';
+                    dots.setAttribute('aria-hidden', 'true');
+                    dots.innerHTML = '<i></i><i></i><i></i>';
+                    btn.appendChild(dots);
+                }
+                btn.classList.add('mirror-dots-active');
+                btn.setAttribute('aria-busy', 'true');
+            } else {
+                btn.classList.remove('mirror-dots-active');
+                btn.removeAttribute('aria-busy');
+                if (dots) dots.remove();
+            }
+        } catch (e) { /* ignore */ }
     }
 
     /* ==================== PHONE 镜像输入框：透明 iOS 液态玻璃（方案 A） ==================== */
@@ -593,50 +589,32 @@ void main(){
         };
     }
 
-    /* ==================== 组件本体（基于 mirror-typing 适配 MIE 主题） ==================== */
+    /* ==================== 组件本体（外观对齐 mirror-typing 在线体验页） ==================== */
     function mountWidget(host, opts) {
         const o = opts || {};
         const el = document.createElement('div');
         const root = el.attachShadow({ mode: 'open' });
         host.appendChild(el);
-        const phone = host.dataset.mode === 'phone';
-        if (phone) {
-            el.classList.add('phone');
-            if (isDarkFor('phone')) el.classList.add('dark');
-            root.innerHTML = '<style>' + PHONE_STYLE + '</style>' + PHONE_MARKUP;
-        } else {
         root.innerHTML = `<style>
-:host{display:block;font:inherit;color:var(--mirror-ink,#183958);pointer-events:none;--tint:#3679cf;--mirror-ink:#183958;--mirror-panel:rgba(246,251,255,.93);--mirror-border:#fff;--mirror-shadow:0 12px 30px rgba(33,70,109,.125);--mirror-glow:#60bafa;--mirror-glow2:#92ccff;--mirror-ring:rgba(131,187,255,.26);--mirror-btn-shadow:0 5px 14px rgba(54,121,207,.2);--mirror-btn-color:#fff}
-aside,section>button{pointer-events:auto}
-section{position:relative;height:44px;text-align:right}
-aside{position:absolute;right:0;bottom:54px;z-index:8;width:min(100%,350px);box-sizing:border-box;text-align:left;border-radius:22px;padding:13px 16px 14px;background:var(--mirror-panel);border:1px solid var(--mirror-border);box-shadow:var(--mirror-shadow);-webkit-backdrop-filter:blur(20px) saturate(1.45);backdrop-filter:blur(20px) saturate(1.45);transform-origin:right bottom;animation:mirror-open .21s ease-out}
-header{display:flex;align-items:center;gap:8px;font:600 14px system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}img{width:26px;height:26px;border-radius:50%;object-fit:cover;flex:none}
-header button{cursor:pointer;border:0;background:none;color:var(--mirror-ink);opacity:.48;font:20px/1 system-ui;margin-left:auto;width:26px;height:26px;padding:0 0 3px 0;touch-action:none;user-select:none;-webkit-touch-callout:none}
-section>button{cursor:pointer;border:0;width:44px;height:44px;border-radius:50%;color:var(--mirror-btn-color);background:var(--tint);box-shadow:var(--mirror-btn-shadow);display:inline-flex;align-items:center;justify-content:center;padding:0;touch-action:none;user-select:none;-webkit-touch-callout:none;transition:transform .12s ease,opacity .12s ease}
-section>button:active{transform:scale(.93)}
-section>button[aria-expanded=true]{outline:4px solid var(--mirror-ring)}
-.mdots{display:inline-flex;align-items:center;gap:3px;height:100%}
-.mdots i{display:block;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.55;animation:mirror-dot 1.15s ease-in-out infinite}
-.mdots i:nth-child(2){animation-delay:.15s}.mdots i:nth-child(3){animation-delay:.3s}
-p{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.62;font:14px/1.62 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-height:8.6em;overflow:auto;overscroll-behavior:contain}
+:host{display:block;height:100%;font:15px/1.7 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#183958;pointer-events:none;--tint:#f3b5c7;-webkit-tap-highlight-color:transparent}
+:host [hidden]{display:none!important}
+aside{pointer-events:auto}
+section{position:relative;height:0;text-align:right}
+aside{position:absolute;right:0;bottom:0;z-index:8;width:min(100%,350px);box-sizing:border-box;text-align:left;border-radius:24px;padding:14px 18px;background:#f6fbffed;border:1px solid white;box-shadow:0 12px 30px #21466d20;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);transform-origin:right bottom;animation:mirror-open .21s ease-out}
+p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;max-height:8em;overflow:auto;overscroll-behavior:contain}
+p i{display:inline-block;width:7px;height:7px;background:var(--tint);border-radius:50%;margin-left:4px;animation:mirror-pulse .85s infinite alternate}
 p span{animation:mirror-ink .17s}
 p span.erase{animation:mirror-ink .18s reverse forwards}
-p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;background:var(--tint);border-radius:1px;margin-left:2px;animation:mirror-caret .8s step-end infinite}
-@keyframes mirror-caret{50%{opacity:0}}
-@keyframes mirror-ink{from{filter:blur(2.5px);color:var(--mirror-glow);opacity:.15;text-shadow:0 0 7px var(--mirror-glow2)}}
-@keyframes mirror-open{from{opacity:0;transform:scale(.9) translateY(4px)}}
-@keyframes mirror-dot{0%,60%,100%{opacity:.45;transform:translateY(0)}30%{opacity:1;transform:translateY(-1.5px)}}
+@keyframes mirror-pulse{to{opacity:.2}}
+@keyframes mirror-ink{from{filter:blur(3px);color:#60bafa;opacity:.1;text-shadow:0 0 8px #92ccff}}
+@keyframes mirror-open{from{opacity:0;transform:scale(.88)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
-</style><section><aside hidden><header><img alt="" hidden><b></b><button type="button" aria-label="关闭">×</button></header><p></p></aside><button type="button" aria-label="查看输入" aria-expanded="false"><span class="mdots" aria-hidden="true"><i></i><i></i><i></i></span></button></section>`;
-        }
+</style><section><aside hidden><p></p></aside></section>`;
 
         const get = s => root.querySelector(s);
         const panel = get('aside');
-        const key = get('section>button');
         const line = get('p');
-        const nameEl = get('b');
-        const imgEl = get('img');
-        el.style.setProperty('--tint', o.tint || '#3679cf');
+        el.style.setProperty('--tint', o.tint || '#f3b5c7');
         el.style.setProperty('--mirror-ink', o.ink || '#183958');
         el.style.setProperty('--mirror-panel', o.panelBg || 'rgba(246,251,255,.93)');
         el.style.setProperty('--mirror-border', o.border || '#ffffff');
@@ -646,22 +624,8 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
         el.style.setProperty('--mirror-ring', o.ring || 'rgba(131,187,255,.26)');
         el.style.setProperty('--mirror-btn-shadow', o.btnShadow || '0 5px 14px rgba(54,121,207,.2)');
         el.style.setProperty('--mirror-btn-color', o.btnColor || '#ffffff');
-        if (nameEl && o.name) nameEl.textContent = o.name;
-        if (imgEl) {
-            if (o.avatar) {
-                imgEl.src = o.avatar;
-                imgEl.hidden = false;
-                imgEl.onerror = () => { imgEl.hidden = true; };
-            } else {
-                imgEl.hidden = true;
-            }
-        }
-
         let current = null;
         let timer = null;
-        let press = null;
-        let hold = false;
-        let block = false;
         let dead = false;
         let glass = null;
         const speed = Math.max(0.25, Number(o.speed) || 1);
@@ -669,7 +633,6 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
         function show(open = true, source = 'tap') {
             const wasHidden = panel.hidden;
             panel.hidden = !open;
-            key.setAttribute('aria-expanded', String(open));
             if (open && wasHidden && glass) {
                 try { glass.refresh(); } catch (e) { /* ignore */ }
             }
@@ -685,30 +648,14 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             }
         }
 
-        const closeBtn = get('header button');
-        if (closeBtn) closeBtn.onclick = () => show(false);
-        key.oncontextmenu = e => e.preventDefault();
-        key.onpointerdown = e => {
-            if (!e.isPrimary || e.button !== 0) return;
-            block = false;
-            try { key.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-            press = setTimeout(() => {
-                block = true;
-                hold = panel.hidden;
-                if (hold) show(true, 'hold');
-            }, 380);
-        };
-        function release() {
-            clearTimeout(press);
-            if (hold) show(false);
-            hold = false;
+        // 点击页面空白/边缘收起面板（点面板内部不收起）
+        function onOutsidePointer(ev) {
+            if (panel.hidden) return;
+            const path = ev.composedPath ? ev.composedPath() : [];
+            if (path.includes(el) || path.includes(host)) return;
+            show(false);
         }
-        key.onpointerup = release;
-        key.onpointercancel = () => { block = true; release(); };
-        key.onclick = e => {
-            if (!block || !e.detail) show(panel.hidden, 'tap');
-            block = false;
-        };
+        document.addEventListener('pointerdown', onOutsidePointer, true);
 
         function draw(chars, n, erase = false) {
             const part = document.createElement('span');
@@ -720,7 +667,6 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
 
         function start({ open = false, replay = false } = {}) {
             if (dead) throw new Error('镜像输入框已销毁');
-            release();
             clearTimeout(timer);
             line.replaceChildren();
             const s = current = { replay, log: [], seen: false, activeSeen: false, done: false };
@@ -789,8 +735,8 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
                 ending = queue.then(() => {
                     if (current !== s) return s.log;
                     s.done = true;
-                    // 已发送：气泡出现后快速收起；只是邀请/未发送：多留一会儿
-                    timer = setTimeout(() => show(false), sent ? 280 : 1600);
+                    // 对齐体验页：结束后输入框停留 2 秒再收起
+                    timer = setTimeout(() => show(false), 2000);
                     if (!replay) {
                         try { o.onEnd && o.onEnd(s.log, s.seen); } catch (e) { /* ignore */ }
                     }
@@ -821,10 +767,6 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             return t.end();
         }
 
-        if (phone) {
-            try { glass = createPhoneGlass({ host, el, panel, key }); } catch (e) { glass = null; }
-        }
-
         return {
             start,
             replay,
@@ -833,8 +775,8 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
                 if (dead) return;
                 dead = true;
                 current = null;
-                release();
                 clearTimeout(timer);
+                document.removeEventListener('pointerdown', onOutsidePointer, true);
                 if (glass) {
                     try { glass.destroy(); } catch (e) { /* ignore */ }
                     glass = null;
@@ -896,6 +838,8 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             phase: 'seek', hold: '', blockBuf: '', clean: '',
             detected: false, compat: false, actionsSeen: [],
             pendingFinal: null, fallback: '',
+            sends: [], sendPromises: [], endPromise: null,
+            plainEligible: null, plainStreamed: false, plainText: '',
             ui: null, log: null, seen: false, viewSource: '', viewed: false,
             beforeIds: null, finished: false, aborted: false, finishCalled: false
         };
@@ -919,6 +863,7 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             try { ui.widget.destroy(); } catch (e) { /* ignore */ }
             releaseHost(ui.owner, ui.host);
             if (liveWidget && liveWidget.owner === ui.owner) liveWidget = null;
+            scheduleRoundReplayRefresh();
         }
 
         function ensureUI() {
@@ -929,6 +874,7 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             const owner = 'mir-' + (++widgetSeq);
             h.host.dataset.owner = owner;
             h.host.classList.add('on');
+            setReplyTriggerDots(true);
             const th = themeFor(h.mode);
             const widget = mountWidget(h.host, Object.assign({
                 name: displayNameOf(chat),
@@ -947,7 +893,8 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             }, th));
             let turn;
             try {
-                turn = widget.start({ open: false });
+                // 一触发回复就打开面板，边生成边演，效果对齐体验页默认展开的输入框
+                turn = widget.start({ open: true });
             } catch (e) {
                 try { widget.destroy(); } catch (err) { /* ignore */ }
                 releaseHost(owner, h.host);
@@ -958,6 +905,7 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             liveWidget = {
                 owner, host: h.host, ui: state, guardTimer: null, cleanupTimer: null
             };
+            scheduleRoundReplayRefresh();
             // 用户切走会话/退出聊天时，把这一轮的浮窗收掉；解析和落盘照常继续。
             liveWidget.guardTimer = setInterval(() => {
                 if (!state.ui) return;
@@ -968,8 +916,13 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
         }
 
         function pushAction(op, text) {
-            const final = op === 'send' || op === 'cancel';
-            if (final) {
+            const isSend = op === 'send';
+            const final = isSend || op === 'cancel';
+            if (isSend) {
+                state.sends.push(text || '');
+                state.pendingFinal = [op, text];
+                state.sentFinal = true;
+            } else if (final) {
                 state.pendingFinal = [op, text];
                 state.sentFinal = true;
             } else if (state.actionsSeen.length < MAX_ACTIONS) {
@@ -979,18 +932,21 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             if (op === 'draft') state.fallback = text;
             else if (op === 'append') state.fallback += text;
             else if (op === 'cancel') state.fallback = '';
-            else if (op === 'send') {
+            else if (isSend) {
                 if (text) state.fallback = text;
             }
-            if (final) return;
-            if (state.actionsSeen.length > MAX_ACTIONS) return;
+            if (!final && state.actionsSeen.length > MAX_ACTIONS) return;
+            // send / cancel 也实时推给输入框，边生成边演完最后一步
             const ui = ensureUI();
+            let p = Promise.resolve();
             if (ui) {
                 try {
-                    const p = ui.turn.push(op, text);
+                    p = ui.turn.push(op, text);
                     if (p && typeof p.catch === 'function') p.catch(() => {});
                 } catch (e) { /* ignore */ }
             }
+            // 每条 send 对应一条正式文字气泡：记录演出完成的时机，渲染气泡时按顺序等它。
+            if (isSend) state.sendPromises.push(Promise.resolve(p).catch(() => {}));
         }
 
         function handleCompleteLine(line) {
@@ -1041,6 +997,28 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             }
         }
 
+        // 模型没写 mirror-input 区块、只流式正文时，像体验页「正常输入」那样边收边打字
+        function streamPlain(out) {
+            if (!out) return;
+            if (state.plainEligible === null) {
+                const trimmed = out.replace(/^\s+/, '');
+                if (!trimmed) return;
+                // 以 < 或 [ 开头多半是 thinking / 状态标签，不当作公开正文直接演
+                state.plainEligible = !/^[<\[]/.test(trimmed);
+            }
+            if (!state.plainEligible) return;
+            state.plainStreamed = true;
+            state.plainText += out;
+            state.fallback = (state.fallback || '') + out;
+            const ui = ensureUI();
+            if (ui) {
+                try {
+                    const p = ui.turn.push('append', out);
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                } catch (e) { /* ignore */ }
+            }
+        }
+
         function feed(chunk) {
             if (chunk == null) return '';
             const text = String(chunk);
@@ -1063,8 +1041,11 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
                     } else {
                         out = input;
                     }
+                    streamPlain(out);
                 } else {
-                    out = input.slice(0, m.index);
+                    const pre = input.slice(0, m.index);
+                    streamPlain(pre);
+                    out = pre;
                     state.detected = true;
                     state.phase = 'block';
                     // 非流式整段返回时，同一块里就能看到闭合标签，按兼容模式加快一点演出。
@@ -1123,55 +1104,82 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             return list.map((a, i) => [i * 380, a[0], a[1]]);
         }
 
+        function scheduleHostRelease(ui, delay) {
+            const owner = ui.owner;
+            const host = ui.host;
+            // 对齐体验页：发送/取消后面板再停留约 2 秒，方便看清最后一句
+            const cleanup = setTimeout(() => {
+                if (state.ui && state.ui.owner === owner) {
+                    state.ui = null;
+                    try { ui.widget.destroy(); } catch (e) { /* ignore */ }
+                    releaseHost(owner, host);
+                    if (liveWidget && liveWidget.owner === owner) {
+                        if (liveWidget.guardTimer) clearInterval(liveWidget.guardTimer);
+                        liveWidget = null;
+                    }
+                }
+            }, delay);
+            if (liveWidget && liveWidget.owner === owner) liveWidget.cleanupTimer = cleanup;
+        }
+
         async function beforeReplyRender() {
             if (state.finished || state.aborted) return;
             finish();
+            // 仅流式正文、没有 mirror-input 区块：把所有正文当成一次 send 补上，气泡等演完再出
+            if (state.plainStreamed && !state.pendingFinal) {
+                const plainText = String(state.plainText || '').trim();
+                if (plainText) {
+                    state.pendingFinal = ['send', plainText];
+                    state.sentFinal = true;
+                    state.fallback = plainText;
+                    state.sends.push(plainText);
+                    const live = state.ui || (canShowLive() ? ensureUI() : null);
+                    let p = Promise.resolve();
+                    if (live) {
+                        try {
+                            p = live.turn.push('send', plainText);
+                            if (p && typeof p.catch === 'function') p.catch(() => {});
+                        } catch (e) { /* ignore */ }
+                    }
+                    state.sendPromises.push(Promise.resolve(p).catch(() => {}));
+                }
+            }
             state.beforeIds = new Set((chat.history || []).map(m => m && m.id).filter(Boolean));
-            if (!state.detected && !state.actionsSeen.length && !state.pendingFinal) {
+            if (!state.detected && !state.actionsSeen.length && !state.pendingFinal && !state.sends.length) {
                 killLiveUI();
                 state.log = null;
                 return;
             }
-            if (!state.ui && canShowLive() && (state.actionsSeen.length || state.pendingFinal)) ensureUI();
+            if (!state.ui && canShowLive() && (state.actionsSeen.length || state.pendingFinal || state.sends.length || state.plainStreamed)) ensureUI();
             if (state.ui) {
                 const ui = state.ui;
                 if (liveWidget && liveWidget.owner === ui.owner) liveWidget.cleanupTimer = null;
-                if (state.pendingFinal) {
-                    const pf = state.pendingFinal;
-                    state.pendingFinal = null;
-                    try {
-                        const p = ui.turn.push(pf[0], pf[1]);
-                        if (p && typeof p.catch === 'function') p.catch(() => {});
-                    } catch (e) { /* ignore */ }
+                let endPromise = Promise.resolve();
+                try { endPromise = Promise.resolve(ui.turn.end()); } catch (e) { /* ignore */ }
+                state.endPromise = endPromise;
+                if (state.sendPromises.length) {
+                    // 多条消息：输入框继续在后台演，气泡按每条 send 的完成时机逐条出现，不再等整段演完。
+                    endPromise.then(log => {
+                        if (state.aborted) return;
+                        if (!state.log) state.log = Array.isArray(log) && log.length ? log : approximateLog();
+                        scheduleHostRelease(ui, 2150);
+                    }).catch(() => { });
+                    return;
                 }
-                if (state.actionsSeen.length || (state.log && state.log.length)) {
-                    try {
-                        await Promise.race([ui.turn.end(), sleep(6500)]);
-                    } catch (e) { /* ignore */ }
-                } else {
-                    try { await Promise.race([ui.turn.end(), sleep(500)]); } catch (e) { /* ignore */ }
-                }
+                try { await Promise.race([endPromise, sleep(20000)]); } catch (e) { /* ignore */ }
                 if (!state.log) state.log = approximateLog();
-                const owner = ui.owner;
-                const host = ui.host;
-                // 已经 send/cancel：气泡一出现就把浮窗收干净；只是邀请/未发送：多留一会儿方便看清
-                const cleanupDelay = state.sentFinal ? 320 : 2150;
-                const cleanup = setTimeout(() => {
-                    if (state.ui && state.ui.owner === owner) {
-                        state.ui = null;
-                        try { ui.widget.destroy(); } catch (e) { /* ignore */ }
-                        releaseHost(owner, host);
-                        if (liveWidget && liveWidget.owner === owner) {
-                            if (liveWidget.guardTimer) clearInterval(liveWidget.guardTimer);
-                            liveWidget = null;
-                        }
-                    }
-                }, cleanupDelay);
-                if (liveWidget && liveWidget.owner === owner) liveWidget.cleanupTimer = cleanup;
+                scheduleHostRelease(ui, 2150);
             } else {
                 state.log = approximateLog();
                 if (!state.log.length) state.log = null;
             }
+        }
+
+        function waitForSend(index) {
+            if (state.aborted) return Promise.resolve();
+            const p = state.sendPromises[index];
+            if (!p) return Promise.resolve();
+            return Promise.race([Promise.resolve(p).catch(() => {}), sleep(16000)]);
         }
 
         function afterReplyRender() {
@@ -1181,19 +1189,30 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
                 if (liveWidget.guardTimer) clearInterval(liveWidget.guardTimer);
                 liveWidget.guardTimer = null;
             }
-            const log = Array.isArray(state.log) ? state.log : null;
-            if (!log || !log.length) return;
-            const before = state.beforeIds || new Set();
-            const added = (chat.history || []).filter(m => m && m.id && !before.has(m.id) && m.role === 'assistant' && !m.isThinking && !m.withdrawn);
-            const target = added.find(m => {
-                const c = typeof m.content === 'string' ? m.content : '';
-                return c.trim() && !/^<thinking>/i.test(c.trim());
-            });
-            if (!target) return;
-            saveTrace(chat, target.id, log, state.seen, state.viewSource);
-            pruneTraces(chat);
-            decorateExisting(chat, target.id);
-            try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
+            const persist = () => {
+                const log = Array.isArray(state.log) ? state.log : null;
+                if (!log || !log.length) return;
+                const before = state.beforeIds || new Set();
+                const added = (chat.history || []).filter(m => m && m.id && !before.has(m.id) && m.role === 'assistant' && !m.isThinking && !m.withdrawn);
+                const target = added.find(m => {
+                    const c = typeof m.content === 'string' ? m.content : '';
+                    return c.trim() && !/^<thinking>/i.test(c.trim());
+                });
+                if (!target) return;
+                saveTrace(chat, target.id, log, state.seen, state.viewSource);
+                pruneTraces(chat);
+                decorateExisting(chat, target.id);
+                scheduleRoundReplayRefresh();
+                try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
+            };
+            if (state.endPromise) {
+                Promise.resolve(state.endPromise).then(() => {
+                    if (!state.log) state.log = approximateLog();
+                    persist();
+                }).catch(() => { if (!state.log) state.log = approximateLog(); persist(); });
+            } else {
+                persist();
+            }
         }
 
         function abort() {
@@ -1205,11 +1224,17 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
                 if (l.length) state.log = l;
             }
             killLiveUI();
+            scheduleRoundReplayRefresh();
             if (liveWidget) {
                 if (liveWidget.guardTimer) clearInterval(liveWidget.guardTimer);
                 if (liveWidget.cleanupTimer) clearTimeout(liveWidget.cleanupTimer);
                 liveWidget = null;
             }
+        }
+
+        // 一触发回复就先亮出输入框，模型开始吐字/动作时立刻在框里演
+        if (canShowLive()) {
+            try { ensureUI(); } catch (e) { /* ignore */ }
         }
 
         return {
@@ -1219,6 +1244,7 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             fallbackText,
             beforeReplyRender,
             afterReplyRender,
+            waitForSend,
             abort,
             isDone: () => state.finished || state.aborted
         };
@@ -1230,12 +1256,10 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
         liveWidget = null;
         if (lw.guardTimer) clearInterval(lw.guardTimer);
         if (lw.cleanupTimer) clearTimeout(lw.cleanupTimer);
-        if (lw.ui) {
-            lw.ui.abort();
-        }
         if (lw.ui && lw.ui.ui) {
             try { lw.ui.ui.widget.destroy(); } catch (e) { /* ignore */ }
-            releaseHost(lw.owner, lw.host);
+            try { releaseHost(lw.owner, lw.host); } catch (e) { /* ignore */ }
+            lw.ui.ui = null;
         }
     }
 
@@ -1301,59 +1325,125 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
         return !!(t && Array.isArray(t.log) && t.log.length);
     }
 
+    /* ==================== 最后一条消息旁的小爱心「回放本轮」 ==================== */
+    let roundReplayRefreshTimer = 0;
+    const HEART_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2C6.8 16.5 3.4 13.3 3.4 9.4 3.4 6.8 5.6 4.6 8.3 4.6c1.5 0 2.9.7 3.7 1.9.8-1.2 2.2-1.9 3.7-1.9 2.7 0 4.9 2.4 4.9 4.8 0 3.9-3.4 7.1-8.6 10.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    function currentPrivateChatSafe() {
+        try {
+            if (currentChatType === 'private') {
+                return (db.characters || []).find(c => String(c.id) === String(currentChatId)) || null;
+            }
+        } catch (e) { /* ignore */ }
+        return null;
+    }
+
+    function latestTraceMessageId(chat) {
+        if (!chat) return '';
+        const hist = Array.isArray(chat.history) ? chat.history : [];
+        for (let i = hist.length - 1; i >= 0; i--) {
+            const m = hist[i];
+            if (m && m.role === 'assistant' && !m.isThinking && !m.withdrawn && hasTrace(chat, m.id)) return String(m.id);
+        }
+        return '';
+    }
+
+    // 轨迹挂在整轮第一条气泡上；小爱心要放到这一轮最后一条气泡旁边
+    function latestTraceDisplayMessageId(chat) {
+        if (!chat) return '';
+        const hist = Array.isArray(chat.history) ? chat.history : [];
+        let traceIdx = -1;
+        for (let i = hist.length - 1; i >= 0; i--) {
+            const m = hist[i];
+            if (m && m.role === 'assistant' && !m.isThinking && !m.withdrawn && hasTrace(chat, m.id)) { traceIdx = i; break; }
+        }
+        if (traceIdx < 0) return '';
+        let lastId = String(hist[traceIdx].id || '');
+        for (let i = traceIdx + 1; i < hist.length; i++) {
+            const m = hist[i];
+            if (!m) continue;
+            if (m.role !== 'assistant') break;
+            if (m.isThinking || m.isStatusUpdate || m.withdrawn) continue;
+            if (m.id) lastId = String(m.id);
+        }
+        return lastId;
+    }
+
+    function findTraceAnchorElement(mode, id) {
+        if (!id) return null;
+        const safeId = String(id).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+        if (mode === 'c') return document.querySelector('#c-app #c-list .c-row[data-mid="' + safeId + '"] .c-body');
+        if (mode === 'a') return document.querySelector('#a-app #a-log .a-row[data-mid="' + safeId + '"] .a-body');
+        return document.querySelector('#chat-room-screen #message-area .message-wrapper[data-id="' + safeId + '"]');
+    }
+
+    function refreshRoundReplayButton() {
+        const chat = currentPrivateChatSafe();
+        const composer = currentComposer();
+        const liveBusy = !!(liveWidget && liveWidget.ui && !liveWidget.ui.finished && !liveWidget.ui.aborted);
+        const traceId = chat && chat.mirrorTypingEnabled === true && composer && !liveBusy ? latestTraceMessageId(chat) : '';
+        let btn = document.getElementById('mirror-round-replay-btn');
+        if (!traceId) {
+            if (btn) btn.remove();
+            return;
+        }
+        const displayId = latestTraceDisplayMessageId(chat);
+        const anchor = findTraceAnchorElement(composer.mode, displayId);
+        if (!anchor) {
+            if (btn) btn.remove();
+            return;
+        }
+        if (!btn) {
+            btn = document.createElement('button');
+            btn.id = 'mirror-round-replay-btn';
+            btn.type = 'button';
+            btn.innerHTML = HEART_ICON;
+            btn.title = '回放本轮';
+            btn.setAttribute('aria-label', '回放本轮输入过程');
+            btn.addEventListener('click', function (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                const c = currentPrivateChatSafe();
+                if (!c) return;
+                const id = latestTraceMessageId(c);
+                if (id) replayTrace(c, id);
+            });
+        }
+        if (btn.parentElement !== anchor) anchor.appendChild(btn);
+    }
+
+    function scheduleRoundReplayRefresh() {
+        clearTimeout(roundReplayRefreshTimer);
+        roundReplayRefreshTimer = setTimeout(function () {
+            roundReplayRefreshTimer = 0;
+            try { refreshRoundReplayButton(); } catch (e) { /* ignore */ }
+        }, 60);
+    }
+
     function replayButton(labelOnly) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'mirror-replay-chip';
-        btn.setAttribute('aria-label', '回放输入过程');
-        btn.innerHTML = REPLAY_ICON + '<span>回放输入</span>';
-        return btn;
+        // 旧版消息内小按钮已停用，统一改成体验页同款底部「回放本轮」
+        return null;
     }
 
     function createReplayButton(chat, msg) {
-        if (!chat || !msg || !hasTrace(chat, msg.id)) return null;
-        const btn = replayButton();
-        btn.dataset.mirrorReplay = String(msg.id);
-        return btn;
+        scheduleRoundReplayRefresh();
+        return null;
     }
 
     function replayButtonHTML(chat, msg) {
-        if (!chat || !msg || !hasTrace(chat, msg.id)) return '';
-        return '<button type="button" class="mirror-replay-chip" data-mirror-replay="' + escHtml(msg.id) + '" aria-label="回放输入过程">' + REPLAY_ICON + '<span>回放输入</span></button>';
+        scheduleRoundReplayRefresh();
+        return '';
     }
 
     function decorateBubble(wrapper, chat, message) {
         if (!wrapper || !message || message.role !== 'assistant') return;
-        if (!hasTrace(chat, message.id)) return;
-        if (wrapper.querySelector(':scope > .mirror-replay-chip')) return;
-        const btn = createReplayButton(chat, message);
-        if (btn) wrapper.appendChild(btn);
+        wrapper.querySelectorAll(':scope > .mirror-replay-chip').forEach(el => el.remove());
+        scheduleRoundReplayRefresh();
     }
 
     function decorateExisting(chat, msgId) {
-        if (!hasTrace(chat, msgId)) return;
-        let idEsc = String(msgId);
-        try { if (window.CSS && CSS.escape) idEsc = CSS.escape(idEsc); } catch (e) { /* ignore */ }
-        const msg = (chat.history || []).find(m => m && String(m.id) === String(msgId));
-        if (!msg) return;
-        const cBody = document.querySelector('#c-app #c-list .c-row[data-mid="' + idEsc + '"] .c-body');
-        if (cBody) {
-            if (!cBody.querySelector('.mirror-replay-chip')) {
-                const btn = createReplayButton(chat, msg);
-                if (btn) cBody.appendChild(btn);
-            }
-            return;
-        }
-        const aBody = document.querySelector('#a-app #a-log .a-row[data-mid="' + idEsc + '"] .a-body');
-        if (aBody) {
-            if (!aBody.querySelector('.mirror-replay-chip')) {
-                const btn = createReplayButton(chat, msg);
-                if (btn) aBody.appendChild(btn);
-            }
-            return;
-        }
-        const wrap = document.querySelector('#chat-room-screen #message-area .message-wrapper[data-id="' + idEsc + '"]');
-        if (wrap) decorateBubble(wrap, chat, msg);
+        document.querySelectorAll('.mirror-replay-chip').forEach(el => el.remove());
+        scheduleRoundReplayRefresh();
     }
 
     function replayTrace(chat, msgId) {
@@ -1370,6 +1460,7 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
         const owner = 'mir-' + (++widgetSeq);
         h.host.dataset.owner = owner;
         h.host.classList.add('on');
+        setReplyTriggerDots(true);
         const th = themeFor(h.mode);
         const widget = mountWidget(h.host, Object.assign({
             name: displayNameOf(chat),
@@ -1407,19 +1498,22 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
         }
         return '\n\n【附加规则：镜像输入框（只用于公开演出，不要在正文里提到这条规则）】\n' +
-            '这一轮你要先在聊天输入框里“当着用户的面”起草、删改，再正式发出回复。\n' +
-            '1. 只有你愿意让用户现场看到的文字才能放进下面的输入框草稿；绝不能展示内部推理、隐藏设定、工具调用或工具参数，草稿里也不要出现“草稿/系统/提示词/思维链”等字眼。\n' +
+            '这一轮你要在聊天输入框里“当着用户的面”把本轮所有普通文字消息一条条打出来、发出去，像真人连续发消息。\n' +
+            '1. 只有你愿意让用户现场看到的文字才能放进草稿；绝不能展示内部推理、隐藏设定、工具调用或工具参数，草稿里也不要出现“草稿/系统/提示词/思维链”等字眼。\n' +
             '2. 在正式回复的最前面输出一个独立区块（如果写了 <thinking>…</thinking>，放在 </thinking> 之后、正式正文之前），格式严格如下：\n' +
             '<mirror-input>\n' +
-            '["draft","第一版草稿"]\n' +
+            '["send","第一条消息"]\n' +
+            '["draft","第二条先打的草稿"]\n' +
             '["pause","500"]\n' +
-            '["draft","删改后的第二版"]\n' +
-            '["invite"]\n' +
-            '["send","最终正文"]\n' +
+            '["draft","第二条删改后的最终文字"]\n' +
+            '["send","第二条删改后的最终文字"]\n' +
+            '["send","第三条消息"]\n' +
             '</mirror-input>\n' +
-            '3. 区块内每行一个 JSON 数组，不要加代码围栏，不要写注释或多余文字。只允许这些动作：["invite"] 主动邀请用户看输入框（放在已有草稿后）；["draft","全文"] 换成全新草稿；["append","补充"] 在末尾续写；["pause","毫秒"] 停顿（不超过 2000）；["send","最终全文"] 或 ["send"] 发出；["cancel"] 清空并放弃草稿。\n' +
-            '4. 草稿和 send 的文字对应你本轮要发出的第一条消息的纯文本（不带角色名、状态栏、气泡标记、表情标记等格式）。随后在区块外按原有格式正常输出完整回复，正文必须照常包含第一条消息，绝不能只写镜像区块。[\"send\"] 不带文字时，当前草稿就是第一条消息。\n' +
-            '5. 用 2～6 个动作自然体现“起草→删改/停顿→发送”，不必每轮都用 invite，也别为了演出凑动作或写太长；如果没有想公开的输入过程，可以完全不输出这个区块。' +
+            '3. 区块内每行一个 JSON 数组，不要加代码围栏，不要写注释或多余文字。只允许这些动作：["invite"] 主动邀请用户看输入框；["draft","全文"] 换成全新草稿；["append","补充"] 在末尾续写；["pause","毫秒"] 停顿（不超过 2000）；["send","这条消息最终全文"] 发出当前一条消息并清空输入框（可继续写下一条）；["cancel"] 清空并放弃当前草稿。\n' +
+            '4. send 只对应本轮的普通文字消息：按正式回复中文字消息的先后顺序，一条消息一个 send，send 的文字就是这条消息的正文（不带头像、角色名、状态栏、气泡标记、表情标记等格式）；本轮只发一条文字就只写一个 send。表情包、语音、转账、引用等非普通文字消息不用写进镜像区块。\n' +
+            '5. 删删改改要随机自然，不要每轮固定改同一条，也不要每条都改。根据当下情境自行决定：可以只挑第一条、中间某条或最后一条改，也可以在两三条里各改一次，也可以这轮不删改、直接一条条发送；没改的消息直接 ["send","正文"] 或简单 draft 后 send 即可，别为了凑动作每条都反复删改。\n' +
+            '6. invite 可选，放在任意一条草稿之后都可以，不必每轮都用。整块动作尽量精简（一般 6～14 行）。\n' +
+            '7. 区块外仍按原有格式完整输出本轮全部回复（包括所有文字消息），正文绝不能只写镜像区块，也不能因为镜像里的删改而改变正式回复内容；如果不想公开输入过程，可以完全不输出这个区块。' +
             seenNote;
     }
 
@@ -1440,6 +1534,9 @@ p>i{display:inline-block;width:2px;height:1.05em;vertical-align:-.16em;backgroun
             } catch (e) { /* ignore */ }
             if (chat && id) replayTrace(chat, id);
         }, true);
+        window.addEventListener('resize', scheduleRoundReplayRefresh);
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleRoundReplayRefresh);
+        scheduleRoundReplayRefresh();
         // 点按回放按钮时做一下按压反馈。
         document.addEventListener('pointerdown', function (ev) {
             const target = ev.target && ev.target.closest ? ev.target.closest('[data-mirror-replay]') : null;

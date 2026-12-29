@@ -355,6 +355,7 @@
     font-size: calc(13px * var(--app-font-scale, 1));
     line-height: 1.4;
     word-wrap: break-word;
+    white-space: pre-wrap;
 }
 
 .private-msg.left .private-msg-bubble {

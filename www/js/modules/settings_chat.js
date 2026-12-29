@@ -1141,7 +1141,30 @@ function initAvatarFrameSettings() {
 
     const closeMenu = () => { document.getElementById('afm-menu').style.display = 'none'; };
 
-    // 自动换框：开关 + 频率档位（读写 localStorage，逻辑在 auto_frame.js）
+    // 自动换框：开关 + 频率档位 + 限定分类（读写 localStorage，逻辑在 auto_frame.js）
+    const renderAutoFrameCats = (c) => {
+        const wrap = document.getElementById('afm-auto-cats-wrap');
+        const list = document.getElementById('afm-auto-cat-list');
+        if (!wrap || !list) return;
+        const cats = loadCats();
+        wrap.style.display = (c.on && cats.length) ? '' : 'none';
+        document.getElementById('afm-auto-cat-all-check').classList.toggle('on', c.cats.length === 0);
+        list.innerHTML = '';
+        cats.forEach(cat => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'afm-menu-item afm-auto-cat';
+            btn.dataset.catId = cat.id;
+            const name = document.createElement('span');
+            name.className = 'afm-auto-cat-name';
+            name.textContent = cat.name || '未命名';
+            const check = document.createElement('span');
+            check.className = 'afm-menu-check' + (c.cats.indexOf(cat.id) >= 0 ? ' on' : '');
+            btn.appendChild(name);
+            btn.appendChild(check);
+            list.appendChild(btn);
+        });
+    };
     const syncAutoFrameUi = () => {
         if (!window.AutoFrame) return;
         const c = AutoFrame.cfg();
@@ -1152,6 +1175,7 @@ function initAvatarFrameSettings() {
         document.querySelectorAll('.afm-auto-level').forEach(b => {
             b.style.display = c.on ? 'flex' : 'none';
         });
+        renderAutoFrameCats(c);
     };
     const bindAutoFrame = () => {
         if (!window.AutoFrame) return;
@@ -1167,6 +1191,23 @@ function initAvatarFrameSettings() {
                 AutoFrame.save({ level: lv });
                 syncAutoFrameUi();
             });
+        });
+        document.getElementById('afm-auto-cat-all').addEventListener('click', () => {
+            triggerHapticFeedback('light');
+            AutoFrame.save({ cats: [] });
+            syncAutoFrameUi();
+        });
+        document.getElementById('afm-auto-cat-list').addEventListener('click', (e) => {
+            const btn = e.target.closest('.afm-auto-cat');
+            if (!btn) return;
+            triggerHapticFeedback('light');
+            const c = AutoFrame.cfg();
+            const id = btn.dataset.catId;
+            let next = c.cats.slice();
+            const i = next.indexOf(id);
+            if (i >= 0) next.splice(i, 1); else next.push(id);
+            AutoFrame.save({ cats: next });
+            syncAutoFrameUi();
         });
     };
     bindAutoFrame();

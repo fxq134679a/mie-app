@@ -264,6 +264,22 @@ function swapChatPhotoCard(messageId, cardEl) {
 }
 
 async function generateTagsFromDescription(chat, messageId) {
+    // 1. 只取目标照片/视频消息里自带的画面描述，不再读取最近聊天记录
+    const targetIndex = chat.history.findIndex(m => m.id === messageId);
+    if (targetIndex === -1) throw new Error("未找到触发消息");
+    const targetMessage = chat.history[targetIndex];
+    const targetRawContent = targetMessage
+        ? (String(targetMessage.content || '') || (targetMessage.parts || []).map(p => p.text || '').join(''))
+        : '';
+    const targetDescMatch = targetRawContent.match(/\[(?:.+?)发来的(?:照片\/视频|照片|视频)[：:]([\s\S]+?)\]/);
+    const targetDesc = targetDescMatch ? targetDescMatch[1].trim() : '';
+
+    // 未开启提示词扩写：直接把画面描述当作生图提示词，角色生图配置会在 generateImageFromTags 里套用
+    if (!db.workshopSettings || db.workshopSettings.llmExpansionEnabled !== true) {
+        if (!targetDesc) throw new Error("未找到照片的画面描述");
+        return { tags: targetDesc, subject: '', outfitName: '' };
+    }
+
     const apiConfig = resolveWorkshopLlmApiConfig();
 
     let {url, key, model, provider} = apiConfig;
@@ -272,56 +288,8 @@ async function generateTagsFromDescription(chat, messageId) {
     }
     if (url.endsWith('/')) url = url.slice(0, -1);
 
-    // 1. 截取上下文 (当前消息及之前的 29 条)
-    const targetIndex = chat.history.findIndex(m => m.id === messageId);
-    if (targetIndex === -1) throw new Error("未找到触发消息");
-    
-    const startIndex = Math.max(0, targetIndex - 29);
-    let historySlice = chat.history.slice(startIndex, targetIndex + 1);
-    
-    // 过滤掉不应进入上下文的消息
-    historySlice = historySlice.filter(m => !m.isContextDisabled && !m.isThinking);
-
-    // 2. 格式化上下文文本
-    let contextText = "";
-    let lastMsgTimeForAI = 0;
-    
-    historySlice.forEach(msg => {
-        const currentMsgTime = msg.timestamp;
-        const timeDiff = currentMsgTime - lastMsgTimeForAI;
-        const isSameDay = new Date(currentMsgTime).toDateString() === new Date(lastMsgTimeForAI).toDateString();
-        
-        if (lastMsgTimeForAI === 0 || timeDiff > 20 * 60 * 1000 || !isSameDay) {
-            const dateObj = new Date(currentMsgTime);
-            const timeStr = `${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())} ${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
-            contextText += `[${timeStr}]\n`;
-        }
-        lastMsgTimeForAI = currentMsgTime;
-
-        let senderName = msg.role === 'user' ? chat.myName : chat.realName;
-        if (chat.type === 'group' && msg.senderId) {
-            if (msg.senderId === 'user_me') {
-                senderName = chat.me.nickname;
-            } else {
-                const sender = (window.findGroupMember || function(c, i) { return c.members.find(m => m.id === i); })(chat, msg.senderId, msg);
-                if (sender) senderName = sender.realName || sender.groupNickname;
-            }
-        }
-
-        let content = msg.content;
-        if (msg.parts && msg.parts.length > 0) {
-            content = msg.parts.map(p => p.text || '[图片]').join('');
-        }
-        
-        // 简单清理系统标签
-        content = content.replace(/^\[system:.*?\]\s*/, '').replace(/^\(时间:.*?\)\s*/, '');
-        
-        contextText += `${senderName}: ${content}\n`;
-    });
-
-    // 3. 确定当前主要角色
+    // 确定当前主要角色名字（只取名字，不读角色人设）
     let currentMainCharacter = chat.realName; // 默认
-    const targetMessage = chat.history.find(m => m.id === messageId);
     if (targetMessage) {
         if (targetMessage.role === 'user') {
             currentMainCharacter = chat.myName;
@@ -336,7 +304,48 @@ async function generateTagsFromDescription(chat, messageId) {
         }
     }
 
-    // 4. 构建 Messages
+    // 2. 读取这个角色的生图设置（工坊 → 当前角色）
+    const bcForTags = (db.workshopSettings?.boundCharacters || []).find(b => String(b.charId) === String(chat.id));
+    const charOutfits = ((bcForTags && bcForTags.imgGenOutfits) || [])
+        .map((o, idx) => ({ id: o && o.id, name: String((o && o.name) || '').trim() || '未命名', prompt: String((o && o.prompt) || '').trim() }))
+        .filter(o => o.name !== '未命名' || o.prompt);
+    const outfitNames = charOutfits.map(o => o.name).filter(Boolean);
+    const charSettingsLines = [];
+    if (bcForTags) {
+        if (bcForTags.imgGenPositive) charSettingsLines.push('正面提示词：' + bcForTags.imgGenPositive);
+        if (bcForTags.imgGenNegative) charSettingsLines.push('负面提示词：' + bcForTags.imgGenNegative);
+        if (bcForTags.imgGenAspectRatio) charSettingsLines.push('画面比例：' + bcForTags.imgGenAspectRatio);
+        if (charOutfits.length) {
+            charSettingsLines.push('造型列表：\n' + charOutfits.map(o => '- ' + o.name + (o.prompt ? '：' + o.prompt : '')).join('\n'));
+            if (bcForTags.imgGenOutfitAuto) {
+                charSettingsLines.push('造型选择：按画面剧情从造型列表里自动挑一套');
+            } else {
+                const selectedIds = Array.isArray(bcForTags.imgGenOutfitIds) ? bcForTags.imgGenOutfitIds.map(String) : [];
+                const selectedNames = charOutfits.filter(o => selectedIds.includes(String(o.id))).map(o => o.name);
+                if (selectedNames.length) charSettingsLines.push('当前选中的造型：' + selectedNames.join('、'));
+            }
+        }
+        const refList = Array.isArray(bcForTags.imgGenRefs) ? bcForTags.imgGenRefs.filter(r => r && r.src) : [];
+        if (refList.length) {
+            const faceCount = refList.filter(r => r.kind !== 'scene').length;
+            const sceneCount = refList.filter(r => r.kind === 'scene').length;
+            const refParts = [];
+            if (faceCount) refParts.push('锁脸参考图 ' + faceCount + ' 张');
+            if (sceneCount) refParts.push('画面参考图 ' + sceneCount + ' 张');
+            if (refParts.length) charSettingsLines.push('参考图：' + refParts.join('、'));
+        }
+        if (bcForTags.imgGenStyleId) {
+            const styleList = Array.isArray(db.workshopSettings?.stylePresets) ? db.workshopSettings.stylePresets : [];
+            const style = styleList.find(s => s && String(s.id) === String(bcForTags.imgGenStyleId));
+            if (style && style.name) charSettingsLines.push('风格预设：' + style.name + (style.positive ? '（' + style.positive + '）' : ''));
+        }
+    }
+    const charSettingsText = charSettingsLines.join('\n') || '无';
+
+    // 扩写只读这张照片的画面描述 + 角色生图设置
+    const contextText = targetDesc || '无';
+
+    // 3. 构建 Messages
     let messages = [];
     
     // 扩写统一用工坊里的「提示词扩写」预设组（生图接口形态由地址推断，不再分流）
@@ -353,7 +362,7 @@ async function generateTagsFromDescription(chat, messageId) {
             activeGroup.prompts.filter(p => p.enabled).forEach(p => {
                 let content = p.content;
                 content = content.replace(/\{\{context\}\}/g, contextText);
-                content = content.replace(/\{\{角色设定\}\}/g, chat.persona || '无');
+                content = content.replace(/\{\{角色设定\}\}/g, charSettingsText);
                 content = content.replace(/\{\{当前主要角色\}\}/g, currentMainCharacter);
                 content = content.replace(/\{\{角色真名\}\}/g, chat.realName);
                 
@@ -375,14 +384,12 @@ async function generateTagsFromDescription(chat, messageId) {
     // 兜底：如果没有配置预设，使用默认的
     if (messages.length === 0) {
         messages = [
-            {role: 'system', content: '你是一个专业的AI绘画提示词（Prompt）生成专家，精通 Danbooru 标签语法。\n你的任务是将用户输入的【画面描述】翻译并扩写为高质量的英文提示词标签，用于 NovelAI 图像生成。\n\n【扩写与输出规则】\n1. 格式限制：仅输出英文标签，全部小写，用英文逗号和空格分隔。绝对不要输出任何中文、解释性文字、前言后语或多余的标点。\n2. 结构顺序：按照“主体特征, 服装, 动作/姿势, 表情, 背景环境, 光影/视角”的顺序排列。\n3. 细节脑补：如果用户的描述较简略，请根据语境合理脑补细节（例如：补充 cinematic lighting, detailed background, depth of field 等增强画质的词汇）。\n4. 视角与构图：根据描述自动推断合适的构图词（如 selfie, cowboy shot, looking at viewer, from above 等）。\n5. 风格词：自动在末尾加上 masterpiece, best quality, highly detailed, ultra-detailed。'},
-            {role: 'user', content: `<参考资料>\n${contextText}\n</参考资料>\n请根据参考资料中最后一条消息的画面描述，结合前文语境，生成英文提示词标签。直接输出转换后的英文标签。`}
+            {role: 'system', content: '你是一个专业的AI绘画提示词（Prompt）生成专家，精通 Danbooru 标签语法。\n你的任务是将用户输入的【画面描述】翻译并扩写为高质量的英文提示词标签，用于 NovelAI 图像生成。\n\n【扩写与输出规则】\n1. 格式限制：仅输出英文标签，全部小写，用英文逗号和空格分隔。绝对不要输出任何中文、解释性文字、前言后语或多余的标点。\n2. 结构顺序：按照“主体特征, 服装, 动作/姿势, 表情, 背景环境, 光影/视角”的顺序排列。\n3. 细节脑补：如果用户的描述较简略，请根据语境合理脑补细节（例如：补充 cinematic lighting, detailed background, depth of field 等增强画质的词汇）。\n4. 视角与构图：根据描述自动推断合适的构图词（如 selfie, cowboy shot, looking at viewer, from above 等）。\n5. 参考角色生图设置里的正面提示词、造型和风格，生成的标签要和它们保持一致；不要输出负面提示词里的内容。\n6. 风格词：自动在末尾加上 masterpiece, best quality, highly detailed, ultra-detailed。'},
+            {role: 'user', content: `【画面描述】\n${contextText}\n\n【角色生图设置】\n${charSettingsText}\n\n请根据画面描述，结合角色生图设置，生成英文提示词标签。直接输出转换后的英文标签。`}
         ];
     }
 
     // 让同一次请求顺手判断「画面主体」和「该穿哪套造型」，不额外花一次请求
-    const bcForTags = (db.workshopSettings?.boundCharacters || []).find(b => String(b.charId) === String(chat.id));
-    const outfitNames = ((bcForTags && bcForTags.imgGenOutfits) || []).map(o => String(o.name || '').trim()).filter(Boolean);
     const wantOutfitPick = !!(bcForTags && bcForTags.imgGenOutfitAuto && outfitNames.length);
     const extraAsk = '\n\n【附加输出】标签写完后另起两行，只输出下面两项，不要解释：' +
         '\n<subject>人物</subject>（从 人物 / 双人 / 物品 / 风景 里选一个，判断这张画面主要是谁或什么）' +
@@ -392,43 +399,92 @@ async function generateTagsFromDescription(chat, messageId) {
         messages[messages.length - 1] = { role: last.role, content: last.content + extraAsk };
     }
 
-    console.log('【生图 LLM 预设请求参数】:\n' + messages.map(m => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n------------------------\n\n'));
+        console.log('【生图 LLM 预设请求参数】:\n' + messages.map(m => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n------------------------\n\n'));
 
     const requestOpts = {};
     if (apiConfig.temperatureEnabled !== false && Number.isFinite(Number(apiConfig.temperature))) {
         requestOpts.temperature = Number(apiConfig.temperature);
     }
+
     // 复用主聊天统一的请求构造：Gemini 只传 contents/system_instruction/generationConfig，
     // 不再把 model/stream/temperature 这些 OpenAI 字段一起塞进 Gemini 请求导致 400；
     // 关闭温度设置时也不再强行带 temperature。
-    const req = buildChatApiRequest(apiConfig, messages, requestOpts);
-    const response = await fetch(req.endpoint, {
-        method: 'POST',
-        headers: req.headers,
-        body: JSON.stringify(req.requestBody)
-    });
-
-    if (!response.ok) {
-        let detail = '';
-        try {
-            const raw = await response.text();
+    const requestTagsOnce = async (reqMessages, opts) => {
+        const req = buildChatApiRequest(apiConfig, reqMessages, opts);
+        const response = await fetch(req.endpoint, {
+            method: 'POST',
+            headers: req.headers,
+            body: JSON.stringify(req.requestBody)
+        });
+        if (!response.ok) {
+            let detail = '';
             try {
-                const errJson = JSON.parse(raw);
-                detail = (errJson && (errJson.error?.message || errJson.message || errJson.msg)) || raw;
-            } catch (_) {
-                detail = raw;
-            }
-        } catch (_) { }
-        detail = String(detail || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-        throw new Error(`LLM API 请求失败 (${response.status})${detail ? '：' + detail : ''}`);
-    }
+                const raw = await response.text();
+                try {
+                    const errJson = JSON.parse(raw);
+                    detail = (errJson && (errJson.error?.message || errJson.message || errJson.msg)) || raw;
+                } catch (_) {
+                    detail = raw;
+                }
+            } catch (_) { }
+            detail = String(detail || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+            const err = new Error(`LLM API 请求失败 (${response.status})${detail ? '：' + detail : ''}`);
+            err.status = response.status;
+            throw err;
+        }
+        const data = await response.json();
+        let content = '';
+        if (provider === 'gemini') {
+            content = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        } else {
+            content = data.choices?.[0]?.message?.content || "";
+        }
+        return content;
+    };
 
-    const data = await response.json();
-    let text = "";
-    if (provider === 'gemini') {
-        text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    } else {
-        text = data.choices[0].message.content;
+    let text = '';
+    let lastErr = null;
+    try {
+        text = await requestTagsOnce(messages, requestOpts);
+    } catch (err) {
+        lastErr = err;
+        const retriable = err && (err.status === 400 || err.status === 422);
+        if (!retriable) throw err;
+        console.warn('[隔空投送] 提示词扩写被接口拒绝，尝试去掉可选参数重试:', err.message);
+
+        // 重试 1：去掉 temperature 等可选参数（部分推理模型 / 新模型不支持自定义温度）
+        if (Object.prototype.hasOwnProperty.call(requestOpts, 'temperature')) {
+            try {
+                text = await requestTagsOnce(messages, {});
+                lastErr = null;
+            } catch (err2) {
+                lastErr = err2;
+                if (!(err2 && (err2.status === 400 || err2.status === 422))) throw err2;
+            }
+        }
+
+        // 重试 2：只带画面描述和角色生图设置，不带自定义扩写预设，避开预设触发内容安全
+        if (lastErr && targetDesc) {
+            console.warn('[隔空投送] 精简上下文后重试提示词扩写:', lastErr.message);
+            const minimalMessages = [
+                { role: 'system', content: '你是一个专业的AI绘画提示词（Prompt）生成专家，精通 Danbooru 标签语法。把用户给出的画面描述翻译并扩写为高质量的英文提示词标签。仅输出英文标签，全部小写，用英文逗号和空格分隔，不要输出任何中文或解释文字。按“主体特征, 服装, 动作/姿势, 表情, 背景环境, 光影/视角”的顺序排列，末尾加上 masterpiece, best quality, highly detailed, ultra-detailed。生成的标签要和角色生图设置保持一致，不要输出负面提示词里的内容。' },
+                { role: 'user', content: `【画面描述】\n${targetDesc}\n\n【角色生图设置】\n${charSettingsText}\n\n请把上面的画面描述扩写成英文提示词标签。` + extraAsk }
+            ];
+            try {
+                text = await requestTagsOnce(minimalMessages, {});
+                lastErr = null;
+            } catch (err3) {
+                lastErr = err3;
+                if (!(err3 && (err3.status === 400 || err3.status === 422))) throw err3;
+            }
+        }
+
+        // 重试 3：接口仍因内容安全拒绝，直接用目标消息自带的画面描述去生图
+        if (lastErr && targetDesc) {
+            console.warn('[隔空投送] 提示词扩写仍失败，改用原画面描述直接生图:', lastErr.message);
+            return { tags: targetDesc, subject: '', outfitName: '' };
+        }
+        if (lastErr) throw lastErr;
     }
     
     console.log('【生图 LLM 原始返回内容】:', text);
@@ -448,7 +504,7 @@ async function generateTagsFromDescription(chat, messageId) {
     const subjMatch = text.match(/<subject>\s*([\s\S]*?)\s*<\/subject>/i);
     if (subjMatch) {
         const raw = subjMatch[1];
-        subjectKey = /双/.test(raw) ? 'two' : /物/.test(raw) ? 'object' : /景/.test(raw) ? 'scenery' : /人/.test(raw) ? 'person' : '';
+        subjectKey = /双/.test(raw) ? 'two' : /景/.test(raw) ? 'scenery' : /人/.test(raw) ? 'person' : /物/.test(raw) ? 'object' : '';
     }
     const outfitMatch = text.match(/<outfit>\s*([\s\S]*?)\s*<\/outfit>/i);
     if (outfitMatch) outfitName = outfitMatch[1].trim();

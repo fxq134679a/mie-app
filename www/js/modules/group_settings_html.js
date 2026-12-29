@@ -110,15 +110,6 @@ const groupSettingsHtml = `
                             </div>
                         </div>
                         <div class="kkt-item">
-                            <div class="kkt-item-label">群语音通话</div>
-                            <div class="kkt-item-control">
-                                <label class="kkt-switch">
-                                    <input type="checkbox" id="setting-group-voice-enabled">
-                                    <span class="kkt-slider"></span>
-                                </label>
-                            </div>
-                        </div>
-                        <div class="kkt-item" id="setting-group-voice-opts-row">
                             <div class="kkt-item-label">自动语音</div>
                             <div class="kkt-item-control">
                                 <label class="kkt-switch">
@@ -127,7 +118,7 @@ const groupSettingsHtml = `
                                 </label>
                             </div>
                         </div>
-                        <div class="kkt-item" id="setting-group-user-voice-row">
+                        <div class="kkt-item">
                             <div class="kkt-item-label">我的语音</div>
                             <div class="kkt-item-control">
                                 <label class="kkt-switch">
@@ -388,6 +379,7 @@ const groupSettingsHtml = `
                     </div>
                 </form>
 
+                <button type="button" class="kkt-danger-btn" id="group-kick-entry-btn">踢人</button>
                 <button type="button" class="kkt-danger-btn" id="clear-group-chat-history-btn">清空聊天记录</button>
             </div>
         </main>

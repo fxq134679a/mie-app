@@ -396,6 +396,23 @@ function setupChatRoom() {
         });
     }
 
+    const groupPollBtn = document.getElementById('group-poll-btn');
+    if (groupPollBtn) {
+        groupPollBtn.addEventListener('click', () => {
+            showPanel('none');
+            if (window.GroupActivities) window.GroupActivities.openPollCreator();
+            else showToast('群投票模块未加载');
+        });
+    }
+    const groupSolitaireBtn = document.getElementById('group-solitaire-btn');
+    if (groupSolitaireBtn) {
+        groupSolitaireBtn.addEventListener('click', () => {
+            showPanel('none');
+            if (window.GroupActivities) window.GroupActivities.openSolitaireCreator();
+            else showToast('群接龙模块未加载');
+        });
+    }
+
     const nurseryBtn = document.getElementById('chat-nursery-btn');
     if (nurseryBtn) {
         nurseryBtn.addEventListener('click', () => {
@@ -845,6 +862,7 @@ function openChatRoom(chatId, type) {
     if (window.UnseenBelow) window.UnseenBelow.attach(messageArea);
     chatRoomTitle.textContent = (type === 'private') ? (chat.remarkName || chat.name) : chat.name;
     renderCharBlockBanner(chat);
+    if (typeof renderGroupNoticeBanner === 'function') renderGroupNoticeBanner(type === 'group' ? chat : null);
     const subtitle = document.getElementById('chat-room-subtitle');
     if (type === 'private') {
         const isAltTheirs = !!(chat.altOf && chat.altSide === 'theirs');
@@ -945,6 +963,11 @@ function openChatRoom(chatId, type) {
     if (groupVoiceBtn) {
         groupVoiceBtn.dataset.panelRule = (type === 'group') ? '' : 'hide';
     }
+    /* 群投票 / 群接龙也只属于群聊 */
+    const groupPollRule = document.getElementById('group-poll-btn');
+    if (groupPollRule) groupPollRule.dataset.panelRule = (type === 'group') ? '' : 'hide';
+    const groupSolitaireRule = document.getElementById('group-solitaire-btn');
+    if (groupSolitaireRule) groupSolitaireRule.dataset.panelRule = (type === 'group') ? '' : 'hide';
 
     /* 通话只属于私聊（一对一），群聊里去掉，避免和群语音重复 */
     const videoCallBtnRule = document.getElementById('video-call-btn');
@@ -993,7 +1016,8 @@ function openChatRoom(chatId, type) {
             if (chat.allowGossip) {
                 peekBtn.style.display = 'flex';
                 // 检查未读
-                const hasUnread = Object.values(gossipUnreadMap || {}).some(count => count > 0);
+                const unreadMap = (typeof window.readGroupGossipUnread === 'function') ? window.readGroupGossipUnread(chat) : (gossipUnreadMap || {});
+                const hasUnread = Object.values(unreadMap).some(count => count > 0);
                 const badge = document.getElementById('gossip-badge');
                 if (hasUnread) {
                     peekBtn.classList.add('has-unread');
