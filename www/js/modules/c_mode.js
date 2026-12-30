@@ -299,6 +299,8 @@
         }
         // 小小魔法：魔法卡（谁对谁施了魔法）→ 渲染成魔法卡，不走普通气泡
         if (msg.isMagicCard && msg.magicCard) return { who: msg.role === 'user' ? 'me' : 'ai', text: '', magic: msg.magicCard };
+        if (msg.isCardDeck && msg.deck) return { who: msg.role === 'user' ? 'me' : 'ai', text: '', cardDeck: msg.deck };
+        if (msg.isCardDraw && Array.isArray(msg.draws) && msg.draws.length) return { who: msg.role === 'user' ? 'me' : 'ai', text: '', cardDraw: msg.draws };
         // 拍一拍（仅 WECHAT 模式）：我拍了拍TA / TA拍了拍我
         if (msg.pat && msg.pat.by) {
             const pnm = displayName(chat) || 'TA';
@@ -4184,11 +4186,11 @@
         let info = null;
         for (let i = h.length - 1; i >= 0 && i > h.length - 8; i--) {
             const it = displayOf(h[i], x.chat);
-            if (it.who !== 'hide' && (it.text || it.imgs || it.stk || it.pk || it.tr || it.voice || it.song || it.magic || it.call || it.orderCard)) { info = it; break; }
+            if (it.who !== 'hide' && (it.text || it.imgs || it.stk || it.pk || it.tr || it.voice || it.song || it.magic || it.call || it.orderCard || it.cardDeck || it.cardDraw)) { info = it; break; }
         }
         const ts = h[h.length - 1].timestamp || 0;
         if (!info) return { pv: x.type === 'group' ? '[' + (displayName(x.chat) || '群聊') + '] [消息]' : '[消息]', ts };
-        const t = (info.orderCard ? '[外卖]' : (info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : info.magic ? '[魔法卡]' : info.call ? '[通话]' : '[消息]')))
+        const t = ((info.cardDeck || info.cardDraw) ? '[抽卡]' : info.orderCard ? '[外卖]' : (info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : info.magic ? '[魔法卡]' : info.call ? '[通话]' : '[消息]')))
             .replace(/\[表情包[：:][^\[\]]+?\]/g, '[表情包]');
         const pre = info.who === 'sys' ? '' : (info.who === 'me' ? '我：' : (info.name ? info.name + '：' : ''));
         const grp = x.type === 'group' ? '[' + (displayName(x.chat) || '群聊') + '] ' : '';
@@ -8508,7 +8510,7 @@
         visibleMsgs.forEach((msg) => {
             if (msg && msg.genPhotoId) cResolveGenPhoto(msg);
             const info = displayOf(msg, chat);
-            if (info.who === 'hide' || (!info.text && !info.imgs && !info.stk && !info.pk && !info.tr && !info.voice && !info.song && !info.touch && !info.magic && !info.call && !info.note && !info.orderCard && !info.activity)) return;
+            if (info.who === 'hide' || (!info.text && !info.imgs && !info.stk && !info.pk && !info.tr && !info.voice && !info.song && !info.touch && !info.magic && !info.call && !info.note && !info.orderCard && !info.activity && !info.cardDeck && !info.cardDraw)) return;
             if (msg.timestamp - lastT > 5 * 60 * 1000 ||
                 new Date(msg.timestamp).toDateString() !== new Date(lastT).toDateString()) {
                 html += '<div class="c-time">' + esc(fmtTime(msg.timestamp)) + '</div>';
@@ -8576,6 +8578,10 @@
             if (!me && info.name) body += '<div class="c-who">' + esc(info.name) + '</div>';
             if (info.activity && window.GroupActivities) {
                 body += '<div class="ga-wrap">' + window.GroupActivities.activityCardHtml(msg, chat) + '</div>';
+            } else if (info.cardDeck && window.CardDraw && typeof window.CardDraw.deckMarkup === 'function') {
+                body += '<div class="dc-draw-msg dc-deck-msg ' + (me ? 'sent' : 'received') + '">' + window.CardDraw.deckMarkup(info.cardDeck, me ? 'user' : 'assistant') + '</div>';
+            } else if (info.cardDraw && window.CardDraw && typeof window.CardDraw.cardsMarkup === 'function') {
+                body += '<div class="dc-draw-msg ' + (me ? 'sent' : 'received') + '">' + window.CardDraw.cardsMarkup(info.cardDraw, me ? 'user' : 'assistant') + '</div>';
             } else if (info.note) {
                 const nst = (window.CrumplePaper && window.CrumplePaper.styles && window.CrumplePaper.styles[info.note.style]) || {};
                 const nlabel = nst.label || '小纸条';

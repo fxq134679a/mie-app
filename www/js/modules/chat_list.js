@@ -587,7 +587,9 @@ function renderChatList() {
                 const stickerRegex = /\[.*?的表情包：.*?\]|\[.*?发送的表情包：.*?\]/;
                 const giftRegex = /\[.*?送来的礼物：.*?\]|\[.*?向.*?送来了礼物：.*?\]/;
 
-                if (lastMsg.isMagicCard) {
+                if (lastMsg.isCardDeck || lastMsg.isCardDraw) {
+                    lastMessageText = '[抽卡]';
+                } else if (lastMsg.isMagicCard) {
                     lastMessageText = '[魔法卡]';
                 } else if (lastMsg.isPovSnap) {
                     lastMessageText = '[图片]';

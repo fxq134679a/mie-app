@@ -22,7 +22,15 @@ function callStreamVisibleText(raw, cotEnabled, final) {
     return '';
 }
 
-async function getCallReply(chat, callType, callContext, onStreamUpdate) {
+async function getCallReply(chat, callType, callContext, onStreamUpdate, callOpts) {
+    // 通话压缩：callContext 里可能混入一条只给模型看的前情摘要（type=call_memory），不能当成用户发言排版
+    const rawCallContext = Array.isArray(callContext) ? callContext : [];
+    const callMemoryText = rawCallContext
+        .filter(m => m && m.type === 'call_memory')
+        .map(m => String(m.content || '').trim())
+        .filter(Boolean)
+        .join('\n');
+    const visibleCallContext = rawCallContext.filter(m => !(m && m.type === 'call_memory'));
     let apiConfig = db.apiSettings;
     
     // 检查是否启用了专属模型
@@ -65,7 +73,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
     
     // 获取世界书（酒馆式引擎：扫描通话上下文 → 关键词/范围/优先级分块）
     const _wbCallRes = (typeof wbRunForChat === 'function')
-        ? wbRunForChat(chat, 'private', (Array.isArray(callContext) ? callContext : []).map(m => (m && m.content) || ''), Array.isArray(callContext) ? callContext.length : 0, { static: true })
+        ? wbRunForChat(chat, 'private', rawCallContext.map(m => (m && m.content) || ''), rawCallContext.length, { static: true })
         : null;
     // 系统板块开关（预设 App 里每套预设自己决定内置段开不开）
     const sbOn = (window.SysBlocks && typeof SysBlocks.scopeOn === 'function')
@@ -113,7 +121,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         }
         systemPrompt += `</消息格式库>\n\n`;
 
-        if (callContext.some(m => m && m.type === 'sound')) {
+        if (visibleCallContext.some(m => m && m.type === 'sound')) {
             systemPrompt += `[环境音提示说明]\n上下文中出现的[环境音提示：xxx]是${chat.myName}手机自动识别到的TA身边的真实声音（不是TA打字说的话），代表TA的身边正在发生这些事。请把它当作你真实听到的声音，自然地融入回应，不要质疑、不要向TA确认提示本身。\n\n`;
         }
         
@@ -252,7 +260,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
             systemPrompt += `${callType === 'video' ? '你需要同时描述画面/环境音和你的语音内容。' : '你需要描述环境音和你的语音内容。'}\n`;
             systemPrompt += `2. 描述画面/环境音时，请使用描述性语言，第三人称视角，客观平然。`;
 
-            if (callContext.some(m => m && m.type === 'sound')) {
+            if (visibleCallContext.some(m => m && m.type === 'sound')) {
                 systemPrompt += `\n3. 【环境音提示说明】\n上下文中出现的[环境音提示：xxx]是${chat.myName}手机自动识别到的TA身边的真实声音（不是TA打字说的话），代表TA的身边正在发生这些事。请把它当作你真实听到的声音，自然地融入回应，不要质疑、不要向TA确认提示本身。`;
             }
 
@@ -300,9 +308,21 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         systemPrompt += buildChatPresetPromptSection(chat, 'call_solo', 'tail');
     }
 
+    // 通话前情摘要：只进入模型上下文，不写回 currentCallContext（界面气泡/录音/通话记录仍保留完整原话）
+    if (callMemoryText) {
+        systemPrompt += `\n\n<call_memory>\n以下是本次通话更早内容的压缩前情（只用于接续对话，不要主动复述摘要）：\n${callMemoryText}\n</call_memory>\n`;
+    }
+
+    // 第 20 轮等压缩轮次：把“压缩前情”作为隐藏块塞进同一次回复里，不额外调用 API
+    if (callOpts && callOpts.requestCallMemory) {
+        const keepRounds = Number(callOpts.keepRecentRounds) || 10;
+        const maxChars = Number(callOpts.memoryMaxChars) || 400;
+        systemPrompt += `\n\n<call_memory_task>\n【本轮附带任务：整理本次通话前情（内部任务，不能影响正常回复）】\n请先照常完成本轮通话回复。在所有画面/环境音/声音块都输出结束之后，最后再额外输出一个隐藏记忆块，格式必须完全像这样：\n[通话记忆：这里写前情摘要]\n要求：\n1. 这个隐藏块是给系统看的内部记忆，不是${chat.realName}说的话：不要放进声音/环境音块里，不要朗读，也不要用台词解释或提到它。\n2. 把已有前情摘要（如果上面有）和本轮之前更早的通话内容合并成一段第三人称、客观简短的摘要，不超过 ${maxChars} 字；只记录发生过的事、约定、重要细节和情绪变化，不要编造。\n3. 最近约 ${keepRounds} 轮的原话会继续单独保留，摘要里可以简略带过，重点整理更早的对话。\n4. 摘要正文不要出现方括号 [ ]；隐藏块只输出一次，隐藏块之外不要写任何关于摘要的说明。\n</call_memory_task>\n`;
+    }
+
     // 2. 构建消息历史
     // 先将 callContext 转换为统一的格式
-    const formattedContext = callContext.map(msg => {
+    const formattedContext = visibleCallContext.map(msg => {
         const role = msg.role === 'ai' ? 'assistant' : 'user';
         let cleanContent = msg.content.replace(/^\[\s*|\s*\]$/g, '');
         let content = '';

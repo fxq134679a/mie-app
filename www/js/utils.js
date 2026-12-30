@@ -1410,6 +1410,14 @@ function filterHistoryForAI(chat, historySlice, ignoreContextDisabled = false) {
     // 抽卡消息：把 HTML 卡片换成文字描述给 AI（对应原版 describe.js）
     if (window.CardDraw && typeof window.CardDraw.describeDrawsForAI === 'function') {
         filteredHistory.forEach(msg => {
+            if (msg.isCardDeck && msg.deck && typeof window.CardDraw.describeDeckForAI === 'function') {
+                const deckDesc = window.CardDraw.describeDeckForAI(msg.deck, chat);
+                if (deckDesc) {
+                    msg.content = deckDesc;
+                    if (msg.parts && Array.isArray(msg.parts)) msg.parts = [{ type: 'text', text: deckDesc }];
+                }
+                return;
+            }
             if (!msg.isCardDraw || !Array.isArray(msg.draws) || !msg.draws.length) return;
             const desc = window.CardDraw.describeDrawsForAI(msg.draws, chat);
             if (!desc) return;

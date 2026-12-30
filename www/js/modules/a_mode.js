@@ -2011,7 +2011,8 @@ function aSlGlassWanted(o) {
             row.className = 'a-row' + (info.who === 'me' ? ' me' : '') + (avState !== 'none' ? ' has-av' : '');
             /* 成员专属头像框：群聊按 senderId 取，自己发送用我的框；私聊角色/我的框 */
             const memberFrames = (currentChatType === 'group' && chat.memberAvatarFrames) ? chat.memberAvatarFrames : {};
-            const msgFrame = (msg.role === 'user') ? (chat.myAvatarFrame || null) : (memberFrames[msg.senderId] || null);
+            const msgFrame = (msg.role === 'user') ? (chat.myAvatarFrame || null)
+                : (currentChatType === 'group' ? (memberFrames[msg.senderId] || null) : (chat.avatarFrame || null));
             const avEl = (state, url, frame) => {
                 const hasFrame = frame && (frame.src || frame.mediaId);
                 const a = document.createElement('div');

@@ -619,7 +619,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         }
 
         if (window.CardDraw && typeof window.CardDraw.buildPromptSection === 'function') {
-            systemPrompt += window.CardDraw.buildPromptSection();
+            systemPrompt += window.CardDraw.buildPromptSection(chat);
         }
 
         if (window.ChatNote && typeof window.ChatNote.buildPromptSection === 'function') {
@@ -2611,6 +2611,26 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
         let firstMessageProcessed = false;
         let mirrorBubbleIndex = 0;
 
+        // 给角色抽：这轮已经替 TA 抽好了牌。若模型没按要求写 [抽卡:卡池] 标记，也把牌直接发出来，不能吞掉
+        if (targetChatType === 'private' && chat && window.CardDraw && typeof window.CardDraw.hasPendingDraw === 'function' && window.CardDraw.hasPendingDraw(chat)) {
+            const hasCardMarker = /\[抽卡[:：]\s*([^\[\]|：]{1,30}?)(?:[|｜]\s*([^\[\]]{0,80}))?\]/.test(fullResponse || '');
+            if (!hasCardMarker) {
+                const pendingDraw = window.CardDraw.takePendingDraw(chat);
+                if (pendingDraw) {
+                    const cardsMsg = {
+                        id: `msg_${Date.now()}_${Math.random()}`,
+                        role: 'assistant',
+                        content: window.CardDraw.cardsMarkup([pendingDraw], 'assistant'),
+                        draws: [JSON.parse(JSON.stringify(pendingDraw))],
+                        isCardDraw: true,
+                        timestamp: Date.now()
+                    };
+                    chat.history.push(cardsMsg);
+                    addMessageBubble(cardsMsg, targetChatId, targetChatType);
+                }
+            }
+        }
+
         for (const item of messages) {
             // 拍一拍（仅 WECHAT 模式）：[拍一拍后缀:xxx] 改自己被拍后缀；[拍一拍] 回拍对方
             if (targetChatType === 'private' && window.ChatPat && typeof window.ChatPat.onReplyItem === 'function') {
@@ -2646,7 +2666,7 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
             const cardDrawMatch = item.content.match(/\[抽卡[:：]\s*([^\[\]|：]{1,30}?)(?:[|｜]\s*([^\[\]]{0,80}))?\]/);
             if (cardDrawMatch) {
                 item.content = item.content.replace(cardDrawMatch[0], '').trim();
-                const aiDraw = (targetChatType === 'private' && window.CardDraw) ? window.CardDraw.drawForAi(cardDrawMatch[1], cardDrawMatch[2] || '', 'you') : null;
+                const aiDraw = (targetChatType === 'private' && window.CardDraw) ? window.CardDraw.drawForAi(cardDrawMatch[1], cardDrawMatch[2] || '', 'you', chat) : null;
                 if (aiDraw) {
                     const cardsMsg = {
                         id: `msg_${Date.now()}_${Math.random()}`,

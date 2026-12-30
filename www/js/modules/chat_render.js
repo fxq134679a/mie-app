@@ -264,7 +264,9 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
             let prevMsg = null;
             let currentIndexInHistory = start + index;
             
-            for (let i = currentIndexInHistory - 1; i >= 0; i--) {
+            // 连续消息只看当前这一页里前面的消息：分页外（上一页）的消息不参与判断，
+            // 否则这一页第一条角色的消息会被误判成「连续」而在 KKT/气泡合并下隐藏头像
+            for (let i = currentIndexInHistory - 1; i >= start; i--) {
                 const candidate = chat.history[i];
                 if (!invisibleRegex.test(candidate.content)) {
                     prevMsg = candidate;
@@ -1074,7 +1076,21 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     const textMatch = content.match(textRegex);
     const redPacketMatch = content.match(redPacketRegex);
     
-    if (message && message.isMagicCard && message.magicCard && window.ChatMagic) {
+    if (message && message.isCardDeck && message.deck &&
+        window.CardDraw && typeof window.CardDraw.deckMarkup === 'function') {
+        // 给角色抽：直接显示摊开的牌组，不套聊天气泡
+        const deckWrap = document.createElement('div');
+        deckWrap.className = 'dc-draw-msg dc-deck-msg ' + (isSent ? 'sent' : 'received');
+        deckWrap.innerHTML = window.CardDraw.deckMarkup(message.deck, isSent ? 'user' : 'assistant');
+        bubbleElement = deckWrap;
+    } else if (message && message.isCardDraw && Array.isArray(message.draws) && message.draws.length &&
+        window.CardDraw && typeof window.CardDraw.cardsMarkup === 'function') {
+        // 抽卡：整张卡直接落在聊天流里，不套聊天气泡
+        const cardWrap = document.createElement('div');
+        cardWrap.className = 'dc-draw-msg ' + (isSent ? 'sent' : 'received');
+        cardWrap.innerHTML = window.CardDraw.cardsMarkup(message.draws, isSent ? 'user' : 'assistant');
+        bubbleElement = cardWrap;
+    } else if (message && message.isMagicCard && message.magicCard && window.ChatMagic) {
         bubbleElement = window.ChatMagic.buildCard(message);
     } else if (message && message.isPovSnap && message.povSnap && window.PovSnap) {
         bubbleElement = window.PovSnap.buildCard(message);
@@ -2389,6 +2405,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             }
 
             let previewText = message.content;
+            if (message && message.isCardDraw) previewText = '[抽卡]';
 
             if (previewText && typeof previewText === 'string') {
                 previewText = previewText.replace(/\[(.+?)发来的(照片|视频)[：:]([\s\S]+?)\]/g, '[$1发来的照片/视频：$3]');

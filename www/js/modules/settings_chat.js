@@ -3167,7 +3167,11 @@ async function saveSettingsFromSidebar() {
         const _deferVisual = [];
         const _beforeSnap = _chatSettingsSaveSnapshot(e);
         const _savedChatId = currentChatId;
-        e.avatar = document.getElementById('setting-char-avatar-preview').src;
+        // 只在预览图真的带有有效地址时才写回头像；预览图未加载/被隐藏时 attribute 为空，
+        // 不能把原来的头像覆盖成空或页面地址（否则后面切 KKT/气泡合并重绘就看不到头像了）
+        const _avPrevEl = document.getElementById('setting-char-avatar-preview');
+        const _avPrevSrc = _avPrevEl ? String(_avPrevEl.getAttribute('src') || '').trim() : '';
+        if (_avPrevSrc && !/^(about:|chrome-error:)/i.test(_avPrevSrc)) e.avatar = _avPrevSrc;
         /* 本尊换头像：用这个小号去找 TA 的聊天窗口一起换成新头像 */
         try { window.MieAlts && typeof window.MieAlts.repairMineAltAvatars === 'function' && window.MieAlts.repairMineAltAvatars(); } catch (_) { }
         

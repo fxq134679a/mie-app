@@ -9,6 +9,7 @@
     let host = null, root = null;
     let _audio = null, _playingIdx = -1, _playCard = null, _stopSeq = false;
     let _playTimer = 0, _playT0 = 0, _playDur = 0, _playBase = 0, _pendingSeek = null, _playGen = 0, _paused = false, _pauseBase = 0;
+    let _actx = null, _srcNode = null, _srcResolve = null, _unlockTag = null, _unlockTimer = 0;
     let _sel = 'all';      // 'all' 或聊天 id
     let _view = [];        // 当前列表数据 [{rec, chat}]
 
@@ -26,6 +27,131 @@
     function fmtDur(sec) {
         sec = Math.max(0, Math.round(sec || 0));
         return Math.floor(sec / 60) + ':' + (sec % 60).toString().padStart(2, '0');
+    }
+    /* 网页音频回放：用 WebAudio 锁住手机/PWA 的自动播放限制，并且能准确等一句放完再切下一句 */
+    function getAudioCtx() {
+        if (_actx && _actx.state !== 'closed') return _actx;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try { _actx = new AC(); } catch (e) { _actx = null; }
+        return _actx;
+    }
+    function unlockAudio() {
+        const ctx = getAudioCtx();
+        if (ctx) {
+            try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
+            try {
+                const b = ctx.createBuffer(1, 1, 22050);
+                const s = ctx.createBufferSource();
+                s.buffer = b; s.connect(ctx.destination); s.start(0);
+            } catch (e) {}
+        }
+        /* 顺带解锁一次 <audio>：iOS 上用户录音 m4a 若不能走 WebAudio 时还能用，
+           这里用极短的静音 WAV，只在点击播放这一次手势里触发 */
+        try {
+            if (!_unlockTag) {
+                _unlockTag = new Audio();
+                _unlockTag.playsInline = true;
+                _unlockTag.setAttribute('playsinline', '');
+            }
+            _unlockTag.pause();
+            _unlockTag.volume = 0.001;
+            _unlockTag.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+            const p = _unlockTag.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+            if (_unlockTimer) clearTimeout(_unlockTimer);
+            _unlockTimer = setTimeout(() => { _unlockTimer = 0; try { _unlockTag.pause(); _unlockTag.currentTime = 0; } catch (e) {} }, 80);
+        } catch (e) {}
+        if (window.MinimaxVoice && window.MinimaxVoice.unlockStreamAudio) {
+            try { window.MinimaxVoice.unlockStreamAudio(); } catch (e) {}
+        }
+    }
+    function stopSourcePlayback() {
+        if (_srcNode) {
+            const node = _srcNode;
+            _srcNode = null;
+            try { node.onended = null; node.stop(); } catch (e) {}
+        }
+        if (_audio) {
+            const a = _audio;
+            _audio = null;
+            try { a.onended = null; a.onerror = null; a.pause(); } catch (e) {}
+            if (a._cmUrl) { try { URL.revokeObjectURL(a._cmUrl); } catch (e) {} }
+        }
+        if (_srcResolve) {
+            const fn = _srcResolve;
+            _srcResolve = null;
+            try { fn(false); } catch (e) {}
+        }
+    }
+    function playBlobViaTag(blob, gen) {
+        return new Promise(resolve => {
+            if (!blob || !blob.size || _stopSeq || _playGen !== gen || _paused) return resolve(false);
+            let a = null, url = '';
+            let done = false;
+            const finish = (ok) => {
+                if (done) return;
+                done = true;
+                if (_srcResolve === finish) _srcResolve = null;
+                if (_audio === a) _audio = null;
+                try { if (a) { a.onended = null; a.onerror = null; a.pause(); } } catch (e) {}
+                if (url) { try { URL.revokeObjectURL(url); } catch (e) {} }
+                resolve(!!ok);
+            };
+            try {
+                if (_unlockTimer) { clearTimeout(_unlockTimer); _unlockTimer = 0; }
+                url = URL.createObjectURL(blob);
+                /* 能用点击时解锁过的 <audio> 就复用它，iOS 对异步新建的 Audio 可能不放行 */
+                a = _unlockTag || new Audio();
+                a.preload = 'auto';
+                a.playsInline = true;
+                a.setAttribute('playsinline', '');
+                a.volume = 1;
+                a._cmUrl = url;
+                a.src = url;
+                _audio = a;
+                _srcResolve = finish;
+                a.onended = () => finish(true);
+                a.onerror = () => finish(false);
+                const p = a.play();
+                if (p && typeof p.catch === 'function') p.catch(() => finish(false));
+            } catch (e) { finish(false); }
+        });
+    }
+    function playBlobAudio(blob, gen) {
+        return new Promise(resolve => {
+            if (!blob || !blob.size || _stopSeq || _playGen !== gen || _paused) return resolve(false);
+            const ctx = getAudioCtx();
+            if (!ctx) { playBlobViaTag(blob, gen).then(resolve); return; }
+            let done = false, src = null;
+            const finish = (ok) => {
+                if (done) return;
+                done = true;
+                if (_srcResolve === finish) _srcResolve = null;
+                if (_srcNode === src) _srcNode = null;
+                resolve(!!ok);
+            };
+            blob.arrayBuffer().then(arr => new Promise((res, rej) => {
+                try {
+                    const p = ctx.decodeAudioData(arr.slice(0), res, rej);
+                    if (p && typeof p.then === 'function') p.then(res, rej);
+                } catch (e) { rej(e); }
+            })).then(buf => {
+                if (done) return;
+                if (_stopSeq || _playGen !== gen || _paused) return finish(false);
+                if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+                src = ctx.createBufferSource();
+                src.buffer = buf;
+                src.connect(ctx.destination);
+                _srcNode = src;
+                _srcResolve = finish;
+                src.onended = () => finish(true);
+                try { src.start(0); } catch (e) { finish(false); }
+            }).catch(() => {
+                if (done) return;
+                playBlobViaTag(blob, gen).then(ok => finish(ok));
+            });
+        });
     }
     function esc(s) {
         return String(s == null ? '' : s)
@@ -53,6 +179,14 @@
     }
     function chatName(c) {
         return c ? (((c.remarkName && c.remarkName.trim()) || c.realName || c.name) || '') : '';
+    }
+    /* 我的显示名：和聊天页一致，优先我的备注/昵称 */
+    function meName(c) {
+        if (!c) return '我';
+        const a = (c.myRemarkName || '').trim();
+        const b = (c.myName || '').trim();
+        const d = (c.me && c.me.nickname) ? String(c.me.nickname).trim() : '';
+        return a || b || d || '我';
     }
     const FALLBACK_AVA = 'https://i.postimg.cc/1zsGZ85M/Camera_1040g3k831o3b7f1bkq105oaltnigkev8gp3kia8.jpg';
     function chatAva(c) {
@@ -211,8 +345,12 @@
             '.cm-x{display:none;position:relative;padding:6px 0 10px;}',
             '.cm-item.open .cm-x{display:block;animation:cmSlide .18s ease;}',
             '@keyframes cmSlide{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}',
-            '.cm-prog{height:4px;border-radius:99px;background:rgba(0,0,0,.14);overflow:hidden;}',
-            '.cm-prog i{display:block;height:100%;width:0%;border-radius:99px;background:#1c1c1e;transition:width .25s linear;}',
+            '.cm-prog{position:relative;height:4px;border-radius:99px;background:rgba(0,0,0,.14);cursor:pointer;touch-action:none;margin:4px 0;}',
+            '.cm-prog::before{content:"";position:absolute;left:0;right:0;top:-8px;bottom:-8px;}',
+            '.cm-prog i{display:block;height:100%;width:0%;border-radius:99px;background:#1c1c1e;transition:width .25s linear;pointer-events:none;}',
+            '.cm-prog::after{content:"";position:absolute;left:clamp(5px,var(--p,0%),calc(100% - 5px));top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#1c1c1e;pointer-events:none;transition:left .25s linear,transform .15s ease;}',
+            '.cm-prog.dragging i{transition:none;}',
+            '.cm-prog.dragging::after{transition:none;transform:scale(1.25);}',
             '.cm-times{display:flex;justify-content:space-between;margin-top:7px;font-size:calc(12px * var(--app-font-scale, 1));color:rgba(0,0,0,.5);font-variant-numeric:tabular-nums;}',
             /* 正在播放的那句话：显示在控制排上方，说完即消失 */
             '.cm-cap-line{min-height:22px;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:calc(13.5px * var(--app-font-scale, 1));}',
@@ -266,9 +404,10 @@
             '.cm-full-body{flex:none;width:min(86vw,360px);display:flex;flex-direction:column;}',
             /* 对话区：到点才淡入那句话，说完淡出；角色在左、用户在右，无气泡 */
             '.cm-full-msgs{flex:1;min-height:0;width:min(86vw,360px);display:flex;flex-direction:column;justify-content:center;padding:12px 0 14px;}',
-            '.fm-line{display:flex;opacity:0;transition:opacity .45s ease;font-size:calc(14px * var(--app-font-scale, 1));line-height:1.6;}',
+            '.fm-line{display:flex;align-items:flex-start;gap:8px;opacity:0;transition:opacity .45s ease;font-size:calc(14px * var(--app-font-scale, 1));line-height:1.6;}',
             '.fm-line.show{opacity:1;}',
             '.fm-line span{white-space:pre-wrap;word-break:break-word;color:#1c1c1e;}',
+            '.fm-line i{flex:none;font-style:normal;font-size:calc(11px * var(--app-font-scale, 1));line-height:1.5;margin-top:2px;padding:2px 8px;border-radius:99px;background:rgba(0,0,0,.08);color:rgba(0,0,0,.7);}',
             '.fm-line.ai{justify-content:flex-start;}',
             '.fm-line.me{justify-content:flex-end;}',
             '.fm-line.me span{color:rgba(0,0,0,.7);}',
@@ -345,6 +484,7 @@
             card.querySelector('.cm-more').addEventListener('click', (e) => { e.stopPropagation(); openMini(e.currentTarget, idx); });
             card.querySelector('.cm-wave-ic').addEventListener('click', (e) => { e.stopPropagation(); openFull(idx); });
             card.querySelector('.cm-del').addEventListener('click', (e) => { e.stopPropagation(); confirmDelete(idx); });
+            bindProgress(idx, card);
         });
     }
 
@@ -353,30 +493,33 @@
     function elapsed() { return _playBase + (Date.now() - _playT0) / 1000; }
     function durOfIdx(idx) { return Math.max(0, Math.round(((_view[idx] || {}).rec || {}).duration || 0)); }
 
-    function startTicker(card) {
-        stopTicker();
+    function paintProgress(card, sec, dur) {
+        const d = Math.max(1, dur || 1);
+        const el = Math.min(Math.max(0, sec || 0), d);
+        const p = Math.min(1, Math.max(0, el / d));
+        const prog = card.querySelector('.cm-prog');
         const bar = card.querySelector('.cm-prog i');
         const tCur = card.querySelector('.t-cur');
         const tRem = card.querySelector('.t-rem');
+        if (prog) prog.style.setProperty('--p', (p * 100).toFixed(2) + '%');
+        if (bar) bar.style.width = (p * 100).toFixed(1) + '%';
+        if (tCur) tCur.textContent = fmtDur(el);
+        if (tRem) tRem.textContent = '-' + fmtDur(Math.max(0, d - el));
+    }
+
+    function startTicker(card) {
+        stopTicker();
         _playT0 = Date.now();
+        paintProgress(card, Math.min(elapsed(), _playDur), _playDur);
         _playTimer = setInterval(() => {
-            const el = Math.min(elapsed(), _playDur);
-            const p = Math.min(1, el / Math.max(1, _playDur));
-            if (bar) bar.style.width = (p * 100).toFixed(1) + '%';
-            if (tCur) tCur.textContent = fmtDur(el);
-            if (tRem) tRem.textContent = '-' + fmtDur(Math.max(0, _playDur - el));
+            paintProgress(card, Math.min(elapsed(), _playDur), _playDur);
         }, 250);
     }
     function stopTicker() {
         if (_playTimer) { clearInterval(_playTimer); _playTimer = 0; }
     }
     function paintIdle(card, dur) {
-        const bar = card.querySelector('.cm-prog i');
-        const tCur = card.querySelector('.t-cur');
-        const tRem = card.querySelector('.t-rem');
-        if (bar) bar.style.width = '0%';
-        if (tCur) tCur.textContent = '0:00';
-        if (tRem) tRem.textContent = '-' + fmtDur(dur);
+        paintProgress(card, 0, dur);
     }
 
     /* 每句话在通话里的时间点：新记录有逐句 timestamp；老记录按内容长度估算排布 */
@@ -384,11 +527,20 @@
         const dur = Math.max(1, Math.round(rec.duration || 0));
         const msgs = [];
         (rec.context || []).forEach((m, i) => { if (m.type === 'voice' && m.content) msgs.push({ msg: m, ci: i }); });
+        if (!msgs.length) return [];
         if (msgs.every(x => x.msg.timestamp && rec.startTime)) {
-            return msgs.map(x => ({ msg: x.msg, ci: x.ci, at: Math.min(dur, Math.max(0, (x.msg.timestamp - rec.startTime) / 1000)) }));
+            let ats = msgs.map(x => Math.max(0, (x.msg.timestamp - rec.startTime) / 1000));
+            /* 修复前的老记录 startTime 记在接通动画之前（约 4.5 秒）：整体往前挪，字幕才不会迟到或卡到结尾 */
+            if (!rec.timelineAnchored) {
+                ats = ats.map(a => Math.max(0, a - 4.5));
+            }
+            return msgs.map((x, i) => ({
+                msg: x.msg, ci: x.ci,
+                at: Math.min(Math.max(0, dur - 0.05), Math.max(0, ats[i]))
+            }));
         }
         const weights = msgs.map(x => Math.max(2, (x.msg.content || '').length * 0.16));
-        const total = weights.reduce((a, b) => a + b, 0);
+        const total = weights.reduce((a, b) => a + b, 0) || 1;
         const speech = Math.min(total, dur * 0.8);
         const gap = Math.max(1.2, (dur - speech) / (msgs.length + 1));
         let t = gap;
@@ -426,65 +578,84 @@
         const gen = _playGen;
         let done = false;
         if (msg.audioId && window.CallAudioStore) {
-            const blob = await window.CallAudioStore.get(msg.audioId);
-            if (blob && !_stopSeq && _playGen === gen) {
-                await new Promise(resolve => {
-                    _audio = new Audio(URL.createObjectURL(blob));
-                    _audio.onended = resolve;
-                    _audio.onerror = resolve;
-                    _audio.play().catch(resolve);
-                });
-                if (_audio && _audio.src) URL.revokeObjectURL(_audio.src);
-                _audio = null;
-                done = true;
-            }
+            try {
+                const blob = await window.CallAudioStore.get(msg.audioId);
+                if (blob && blob.size && !_stopSeq && _playGen === gen) {
+                    done = await playBlobAudio(blob, gen);
+                }
+            } catch (e) { console.warn('通话录音读取失败:', e); }
         }
-        if (!done && msg.role === 'ai' && window.MinimaxVoice) {
-            /* AI 的话现场合成：说完（或被打断）才返回 */
-            await Promise.race([
-                window.MinimaxVoice.speakSequence(msg.content, item.chat.id).catch(() => {}),
-                pollFlags(gen)
-            ]);
-        } else if (!done) {
-            /* 我的话没存下录音：按这句话的长度空等，等完字幕消失 */
+        if (!done && msg.role === 'ai' && window.MinimaxVoice && typeof window.MinimaxVoice.synthBytes === 'function') {
+            /* 旧记录没存下角色音频：现场合成并真正等它播完，字幕才会跟着停留 */
+            try {
+                const clean = typeof window.MinimaxVoice.stripMarkers === 'function'
+                    ? window.MinimaxVoice.stripMarkers(msg.content)
+                    : String(msg.content || '');
+                if (clean && !_stopSeq && _playGen === gen) {
+                    const blob = await window.MinimaxVoice.synthBytes(clean, item.chat.id);
+                    if (blob && blob.size && !_stopSeq && _playGen === gen) {
+                        done = await playBlobAudio(blob, gen);
+                    }
+                }
+            } catch (e) { console.warn('通话语音回放合成失败:', e); }
+        }
+        if (!done && !_stopSeq && _playGen === gen && !_paused) {
+            /* 我打字说的话没存下录音 / 回放失败：按这句话长度显示字幕 */
             const est = Math.max(1.5, Math.min(12, (msg.content || '').length * 0.18));
             await Promise.race([waitUntil(elapsed() + est), pollFlags(gen)]);
         }
     }
 
-    async function runTimeline(item, card) {
-        const segs = timelineOf(item.rec);
+    function lineHtml(item, msg) {
+        const isMe = msg.role === 'user';
+        const who = isMe ? meName(item.chat) : (chatName(item.chat) || 'TA');
+        const fam = isMe ? myFontFamily() : aiFontFor(item.chat);
+        const span = `<span${fam ? ` style='font-family:${fam}'` : ''}>${esc(msg.content)}</span>`;
+        return { isMe, html: `<i>${esc(who)}</i>${span}` };
+    }
+    function showSeg(item, card, msg, animate) {
+        const d = lineHtml(item, msg);
         const capEl = card.querySelector('.cm-cap-line');
         const lineEl = card.querySelector('.fm-line');
-        const name = chatName(item.chat) || 'TA';
-        const aiFam = aiFontFor(item.chat);
-        const meFam = myFontFamily();
-        const show = (seg) => {
-            const msg = seg.msg;
-            if (capEl) capEl.innerHTML = msg.role === 'user'
-                ? `<span${meFam ? ` style='font-family:${meFam}'` : ''}>${esc(msg.content)}</span>`
-                : `<i>${esc(name)}</i><span${aiFam ? ` style='font-family:${aiFam}'` : ''}>${esc(msg.content)}</span>`;
-            /* 全屏播放页：到点淡入这一句（角色在左、用户在右，无气泡），说完 hideLine 淡出 */
-            if (lineEl) {
-                lineEl.classList.remove('show');
-                lineEl.classList.toggle('me', msg.role === 'user');
-                lineEl.style.fontFamily = msg.role === 'user' ? meFam : aiFam;
-                lineEl.innerHTML = `<span>${esc(msg.content)}</span>`;
-                requestAnimationFrame(() => requestAnimationFrame(() => lineEl.classList.add('show')));
+        if (capEl) capEl.innerHTML = d.html;
+        if (lineEl) {
+            lineEl.classList.remove('show');
+            lineEl.classList.toggle('me', d.isMe);
+            lineEl.innerHTML = d.html;
+            if (animate === false) lineEl.classList.add('show');
+            else requestAnimationFrame(() => requestAnimationFrame(() => lineEl.classList.add('show')));
+        }
+    }
+    function hideSeg(card) {
+        const capEl = card.querySelector('.cm-cap-line');
+        const lineEl = card.querySelector('.fm-line');
+        if (capEl) capEl.innerHTML = '';
+        if (lineEl) lineEl.classList.remove('show');
+    }
+    function scrubSegAt(item, card, sec) {
+        const segs = timelineOf(item.rec);
+        let seg = null;
+        for (let k = 0; k < segs.length; k++) {
+            if (segs[k].at <= sec + 0.05) seg = segs[k]; else break;
+        }
+        if (seg) showSeg(item, card, seg.msg, false); else hideSeg(card);
+    }
+
+    async function runTimeline(item, card) {
+        const segs = timelineOf(item.rec);
+        const segIndexAt = (t) => {
+            let idx = -1;
+            for (let k = 0; k < segs.length; k++) {
+                if (segs[k].at <= t + 0.12) idx = k; else break;
             }
+            return idx < 0 ? 0 : Math.min(idx, segs.length - 1);
         };
-        const hideLine = () => {
-            if (capEl) capEl.innerHTML = '';
-            if (lineEl) lineEl.classList.remove('show');
-        };
-        const firstAfter = (t) => {
-            for (let k = 0; k < segs.length; k++) if (segs[k].at >= t - 0.4) return k;
-            return segs.length;
-        };
+        const show = (seg) => showSeg(item, card, seg.msg);
+        const hideLine = () => hideSeg(card);
 
         let i = 0;
         while (i < segs.length && !_stopSeq) {
-            if (_pendingSeek != null) { i = firstAfter(_pendingSeek); _pendingSeek = null; continue; }
+            if (_pendingSeek != null) { i = segIndexAt(_pendingSeek); _pendingSeek = null; continue; }
             const seg = segs[i];
             if (elapsed() < seg.at) {
                 hideLine();
@@ -493,7 +664,7 @@
                 if (_paused) {
                     await waitUnpaused();
                     if (_stopSeq) return;
-                    if (_pendingSeek != null) { i = firstAfter(_pendingSeek); _pendingSeek = null; }
+                    if (_pendingSeek != null) { i = segIndexAt(_pendingSeek); _pendingSeek = null; }
                     continue;
                 }
                 if (_pendingSeek != null) continue;   /* 等待期间拖了进度：重定位 */
@@ -501,12 +672,12 @@
             show(seg);
             await playSeg(item, seg.msg);
             if (_stopSeq) return;
-            if (_pendingSeek != null) { hideLine(); i = firstAfter(_pendingSeek); _pendingSeek = null; continue; }
+            if (_pendingSeek != null) { hideLine(); i = segIndexAt(_pendingSeek); _pendingSeek = null; continue; }
             if (_paused) {
                 /* 暂停中：这句话保持显示，恢复后整句重播 */
                 await waitUnpaused();
                 if (_stopSeq) return;
-                if (_pendingSeek != null) { hideLine(); i = firstAfter(_pendingSeek); _pendingSeek = null; continue; }
+                if (_pendingSeek != null) { hideLine(); i = segIndexAt(_pendingSeek); _pendingSeek = null; continue; }
                 hideLine();
                 continue;
             }
@@ -516,42 +687,114 @@
         hideLine();
     }
 
-    /* ±15 秒：移动整条时间轴，调度器跳到新位置的那句话接着播；暂停中拖动 = 自动恢复播放 */
-    function seekBy(idx, delta) {
+    /* 跳到某个时间点：进度、字幕和声音一起定位，继续播放 */
+    function seekTo(idx, sec) {
         if (_playingIdx !== idx || !_playCard) return;
-        const base = Math.min(Math.max(0, elapsed() + delta), _playDur);
+        const dur = Math.max(1, _playDur || 1);
+        const base = Math.min(Math.max(0, sec), Math.max(0, dur - 0.05));
         _playBase = base;
         _playT0 = Date.now();
+        _pauseBase = base;
         _pendingSeek = base;
         _playGen++;
-        if (_paused) {
-            _paused = false;
-            _playCard.classList.add('playing');
-            startTicker(_playCard);
-        }
-        if (_audio) {
-            try { _audio.currentTime = _audio.duration ? Math.max(0, _audio.duration - 0.05) : (_audio.pause(), 0); } catch (e) { try { _audio.pause(); } catch (e2) {} }
-        }
+        _paused = false;
+        _playCard.classList.add('playing');
+        startTicker(_playCard);
+        stopSourcePlayback();
         if (window.MinimaxVoice && window.MinimaxVoice.stop) { try { window.MinimaxVoice.stop(); } catch (e) {} }
     }
 
-    /* 暂停：进度和字幕停在原地，播放键变回三角；合成语音无法半路续播，恢复时这句会重播 */
+    /* ±15 秒：移动整条时间轴，调度器跳到新位置的那句话接着播；暂停中拖动 = 自动恢复播放 */
+    function seekBy(idx, delta) {
+        if (_playingIdx !== idx || !_playCard) return;
+        seekTo(idx, (_paused ? _pauseBase : elapsed()) + delta);
+    }
+
+    /* 进度条：点一下跳到这里，按住可以拖动（列表展开态和全屏播放页共用） */
+    function bindProgress(idx, card) {
+        const prog = card.querySelector('.cm-prog');
+        if (!prog) return;
+        let dragging = false, lastSec = 0;
+        const durFor = () => {
+            if (_playingIdx === idx && _playCard === card && _playDur > 0) return _playDur;
+            const it = _view[idx];
+            const rec = (it && it.rec) || {};
+            return Math.max(1, Math.round(rec.duration || 0));
+        };
+        const pFromX = (x) => {
+            const r = prog.getBoundingClientRect();
+            return Math.min(1, Math.max(0, (x - r.left) / Math.max(1, r.width)));
+        };
+        const paintDragAt = (p) => {
+            const dur = durFor();
+            const sec = Math.min(dur, Math.max(0, p * dur));
+            lastSec = sec;
+            const bar = prog.querySelector('i');
+            prog.style.setProperty('--p', (p * 100).toFixed(2) + '%');
+            if (bar) bar.style.width = (p * 100).toFixed(1) + '%';
+            const tCur = card.querySelector('.t-cur');
+            const tRem = card.querySelector('.t-rem');
+            if (tCur) tCur.textContent = fmtDur(sec);
+            if (tRem) tRem.textContent = '-' + fmtDur(Math.max(0, dur - sec));
+            const it = _view[idx];
+            if (it) scrubSegAt(it, card, sec);
+        };
+        const finish = () => {
+            if (!dragging) return;
+            dragging = false;
+            prog.classList.remove('dragging');
+            if (_playingIdx === idx && _playCard === card) seekTo(idx, lastSec);
+            else if (_view[idx]) togglePlay(idx, card, lastSec);
+        };
+        prog.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            unlockAudio();
+            if (_playingIdx === idx && _playCard === card) {
+                if (!_paused) {
+                    pausePlay();
+                    card.classList.add('playing');
+                }
+            } else {
+                stopAudio();
+            }
+            dragging = true;
+            prog.classList.add('dragging');
+            try { prog.setPointerCapture(e.pointerId); } catch (err) {}
+            paintDragAt(pFromX(e.clientX));
+        });
+        prog.addEventListener('pointermove', (e) => {
+            if (!dragging) return;
+            e.preventDefault();
+            paintDragAt(pFromX(e.clientX));
+        });
+        prog.addEventListener('pointerup', (e) => {
+            if (!dragging) return;
+            if (typeof e.clientX === 'number') paintDragAt(pFromX(e.clientX));
+            finish();
+        });
+        prog.addEventListener('pointercancel', () => { if (dragging) finish(); });
+        prog.addEventListener('lostpointercapture', () => { if (dragging) finish(); });
+    }
+
+    /* 暂停：进度和字幕停在原地，播放键变回三角；恢复时这句会重播 */
     function pausePlay() {
         if (!_playCard || _paused) return;
         _paused = true;
         _pauseBase = elapsed();
         stopTicker();
         _playGen++;
-        if (_audio) { try { _audio.pause(); } catch (e) {} }
+        stopSourcePlayback();
         if (window.MinimaxVoice && window.MinimaxVoice.stop) { try { window.MinimaxVoice.stop(); } catch (e) {} }
         _playCard.classList.remove('playing');
     }
     function resumePlay(card) {
         if (!_playCard) return;
+        unlockAudio();
         _paused = false;
         _playBase = _pauseBase;
         _playT0 = Date.now();
-        if (_audio) { try { _audio.play(); } catch (e) {} }
         card.classList.add('playing');
         startTicker(card);
     }
@@ -589,8 +832,9 @@
         closeFull();
         const chat = it.chat;
         chat.callHistory = (chat.callHistory || []).filter(r => r !== it.rec);
-        if (it.rec.callRecordId && window.CallAudioStore) {
-            try { window.CallAudioStore.deleteByRecord(it.rec.callRecordId); } catch (e) { /* ignore */ }
+        const recAudioId = it.rec.callRecordId || it.rec.id;
+        if (recAudioId && window.CallAudioStore) {
+            try { window.CallAudioStore.deleteByRecord(recAudioId); } catch (e) { /* ignore */ }
         }
         if (typeof saveData === 'function') { try { saveData(); } catch (e) { /* ignore */ } }
         if (typeof showToast === 'function') showToast('已删除这条录音');
@@ -685,6 +929,7 @@
         el.querySelector('.cm-play').addEventListener('click', () => togglePlay(idx, el));
         el.querySelector('.btn-b15').addEventListener('click', () => seekBy(idx, -15));
         el.querySelector('.btn-f15').addEventListener('click', () => seekBy(idx, 15));
+        bindProgress(idx, el);
         el.classList.add('show');
     }
     function closeFull() {
@@ -696,11 +941,7 @@
         _stopSeq = true;
         _playGen++;
         stopTicker();
-        if (_audio) {
-            try { _audio.pause(); } catch (e) {}
-            if (_audio.src) URL.revokeObjectURL(_audio.src);
-            _audio = null;
-        }
+        stopSourcePlayback();
         if (window.MinimaxVoice && window.MinimaxVoice.stop) { try { window.MinimaxVoice.stop(); } catch (e) {} }
         if (_playCard) {
             const cap = _playCard.querySelector('.cm-cap-line');
@@ -717,12 +958,14 @@
 
     /* 播放一通电话：进度到某句话的时间点才播那句话（已存录音回放，AI 缺录音用 MiniMax 现场合成）；
        播放中再点 = 暂停（原地停住），暂停中再点 = 从停住的地方继续 */
-    async function togglePlay(recIdx, card) {
+    async function togglePlay(recIdx, card, startSec) {
         if (_playingIdx === recIdx && _playCard === card) {
             if (_paused) resumePlay(card);
             else pausePlay();
             return;
         }
+        /* 必须在这次点击的同步栈里解锁音频，否则手机上定时播放会被浏览器静音 */
+        unlockAudio();
         stopAudio();
         const item = _view[recIdx];
         if (!item) return;
@@ -734,9 +977,11 @@
         _playingIdx = recIdx;
         _playCard = card;
         _playDur = Math.max(1, Math.round(rec.duration || voiceMsgs.length * 4));
-        _playBase = 0;
+        const start = Math.min(Math.max(0, Number(startSec) || 0), Math.max(0, _playDur - 0.05));
+        _playBase = start;
         _playT0 = Date.now();
-        _pendingSeek = null;
+        _pauseBase = start;
+        _pendingSeek = start > 0 ? start : null;
         card.classList.add('playing');
         card.classList.add('open');
         startTicker(card);

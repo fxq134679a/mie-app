@@ -40,6 +40,8 @@ const VideoCallModule = {
         realtimeActive: false, // 实时会话进行中（麦克风处于打开状态）
         realtimeSilenceTimer: null, // 实时模式静音检测计时器
         realtimeAutoReply: false, // 本次发送由实时静音触发，发完自动请求回复
+        realtimeSending: false, // 实时模式已截取一句话正在发送：只忽略识别结果，不关识别
+        realtimeResumeAt: 0, // 角色说完后的短暂门限（忽略尾音结果，识别本身一直开着）
         speechInterim: '', // 实时识别中的临时文字（未定稿）
         nightWatch: false, // 守夜中（实时会话双方安静后的状态：只听不说）
         nightWatchTimer: null, // 进入守夜的倒计时
@@ -52,6 +54,13 @@ const VideoCallModule = {
         pendingAiTimers: 0, // 还没登场的角色分段消息数（期间不要抢麦）
         streamTurnId: 0, // 流式语音轮次号：挂断/重来后旧轮的迟到回调一律作废
         streamSession: null, // 当前轮流式语音播放器
+        callTurnBilingual: false, // 本轮回复的双语模式快照：切分台词和语音文本都以本轮开头为准
+        callReplyCount: 0, // 本次通话已触发角色回复的次数（一轮 = 触发一次角色回复）
+        callMemorySummary: '', // 本次通话较早内容的压缩前情（只给模型看，不改界面和通话记录）
+        callContextCutoff: 0, // currentCallContext 中从此索引起才是未压缩原话
+        callCompressPending: false, // 本轮请求是否附带“顺便压缩前情”的隐藏任务
+        callMemoryCompressDue: false, // 上一轮压缩失败/模型没按格式给时，下一轮继续补做
+        callMemoryCompressRetry: 0, // 连续补做次数（避免模型一直不配合时每轮都带任务）
         wxVoice: false, // 微信模式（C 模式）语音通话：改用真实微信通话皮肤
         wxSpeakerOn: false, // 微信通话页：扬声器开关（仅样式状态）
         wxMicOn: true, // 微信通话页：麦克风开关（默认显示麦克风已开，贴合真实微信）
@@ -59,6 +68,10 @@ const VideoCallModule = {
         minimizedFromLoading: false // 是否从等待页收起为悬浮窗
         },
     _endingCall: false,
+    CALL_MEMORY_COMPRESS_EVERY: 20, // 每 20 次触发角色回复，顺手压缩一次之前的通话原话
+    CALL_MEMORY_KEEP_ROUNDS: 10, // 压缩后保留最近 10 轮原话，更早的只留摘要
+    CALL_MEMORY_SUMMARY_MAX_CHARS: 400, // 前情摘要字数上限
+    CALL_LOCAL_SUMMARY_MAX_CHARS: 400, // 挂断时本地拼的通话小结字数上限（不额外调 API）
 
     init: function() {
         // 绑定悬浮窗点击恢复
@@ -754,10 +767,18 @@ const VideoCallModule = {
         this.state.isCallActive = true;
         this.state.seconds = 0;
         this.state.currentCallContext = [];
+        this.state.callReplyCount = 0;
+        this.state.callMemorySummary = '';
+        this.state.callContextCutoff = 0;
+        this.state.callCompressPending = false;
+        this.state.callMemoryCompressDue = false;
+        this.state.callMemoryCompressRetry = 0;
         this.state.startTime = Date.now();
         this.state.isAiSpeaking = false;
         this.state.initialAiResponse = null;
         this.state.callRecordId = 'call_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+        this.state.audioSavePromise = Promise.resolve();
+        this._aiAudioParts = {};
         this.state.isListening = false;
         this.state.speechFinal = '';
         this.state.pendingSendAfterStop = false;
@@ -774,12 +795,16 @@ const VideoCallModule = {
         this.state.soundClipRec = null;
         this.state.realtimeActive = false;
         this.state.realtimeAutoReply = false;
+        this.state.realtimeSending = false;
+        this.state.realtimeResumeAt = 0;
         this.state.nightWatch = false;
         this.state.speechInterim = '';
         this.state.pendingStartListening = false;
         this.state.userRecStarting = null;
         this.state.pendingAiTimers = 0;
         this.state.aiTimers = [];
+        if (this._resumeTimer) { clearTimeout(this._resumeTimer); this._resumeTimer = null; }
+        if (this._realtimeGateTimer) { clearTimeout(this._realtimeGateTimer); this._realtimeGateTimer = null; }
         if (this.state.realtimeSilenceTimer) { clearTimeout(this.state.realtimeSilenceTimer); this.state.realtimeSilenceTimer = null; }
         if (this.state.soundReplyTimer) { clearTimeout(this.state.soundReplyTimer); this.state.soundReplyTimer = null; }
         const liveEl = document.getElementById('vc-speech-live');
@@ -802,6 +827,7 @@ const VideoCallModule = {
             return;
         }
         this.state.currentChat = chat;
+        this.state.callTurnBilingual = !!(chat && chat.bilingualModeEnabled);
 
         // 环境音识别（按角色开关），不阻塞通话流程
         this.startAmbientWatch();
@@ -1165,13 +1191,18 @@ const VideoCallModule = {
                     // 关闭设置：本轮说完不再自动续听/自动回复
                     this.state.realtimeActive = false;
                     this.state.realtimeAutoReply = false;
+                    this.state.realtimeSending = false;
+                    this.state.realtimeResumeAt = 0;
                     this.clearRealtimeSilence();
+                    if (this._realtimeGateTimer) { clearTimeout(this._realtimeGateTimer); this._realtimeGateTimer = null; }
                     this.exitNightWatch();
                 } else if (this.state.isCallActive && this.state.isListening) {
                     // 正在听的时候打开实时：立刻进入实时会话，别等用户再按一次麦
                     this.state.realtimeActive = true;
-                    this.armRealtimeSilence();
-                    this.armNightWatch();
+                    if (!this.isRealtimeInputMuted()) {
+                        this.armRealtimeSilence();
+                        this.armNightWatch();
+                    }
                 }
             };
         }
@@ -1184,6 +1215,15 @@ const VideoCallModule = {
                 localStorage.setItem('mie_call_record', this.state.recordEnabled ? '1' : '0');
                 recToggle.classList.toggle('on', this.state.recordEnabled);
                 showToast(this.state.recordEnabled ? '通话录音已开启' : '通话录音已关闭');
+                if (this.state.recordEnabled) {
+                    if (this.state.isCallActive && this.state.isListening &&
+                        !(this.state.realtimeActive && (this.state.realtimeSending || this.isAiVoiceBusy())) &&
+                        !(this.state.userMediaRecorder && this.state.userMediaRecorder.state === 'recording')) {
+                        this.startUserRecording();
+                    }
+                } else {
+                    this.stopUserRecording();
+                }
             };
         }
         list.innerHTML = '';
@@ -1223,9 +1263,10 @@ const VideoCallModule = {
     updateVoiceStatus: function() {
         const el = document.getElementById('vc-voice-status');
         if (!el || this.state.callType !== 'voice') return;
-        if (this.state.isListening) el.textContent = this.state.nightWatch ? 'night watch...' : 'listening...';
-        else if (this.state.isGenerating || this.state.isAiSpeaking || this.state.ttsBusy > 0) el.textContent = 'speaking...';
-        else if (this.state.realtimeActive || this.state.pendingAiTimers > 0) el.textContent = 'listening...';
+        const busy = this.state.isGenerating || this.state.isAiSpeaking || this.state.ttsBusy > 0 || this.state.pendingAiTimers > 0;
+        if (busy) el.textContent = 'speaking...';
+        else if (this.state.isListening) el.textContent = this.state.nightWatch ? 'night watch...' : 'listening...';
+        else if (this.state.realtimeActive) el.textContent = 'listening...';
         else el.textContent = this.state.realtimeMode ? 'mic off' : 'tap mic to talk';
         this.updateWechatVoiceButtons();
         },
@@ -1307,6 +1348,8 @@ const VideoCallModule = {
     },
 
     startTimer: function() {
+        /* 通话真正接通、计时开始的时间；录音回放按它对齐每句话的字幕时间 */
+        this.state.startTime = Date.now();
         const timerEl = document.getElementById('vc-call-timer');
         const floatTimerEl = document.getElementById('vc-float-timer');
         const voiceTimerEl = document.getElementById('vc-voice-timer');
@@ -1361,8 +1404,14 @@ const VideoCallModule = {
         while ((match = regex.exec(fullText)) !== null) {
             const tag = match[1];
             const content = match[2].trim();
+            // 隐藏记忆块：只用于压缩通话前情，不进气泡、不念出来，也不占分段计时
+            if (/通话记忆|内部记忆|隐藏记忆|记忆摘要|记忆压缩|call_memory/i.test(tag)) {
+                this.applyCallMemorySummary(content);
+                continue;
+            }
             const msgType = (tag.includes('画面') || tag.includes('环境') || tag.includes('动作')) ? 'visual' : 'voice';
 
+            const msgRound = this.state.callReplyCount || 0;
             this.state.pendingAiTimers++;
             const timerId = setTimeout(() => {
                 this.state.aiTimers = (this.state.aiTimers || []).filter(id => id !== timerId);
@@ -1370,7 +1419,7 @@ const VideoCallModule = {
                     this.state.pendingAiTimers = Math.max(0, this.state.pendingAiTimers - 1);
                     return;
                 }
-                const idx = this.addMessage('ai', msgType, content);
+                const idx = this.addMessage('ai', msgType, content, msgRound);
                 this.maybeSpeakAiMessage(idx, msgType, content);
                 this.state.pendingAiTimers = Math.max(0, this.state.pendingAiTimers - 1);
                 if (this.state.pendingAiTimers === 0) this.maybeResumeRealtime();
@@ -1382,14 +1431,67 @@ const VideoCallModule = {
         }
     },
 
-    addMessage: function(who, type, content) {
+    // 双语显示拆成「原文 + 译文」，只用于气泡和整段记录；念什么由 parser / getCallSpeechText 单独处理
+    splitBilingualDisplay: function(content) {
+        const s = String(content || '');
+        const bm = s.match(/^([\s\S]+?)「([\s\S]+?)」\s*$/);
+        const pm = bm ? null : s.match(/^([\s\S]+?)[\(（]([\s\S]+?)[\)）]\s*$/);
+        if (bm) return { display: bm[1], trans: bm[2] };
+        if (pm) return { display: pm[1], trans: pm[2] };
+        return { display: s, trans: null };
+    },
+
+    buildVoiceAiMessageHtml: function(content) {
+        const parts = this.splitBilingualDisplay(content);
+        return parts.display + (parts.trans ? `<div class="vcv-msg-trans">${parts.trans}</div>` : '');
+    },
+
+    buildVideoAiVoiceHtml: function(who, content) {
+        const parts = this.splitBilingualDisplay(content);
+        if (parts.trans) {
+            return `<div class="vc-text-voice ${who}">
+                <span class="vc-voice-origin">${parts.display}</span>
+                <div class="vc-voice-trans">${parts.trans}</div>
+            </div>`;
+        }
+        return `<div class="vc-text-voice ${who}">${parts.display}</div>`;
+    },
+
+    // 流式台词分句后，同一个气泡随句子逐步补全文案（不拆成多个气泡）
+    updateMessageContent: function(index, content) {
+        const msg = this.state.currentCallContext[index];
+        if (!msg || msg.type !== 'voice') return;
+        const next = String(content || '').trim();
+        if (!next || msg.content === next) return;
+        msg.content = next;
+        if (this.state.callType === 'voice') {
+            const container = document.getElementById('vc-voice-chat');
+            const el = container && container.querySelector(`.vcv-msg.ai[data-index="${index}"]`);
+            if (el) el.innerHTML = this.buildVoiceAiMessageHtml(next);
+            if (container) container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+        } else {
+            const container = document.getElementById('vc-chat-container');
+            const el = container && container.querySelector(`.vc-msg-row[data-index="${index}"]`);
+            if (el) el.innerHTML = this.buildVideoAiVoiceHtml(msg.role || 'ai', next);
+            if (container) container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+        }
+    },
+
+    addMessage: function(who, type, content, roundOverride) {
         const index = this.state.currentCallContext.length;
+        // 给消息标上所属轮次：触发回复时 callReplyCount 已是本轮轮次；用户/环境音消息属于下一轮
+        const roundTag = (roundOverride !== undefined && roundOverride !== null)
+            ? roundOverride
+            : (this.state.isGenerating
+                ? (this.state.callReplyCount || 0)
+                : ((who === 'user' || type === 'sound') ? ((this.state.callReplyCount || 0) + 1) : (this.state.callReplyCount || 0)));
 
         // --- 语音通话：可爱风气泡（独立场景） ---
         if (this.state.callType === 'voice') {
             const container = document.getElementById('vc-voice-chat');
             if (container) {
                 const msgDiv = document.createElement('div');
+                msgDiv.dataset.index = String(index);
                 if (type === 'sound') {
                     msgDiv.className = 'vcv-msg sound';
                     msgDiv.innerHTML = `<svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="6" width="2.5" height="4" rx="1"/><rect x="6.75" y="3" width="2.5" height="10" rx="1"/><rect x="11.5" y="6" width="2.5" height="4" rx="1"/></svg><span>${content}</span>`;
@@ -1398,20 +1500,14 @@ const VideoCallModule = {
                     msgDiv.textContent = content;
                 } else {
                     msgDiv.className = 'vcv-msg ai';
-                    // 双语解析：原文「译文」 / 原文(译文)
-                    let display = content, trans = null;
-                    const bm = content.match(/^(.+?)「(.+?)」$/);
-                    const pm = bm ? null : content.match(/^(.+?)[\(（](.+?)[\)）]$/);
-                    if (bm) { display = bm[1]; trans = bm[2]; }
-                    else if (pm) { display = pm[1]; trans = pm[2]; }
-                    msgDiv.innerHTML = display + (trans ? `<div class="vcv-msg-trans">${trans}</div>` : '');
+                    msgDiv.innerHTML = this.buildVoiceAiMessageHtml(content);
                 }
                 container.appendChild(msgDiv);
                 container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
             }
             if (who === 'ai') this.state.soundCount = 0;
             this.state.currentCallContext.push({
-                role: who, type: type, content: content, timestamp: Date.now()
+                role: who, type: type, content: content, timestamp: Date.now(), round: roundTag
             });
             this.updateVoiceStatus();
             if (who === 'ai' && !this.state.isListening) this.maybeResumeRealtime();
@@ -1442,37 +1538,7 @@ const VideoCallModule = {
         } else {
             // AI 台词 → LivLiv 角色表情/动作联动
             if (who === 'ai' && window.LivlivCall) window.LivlivCall.react(content);
-            // --- 双语解析逻辑 ---
-            let displayContent = content;
-            let translation = null;
-            
-            // 尝试匹配双语格式：原文「译文」 或 原文(译文)
-            // 优先匹配「」
-            const bracketMatch = content.match(/^(.+?)「(.+?)」$/);
-            if (bracketMatch) {
-                displayContent = bracketMatch[1];
-                translation = bracketMatch[2];
-            } else {
-                // 尝试匹配 () 或 （）
-                const parenMatch = content.match(/^(.+?)[\(（](.+?)[\)）]$/);
-                if (parenMatch) {
-                    displayContent = parenMatch[1];
-                    translation = parenMatch[2];
-                }
-            }
-
-            if (translation) {
-                msgDiv.innerHTML = `
-                    <div class="vc-text-voice ${who}">
-                        <span class="vc-voice-origin">${displayContent}</span>
-                        <div class="vc-voice-trans">${translation}</div>
-                    </div>
-                `;
-            } else {
-                msgDiv.innerHTML = `
-                    <div class="vc-text-voice ${who}">${content}</div>
-                `;
-            }
+            msgDiv.innerHTML = this.buildVideoAiVoiceHtml(who, content);
         }
         
         // 绑定长按事件
@@ -1510,7 +1576,8 @@ const VideoCallModule = {
             role: who,
             type: type,
             content: content,
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            round: roundTag
         });
         return index;
     },
@@ -1604,70 +1671,459 @@ const VideoCallModule = {
         this.triggerAiReply();
     },
 
-    /* 把流式生成的台词按 [画面/环境/动作/声音：内容] 实时切成块；括号、冒号被网络切成两半也能等齐再发 */
-    createCallReplyParser: function(onBlock) {
-        let buf = '';
-        let emittedAny = false;
-        const emitBlock = (tag, content) => {
-            const t = String(tag || '').trim();
-            const c = String(content || '').trim();
-            if (!c) return;
-            emittedAny = true;
-            onBlock(t, c);
+    // 挂断时本地拼通话小结：已压缩的前情摘要 + 最近原话节选，不调用 API
+    buildLocalCallSummary: function(callContext, memorySummary) {
+        const ctx = Array.isArray(callContext) ? callContext : [];
+        const chat = this.state.currentChat || {};
+        const aiName = chat.realName || chat.name || 'TA';
+        const cleanSpeech = (m) => {
+            let s = String((m && m.content) || '');
+            if (m && m.role === 'ai' && typeof stripBilingualTranslationForSpeech === 'function') {
+                try { s = stripBilingualTranslationForSpeech(s); } catch (e) { /* 忽略 */ }
+            }
+            s = s.replace(/^[\s"'“”‘’「」]+|[\s"'“”‘’「」]+$/g, '').replace(/\s+/g, ' ').trim();
+            return s.replace(/[\[\]<>]/g, '');
         };
-        const drain = (final) => {
-            while (true) {
-                const start = buf.indexOf('[');
-                if (start === -1) {
-                    if (final) {
-                        const leftover = buf.trim();
-                        buf = '';
-                        if (leftover && !emittedAny) emitBlock('声音', leftover);
-                    } else if (buf.length > 400) {
-                        buf = buf.slice(-1); // 括号外的散字不缓存太多
+        let base = String(memorySummary || '').trim();
+        base = base.replace(/^前情摘要[：:]\s*/, '').replace(/^前情[：:]\s*/, '').replace(/[\[\]<>]/g, '').replace(/\s+/g, ' ').trim();
+        const maxChars = Math.max(120, Number(this.CALL_LOCAL_SUMMARY_MAX_CHARS) || 400);
+        if (base.length > 240) base = base.slice(0, 239) + '…';
+
+        const cutoff = Math.max(0, Math.min(Number(this.state.callContextCutoff) || 0, ctx.length));
+        const voiceMsgs = [];
+        for (let i = cutoff; i < ctx.length; i++) {
+            const m = ctx[i];
+            if (!m || m.type !== 'voice' || (m.role !== 'user' && m.role !== 'ai')) continue;
+            const s = cleanSpeech(m);
+            if (s) voiceMsgs.push({ role: m.role, text: s });
+        }
+
+        const budget = base ? Math.max(90, maxChars - base.length - 16) : Math.max(100, maxChars - 12);
+        const picked = [];
+        let used = 0;
+        for (let i = voiceMsgs.length - 1; i >= 0 && picked.length < 6; i--) {
+            const v = voiceMsgs[i];
+            let text = v.text;
+            if (text.length > 42) text = text.slice(0, 41) + '…';
+            let piece = v.role === 'user' ? `你说“${text}”` : `${aiName}说“${text}”`;
+            if (picked.length > 0 && used + piece.length + 1 > budget) break;
+            if (picked.length === 0 && piece.length > budget) piece = piece.slice(0, Math.max(10, budget - 1)) + '…';
+            picked.unshift(piece);
+            used += piece.length + 1;
+        }
+        const excerpt = picked.join('；');
+
+        let summary;
+        if (base && excerpt) summary = `${base} 之后，${excerpt}。`;
+        else if (base) summary = /[。！？!?…]$/.test(base) ? base : base + '。';
+        else if (excerpt) summary = `这次通话里，${excerpt}。`;
+        else summary = '这次通话没有留下语音内容。';
+        if (summary.length > maxChars) summary = summary.slice(0, maxChars - 1) + '…';
+        return summary;
+    },
+
+    // 只在发给模型的上下文里用「前情摘要 + 最近原话」；界面气泡/通话记录/录音索引仍保留完整原话
+    buildCallRequestContext: function() {
+        const ctx = this.state.currentCallContext || [];
+        const summary = String(this.state.callMemorySummary || '').trim();
+        if (!summary) return ctx.slice();
+        const cutoffRaw = Number(this.state.callContextCutoff) || 0;
+        const cutoff = Math.max(0, Math.min(cutoffRaw, ctx.length));
+        const recent = ctx.slice(cutoff);
+        return [{ role: 'system', type: 'call_memory', content: summary, timestamp: 0 }].concat(recent);
+    },
+
+    // 找到最近 keepRounds 轮的第一条消息，作为新的原话起点
+    computeCallContextKeepIndex: function(keepRounds) {
+        const ctx = this.state.currentCallContext || [];
+        if (!ctx.length) return 0;
+        let latestRound = 0;
+        for (let i = ctx.length - 1; i >= 0; i--) {
+            const r = Number(ctx[i] && ctx[i].round) || 0;
+            if (r > 0) { latestRound = r; break; }
+        }
+        if (!latestRound) return 0;
+        const minRound = latestRound - Math.max(1, Number(keepRounds) || 1) + 1;
+        for (let i = 0; i < ctx.length; i++) {
+            if ((Number(ctx[i] && ctx[i].round) || 0) >= minRound) return i;
+        }
+        return 0;
+    },
+
+    // 收到模型在正常回复末尾顺手输出的隐藏记忆块：更新前情摘要并缩小之后请求携带的原话范围
+    applyCallMemorySummary: function(content) {
+        if (!this.state.callCompressPending) return false;
+        let text = String(content || '').replace(/\s+/g, ' ').trim();
+        if (text.length < 4) return false;
+        const maxChars = Number(this.CALL_MEMORY_SUMMARY_MAX_CHARS) || 400;
+        if (text.length > maxChars) text = text.slice(0, maxChars);
+        this.state.callMemorySummary = text;
+        const keepIndex = this.computeCallContextKeepIndex(this.CALL_MEMORY_KEEP_ROUNDS);
+        if (keepIndex > 0) this.state.callContextCutoff = keepIndex;
+        this.state.callCompressPending = false;
+        this.state.callMemoryCompressDue = false;
+        this.state.callMemoryCompressRetry = 0;
+        console.log('[VideoCall] 通话前情已压缩，后续仅携带摘要 + 最近原话:', text);
+        return true;
+    },
+
+    /* 把流式生成的台词切成稳定发言单元：
+       - 画面/环境/动作整块出现；
+       - 声音按完整句子切，第一句稳定就送语音合成，不等整个 [声音：……] 闭合；
+       - 双语模式的「外语原文「中文翻译」」：中文译文只显示不朗读，整对闭合后再释放对应原句。 */
+    createCallReplyParser: function(opts) {
+        const isHiddenMemoTag = (tag) => /通话记忆|内部记忆|隐藏记忆|记忆摘要|记忆压缩|call_memory/i.test(String(tag || ''));
+        // 兼容旧调用：createCallReplyParser(onBlock) 仍按整块回调
+        if (typeof opts === 'function') {
+            const onBlock = opts;
+            let buf = '';
+            let emittedAny = false;
+            const emitBlock = (tag, content) => {
+                const t = String(tag || '').trim();
+                const c = String(content || '').trim();
+                if (!c || isHiddenMemoTag(t)) return;
+                emittedAny = true;
+                onBlock(t, c);
+            };
+            const drain = (final) => {
+                while (true) {
+                    const start = buf.indexOf('[');
+                    if (start === -1) {
+                        if (final) {
+                            const leftover = buf.trim();
+                            buf = '';
+                            if (leftover && !emittedAny) emitBlock('声音', leftover);
+                        } else if (buf.length > 400) {
+                            buf = buf.slice(-1);
+                        }
+                        return;
                     }
-                    return;
-                }
-                if (start > 0) buf = buf.slice(start);
-                const rest = buf.slice(1);
-                const sepM = rest.match(/[：:]/);
-                if (!sepM) {
-                    if (final) { const t = rest.trim(); buf = ''; if (t && !emittedAny) emitBlock('声音', t); }
-                    return;
-                }
-                const sep = sepM.index;
-                const close = rest.indexOf(']', sep + 1);
-                if (close === -1) {
-                    if (final) {
-                        const tag = rest.slice(0, sep);
-                        const content = rest.slice(sep + 1);
-                        buf = '';
-                        emitBlock(tag, content);
+                    if (start > 0) buf = buf.slice(start);
+                    const rest = buf.slice(1);
+                    const sepM = rest.match(/[：:]/);
+                    if (!sepM) {
+                        if (final) { const t = rest.trim(); buf = ''; if (t && !emittedAny) emitBlock('声音', t); }
+                        return;
                     }
-                    return;
+                    const sep = sepM.index;
+                    const close = rest.indexOf(']', sep + 1);
+                    if (close === -1) {
+                        if (final) {
+                            const tag = rest.slice(0, sep);
+                            const content = rest.slice(sep + 1);
+                            buf = '';
+                            emitBlock(tag, content);
+                        }
+                        return;
+                    }
+                    const tag = rest.slice(0, sep);
+                    const content = rest.slice(sep + 1, close);
+                    buf = rest.slice(close + 1);
+                    emitBlock(tag, content);
                 }
-                const tag = rest.slice(0, sep);
-                const content = rest.slice(sep + 1, close);
-                buf = rest.slice(close + 1);
-                emitBlock(tag, content);
+            };
+            return {
+                feed: (delta) => { if (delta) { buf += String(delta); drain(false); } },
+                finish: () => { drain(true); }
+            };
+        }
+        opts = opts || {};
+        const bilingual = !!opts.bilingual;
+        const WORD_RE = (() => {
+            try { return new RegExp('[\\p{L}\\p{N}]', 'u'); } catch (e) {
+                return /[A-Za-z0-9_\u00C0-\u024F\u3000-\u9FFF\uAC00-\uD7AF]/;
+            }
+        })();
+        const isVisualTag = (tag) => /画面|环境|动作/.test(tag);
+        const isHiddenTag = (tag) => isHiddenMemoTag(tag);
+        const isTerminator = (ch) => ch === '。' || ch === '！' || ch === '？' || ch === '!' || ch === '?' || ch === '…' || ch === '.';
+        const isClosingPunct = (ch) => '”’」』）)'.indexOf(ch) >= 0;
+        const isSpace = (ch) => /\s/.test(ch);
+        let buf = '';
+        let st = null;
+        let blockCount = 0;
+
+        const publishDisplay = (force) => {
+            if (!st || st.type !== 'voice') return;
+            if (!force && (st.quoteOpen || st.inParen)) return;
+            const content = st.content.trim();
+            if (!content) return;
+            if (st.msgIndex < 0) {
+                if (typeof opts.ensureMessage === 'function') {
+                    const idx = opts.ensureMessage(st.tag, content);
+                    if (typeof idx !== 'number' || idx < 0) return;
+                    st.msgIndex = idx;
+                } else {
+                    st.msgIndex = 0;
+                }
+                st.published = content;
+            } else if (st.published !== content) {
+                if (typeof opts.updateMessage === 'function') opts.updateMessage(st.msgIndex, content);
+                st.published = content;
             }
         };
+
+        const emitUnit = (text) => {
+            if (!st || st.type !== 'voice') return;
+            const s = String(text || '').trim();
+            if (!s || !WORD_RE.test(s)) return;
+            publishDisplay(false);
+            if (st.msgIndex < 0) return;
+            if (typeof opts.onSpeech === 'function') opts.onSpeech(st.tag, st.msgIndex, s);
+        };
+
+        const flushWaiting = () => {
+            if (!st || !st.unitWaiting) return;
+            const s = st.unitWaiting;
+            st.unitWaiting = '';
+            st.dotWaiting = false;
+            emitUnit(s);
+        };
+
+        const appendNormalChar = function(ch, replay) {
+            if (!st || st.afterTranslation) return;
+            if (st.unitWaiting) {
+                // 句末标点后再来的标点/右引号/空白：并回这一句继续等下一个有效字符
+                if (isTerminator(ch) || isClosingPunct(ch) || isSpace(ch)) {
+                    st.unitWaiting += ch;
+                    st.dotWaiting = false;
+                    return;
+                }
+                // 英文小数点、缩写内部点：后面直接跟字母数字时不算断句
+                if (st.dotWaiting && /[A-Za-z0-9_]/.test(ch) && !isSpace(st.unitWaiting.slice(-1))) {
+                    st.pendingBuf = st.unitWaiting + ch;
+                    st.unitWaiting = '';
+                    st.dotWaiting = false;
+                    return;
+                }
+                flushWaiting();
+            }
+            st.pendingBuf += ch;
+            if (isTerminator(ch)) {
+                // 中文句号/叹号/问号：非双语直接先送；双语还要等下一个字符确认是不是紧跟译文
+                if (!bilingual && ch !== '.' && ch !== '…') {
+                    const s = st.pendingBuf;
+                    st.pendingBuf = '';
+                    emitUnit(s);
+                } else {
+                    st.unitWaiting = st.pendingBuf;
+                    st.pendingBuf = '';
+                    st.dotWaiting = (ch === '.');
+                }
+            }
+        };
+
+        const feedSpeechChar = function(ch) {
+            if (!st) return;
+            if (st.afterTranslation) {
+                // 译文右括号后允许跟标点/空白，但下一句外语开始时恢复朗读（支持一段里多组双语）
+                if (isSpace(ch) || isTerminator(ch) || isClosingPunct(ch)) return;
+                st.afterTranslation = false;
+            }
+            if (st.quoteOpen) {
+                if (ch === '」') {
+                    st.quoteOpen = false;
+                    st.afterTranslation = true;
+                    // 译文整对闭合：把前面等确认的外文原句放行，译文本身不送 TTS
+                    flushWaiting();
+                    if (st.pendingBuf.trim()) {
+                        const s = st.pendingBuf;
+                        st.pendingBuf = '';
+                        emitUnit(s);
+                    }
+                }
+                return;
+            }
+            if (st.inParen) {
+                st.parenBuf += ch;
+                if (ch === '）' || ch === ')') {
+                    const rawParen = st.parenBuf;
+                    st.inParen = false;
+                    st.parenBuf = '';
+                    const inner = rawParen.slice(1, -1);
+                    const before = (st.unitWaiting + st.pendingBuf).trim();
+                    const isTrans = /[A-Za-z]/.test(before) && /[\u4e00-\u9fa5]/.test(inner);
+                    if (isTrans) {
+                        st.afterTranslation = true;
+                        flushWaiting();
+                        if (st.pendingBuf.trim()) {
+                            const s = st.pendingBuf;
+                            st.pendingBuf = '';
+                            emitUnit(s);
+                        }
+                    } else {
+                        flushWaiting();
+                        for (let i = 0; i < rawParen.length; i++) appendNormalChar(rawParen[i], true);
+                    }
+                }
+                return;
+            }
+            if (bilingual) {
+                const before = (st.unitWaiting + st.pendingBuf).trim();
+                if (ch === '「' && before) { st.quoteOpen = true; return; }
+                if ((ch === '（' || ch === '(') && before) {
+                    st.inParen = true;
+                    st.parenBuf = ch;
+                    return;
+                }
+            }
+            appendNormalChar(ch, false);
+        };
+
+        const openBlock = (tag) => {
+            const t = String(tag || '').trim();
+            st = {
+                tag: t,
+                type: isVisualTag(t) ? 'visual' : (isHiddenTag(t) ? 'hidden' : 'voice'),
+                content: '',
+                msgIndex: -1,
+                published: '',
+                pendingBuf: '',
+                unitWaiting: '',
+                dotWaiting: false,
+                quoteOpen: false,
+                inParen: false,
+                parenBuf: '',
+                afterTranslation: false
+            };
+            blockCount++;
+        };
+
+        const feedContent = (part) => {
+            if (!st || !part) return;
+            st.content += part;
+            if (st.type === 'visual' || st.type === 'hidden') return;
+            for (let i = 0; i < part.length; i++) feedSpeechChar(part[i]);
+            if (st.msgIndex >= 0) publishDisplay(false);
+        };
+
+        const finalizeBlock = () => {
+            if (!st) return;
+            if (st.type === 'hidden') {
+                const c = st.content.trim();
+                if (c && typeof opts.onHiddenMemo === 'function') opts.onHiddenMemo(st.tag, c);
+                return;
+            }
+            if (st.type === 'visual') {
+                const c = st.content.trim();
+                if (c && typeof opts.onBlock === 'function') opts.onBlock(st.tag, c, 'visual');
+                return;
+            }
+            if (st.quoteOpen) {
+                // 流结束仍没等到译文右括号：只保留原文，未闭合的译文不念
+                st.quoteOpen = false;
+                st.afterTranslation = true;
+                flushWaiting();
+                if (st.pendingBuf.trim()) {
+                    const s = st.pendingBuf;
+                    st.pendingBuf = '';
+                    emitUnit(s);
+                }
+            } else if (st.inParen) {
+                const rawParen = st.parenBuf;
+                st.inParen = false;
+                st.parenBuf = '';
+                flushWaiting();
+                for (let i = 0; i < rawParen.length; i++) appendNormalChar(rawParen[i], true);
+            }
+            flushWaiting();
+            if (st.pendingBuf.trim()) {
+                const s = st.pendingBuf;
+                st.pendingBuf = '';
+                emitUnit(s);
+            }
+            const c = st.content.trim();
+            if (c) {
+                if (st.msgIndex < 0) publishDisplay(true);
+                else if (st.published !== c && typeof opts.updateMessage === 'function') {
+                    opts.updateMessage(st.msgIndex, c);
+                    st.published = c;
+                }
+            }
+        };
+
+        const emitImplicitVoice = (text) => {
+            if (!text || blockCount > 0) return;
+            openBlock('声音');
+            feedContent(text);
+            finalizeBlock();
+            st = null;
+        };
+
+        const drain = (final) => {
+            while (true) {
+                if (!st) {
+                    const start = buf.indexOf('[');
+                    if (start === -1) {
+                        if (final) {
+                            const leftover = buf.trim();
+                            buf = '';
+                            if (leftover) emitImplicitVoice(leftover);
+                        } else if (buf.length > 400) {
+                            buf = buf.slice(-1); // 括号外的散字不缓存太多
+                        }
+                        return;
+                    }
+                    if (start > 0) buf = buf.slice(start);
+                    const rest = buf.slice(1);
+                    const sepM = rest.match(/[：:]/);
+                    if (!sepM) {
+                        if (final) {
+                            const t = rest.trim();
+                            buf = '';
+                            if (t && blockCount === 0) emitImplicitVoice(t);
+                        }
+                        return;
+                    }
+                    const sep = sepM.index;
+                    openBlock(rest.slice(0, sep));
+                    buf = rest.slice(sep + 1);
+                    continue;
+                }
+                const close = buf.indexOf(']');
+                if (close === -1) {
+                    if (buf) { const part = buf; buf = ''; feedContent(part); }
+                    if (final) { finalizeBlock(); st = null; }
+                    return;
+                }
+                const part = buf.slice(0, close);
+                buf = buf.slice(close + 1);
+                if (part) feedContent(part);
+                finalizeBlock();
+                st = null;
+            }
+        };
+
         return {
             feed: (delta) => { if (delta) { buf += String(delta); drain(false); } },
             finish: () => { drain(true); }
         };
     },
 
-    queueStreamSpeech: function(index, msgType, content) {
+    // 本轮双语快照：外语原句念出来，挂在末尾的「中文翻译」只显示不朗读
+    getCallSpeechText: function(content) {
         const chat = this.state.currentChat;
-        if (!chat || msgType !== 'voice' || !content) return;
+        const bilingual = (this.state.callTurnBilingual !== undefined)
+            ? !!this.state.callTurnBilingual
+            : !!(chat && chat.bilingualModeEnabled);
+        if (bilingual && typeof stripBilingualTranslationForSpeech === 'function') {
+            return stripBilingualTranslationForSpeech(content);
+        }
+        return content;
+    },
+
+    queueStreamSpeech: function(index, msgType, content, opts) {
+        const chat = this.state.currentChat;
+        if (!chat || msgType !== 'voice' || !content || typeof index !== 'number' || index < 0) return;
+        const speakContent = (opts && opts.speechClean) ? content : this.getCallSpeechText(content);
+        if (!speakContent) return;
         const session = this.state.streamSession;
-        if (!session) { this.maybeSpeakAiMessage(index, msgType, content); return; }
+        if (!session) { this.maybeSpeakAiMessage(index, msgType, content, opts); return; }
         if (chat.charCallVoice && window.MinimaxVoice) {
             this.state.ttsBusy++;
             this.updateVoiceStatus();
             if (window.AmbientSoundWatch) AmbientSoundWatch.pause(true);
-            const k = session.enqueue(content, {
+            const k = session.enqueue(speakContent, {
                 index: index,
                 capture: !!(this.state.recordEnabled && this.state.callRecordId)
             });
@@ -1677,7 +2133,7 @@ const VideoCallModule = {
             }
         } else if (this.state.recordEnabled && this.state.callRecordId && window.MinimaxVoice) {
             // 角色不开口但开了录音：静默合成，只存进通话记录（和旧逻辑一致）
-            window.MinimaxVoice.synthBytes(content, chat.id)
+            window.MinimaxVoice.synthBytes(speakContent, chat.id)
                 .then(blob => this.saveAiAudio(index, blob))
                 .catch(e => console.warn('通话录音合成失败:', e));
         }
@@ -1720,6 +2176,21 @@ const VideoCallModule = {
         // 角色开口 = 离开守夜
         this.exitNightWatch();
 
+        // 第 20、40、60… 次触发角色回复时，顺手让模型在回复末尾带一段隐藏前情摘要（不额外发 API 请求）
+        this.state.callReplyCount = (this.state.callReplyCount || 0) + 1;
+        const replyNo = this.state.callReplyCount;
+        const compressEvery = Math.max(2, Number(this.CALL_MEMORY_COMPRESS_EVERY) || 20);
+        const scheduledCompress = replyNo >= compressEvery && (replyNo % compressEvery === 0);
+        if (scheduledCompress) this.state.callMemoryCompressRetry = 0;
+        const shouldCompressCallMemory = scheduledCompress || !!this.state.callMemoryCompressDue;
+        this.state.callCompressPending = shouldCompressCallMemory;
+        const callRequestContext = this.buildCallRequestContext();
+        const callRequestOpts = shouldCompressCallMemory ? {
+            requestCallMemory: true,
+            keepRecentRounds: Number(this.CALL_MEMORY_KEEP_ROUNDS) || 10,
+            memoryMaxChars: Number(this.CALL_MEMORY_SUMMARY_MAX_CHARS) || 400
+        } : null;
+
         this.state.isGenerating = true;
         this.state.isAiSpeaking = true; // 同时也标记为 speaking 以防其他操作干扰
         
@@ -1734,6 +2205,9 @@ const VideoCallModule = {
 
         let activeSession = null;
         let streamTurn = 0;
+        // 双语开关按这一轮开头定死：就算中途改设置，也不会把本轮译文误念出来/误切句
+        const turnBilingual = !!(this.state.currentChat && this.state.currentChat.bilingualModeEnabled);
+        this.state.callTurnBilingual = turnBilingual;
         try {
             if (typeof getCallReply === 'function') {
                 const chat = this.state.currentChat;
@@ -1745,11 +2219,30 @@ const VideoCallModule = {
                     streamTurn = ++this.state.streamTurnId;
                     if (this._streamErrTurn !== streamTurn) this._streamErrTurn = null;
                     let gotChunk = false;
-                    const parser = this.createCallReplyParser((tag, content) => {
-                        if (streamTurn !== this.state.streamTurnId || !this.state.isCallActive) return;
-                        const msgType = (tag.includes('画面') || tag.includes('环境') || tag.includes('动作')) ? 'visual' : 'voice';
-                        const idx = this.addMessage('ai', msgType, content);
-                        this.queueStreamSpeech(idx, msgType, content);
+                    const parser = this.createCallReplyParser({
+                        bilingual: turnBilingual,
+                        ensureMessage: (tag, content) => {
+                            if (streamTurn !== this.state.streamTurnId || !this.state.isCallActive) return -1;
+                            return this.addMessage('ai', 'voice', content);
+                        },
+                        updateMessage: (idx, content) => {
+                            if (streamTurn !== this.state.streamTurnId || !this.state.isCallActive) return;
+                            this.updateMessageContent(idx, content);
+                        },
+                        onSpeech: (tag, idx, sentence) => {
+                            if (streamTurn !== this.state.streamTurnId || !this.state.isCallActive) return;
+                            this.queueStreamSpeech(idx, 'voice', sentence, { speechClean: true });
+                        },
+                        onHiddenMemo: (tag, content) => {
+                            if (streamTurn !== this.state.streamTurnId || !this.state.isCallActive) return;
+                            this.applyCallMemorySummary(content);
+                        },
+                        onBlock: (tag, content) => {
+                            if (streamTurn !== this.state.streamTurnId || !this.state.isCallActive) return;
+                            const msgType = (tag.includes('画面') || tag.includes('环境') || tag.includes('动作')) ? 'visual' : 'voice';
+                            const idx = this.addMessage('ai', msgType, content);
+                            if (msgType === 'voice') this.queueStreamSpeech(idx, msgType, content);
+                        }
                     });
                     const session = window.MinimaxVoice.createStreamPlayer({
                         characterId: chat.id,
@@ -1757,10 +2250,10 @@ const VideoCallModule = {
                     });
                     activeSession = session;
                     this.state.streamSession = session;
-                    const returned = await getCallReply(chat, this.state.callType, this.state.currentCallContext, (chunk) => {
+                    const returned = await getCallReply(chat, this.state.callType, callRequestContext, (chunk) => {
                         if (streamTurn !== this.state.streamTurnId || !this.state.isCallActive) return;
                         if (chunk) { gotChunk = true; parser.feed(chunk); }
-                    });
+                    }, callRequestOpts);
                     if (streamTurn === this.state.streamTurnId && this.state.isCallActive) {
                         if (!gotChunk && returned) parser.feed(returned);
                         parser.finish();
@@ -1768,9 +2261,9 @@ const VideoCallModule = {
                     }
                 } else {
                     let fullText = "";
-                    await getCallReply(chat, this.state.callType, this.state.currentCallContext, (chunk) => {
+                    await getCallReply(chat, this.state.callType, callRequestContext, (chunk) => {
                         fullText += chunk;
-                    });
+                    }, callRequestOpts);
                     if (fullText) {
                         this.parseAndAddAiResponse(fullText);
                     }
@@ -1786,6 +2279,12 @@ const VideoCallModule = {
             }
             showToast("信号连接失败");
         } finally {
+            // 这轮模型没按格式给隐藏摘要（或请求失败）：最多往后补做 2 轮，避免每轮都带提取任务
+            if (this.state.callCompressPending) {
+                this.state.callCompressPending = false;
+                this.state.callMemoryCompressRetry = (this.state.callMemoryCompressRetry || 0) + 1;
+                this.state.callMemoryCompressDue = this.state.callMemoryCompressRetry <= 2;
+            }
             // 移除处理中状态样式
             if (avatar) avatar.classList.remove('processing');
             if (activeSession && this.state.streamSession === activeSession) {
@@ -1834,6 +2333,15 @@ const VideoCallModule = {
         rec.interimResults = true;
         rec.lang = localStorage.getItem('voice_lang') || 'zh-CN';
         rec.onresult = (event) => {
+            // 实时模式角色说话/发送中：识别和麦克风继续开着，但结果全部静音忽略，
+            // 避免把角色自己的声音当成用户说话；识别不 stop、不重启。
+            if (this.state.realtimeActive && this.isRealtimeInputMuted()) {
+                this.state.speechFinal = '';
+                this.state.speechInterim = '';
+                const mutedLive = document.getElementById('vc-speech-live-text');
+                if (mutedLive) mutedLive.textContent = '聆听中...';
+                return;
+            }
             let interim = '';
             for (let i = event.resultIndex; i < event.results.length; i++) {
                 const t = event.results[i][0].transcript;
@@ -1884,18 +2392,29 @@ const VideoCallModule = {
 
     toggleListening: function() {
         if (this.state.realtimeMode) {
-            // 实时模式：判断「会话是否开着」而不是「此刻识别是否在跑」。
-            // 角色说话期间 isListening 是 false，但会话还开着——这时按麦克风应该是「暂停/关麦」，不能再开一轮识别。
+            // 实时模式：判断会话是否开着；角色说话时识别也不停，只有手动静音才真正关麦
             if (this.state.realtimeActive) {
                 this.state.realtimeActive = false;
                 this.state.realtimeAutoReply = false;
+                this.state.realtimeSending = false;
+                this.state.realtimeResumeAt = 0;
+                this.state.speechFinal = '';
+                this.state.speechInterim = '';
                 this.clearRealtimeSilence();
+                if (this._realtimeGateTimer) { clearTimeout(this._realtimeGateTimer); this._realtimeGateTimer = null; }
                 this.exitNightWatch();
-                if (this.state.isListening) this.stopListening(true);
-                else this.stopListening(false);
+                this.stopListening(false);
             } else {
                 this.state.realtimeActive = true;
-                this.startListening();
+                this.state.realtimeResumeAt = 0;
+                if (this.state.isListening) {
+                    if (!this.isRealtimeInputMuted()) {
+                        this.armRealtimeSilence();
+                        this.armNightWatch();
+                    }
+                } else {
+                    this.startListening();
+                }
             }
             return;
         }
@@ -1908,7 +2427,18 @@ const VideoCallModule = {
         }
     },
 
-    // --- 实时通话：说完停顿自动回复，角色说完自动续听，关麦克风暂停 ---
+    // --- 实时通话：麦克风识别一直开着，说话停顿自动回复；角色说话/发送期间只静音忽略结果，不关识别 ---
+
+    isAiVoiceBusy: function() {
+        return !!(this.state.isGenerating || this.state.isAiSpeaking || this.state.ttsBusy > 0 || this.state.pendingAiTimers > 0);
+    },
+
+    isRealtimeInputMuted: function() {
+        if (this.state.realtimeSending) return true;
+        if (this.isAiVoiceBusy()) return true;
+        if (this.state.realtimeResumeAt && performance.now() < this.state.realtimeResumeAt) return true;
+        return false;
+    },
 
     armRealtimeSilence: function() {
         this.clearRealtimeSilence();
@@ -1922,12 +2452,12 @@ const VideoCallModule = {
         }
     },
 
-    // 静音超时：把这段话发出去并让角色回复
+    // 静音超时：把这段话发出去并让角色回复（实时模式下不 stop 语音识别，麦克风一直听着）
     realtimeFlush: function() {
         this.state.realtimeSilenceTimer = null;
         if (!this.state.isCallActive || !this.state.realtimeActive || !this.state.isListening) return;
-        if (this.state.isGenerating || this.state.isAiSpeaking || this.state.ttsBusy > 0 || this.state.pendingAiTimers > 0) {
-            // 角色还在说：先别抢话，等它说完再检查（不重新计时会把这段话永远晾着）
+        if (this.isRealtimeInputMuted()) {
+            // 角色还在说/上一句还在发送：等角色结束后 maybeResumeRealtime 会重新计时
             this.armRealtimeSilence();
             return;
         }
@@ -1937,29 +2467,57 @@ const VideoCallModule = {
             this.armRealtimeSilence();
             return;
         }
-        this.state.realtimeAutoReply = true;
-        this.stopListening(true);
+        this.clearRealtimeSilence();
+        this.state.speechFinal = '';
+        this.state.speechInterim = '';
+        this.state.realtimeAutoReply = false;
+        this.state.realtimeSending = true;
+        const liveText = document.getElementById('vc-speech-live-text');
+        if (liveText) liveText.textContent = '聆听中...';
+        this.finalizeRealtimeUtterance(text);
     },
 
-    // 角色说完（生成+语音播放都结束）后，实时会话自动重新开始聆听
+    // 角色说完（生成+语音播放都结束）后：识别本来就没停，这里只清掉残留文字、短暂忽略尾音后恢复计静音/守夜
     maybeResumeRealtime: function() {
-        if (!this.state.isCallActive || !this.state.realtimeActive || this.state.isListening) return;
-        if (this.state.isGenerating || this.state.isAiSpeaking || this.state.ttsBusy > 0 || this.state.pendingAiTimers > 0) return;
+        if (!this.state.isCallActive || !this.state.realtimeActive) return;
+        if (this.state.realtimeSending || this.isAiVoiceBusy()) return;
         if (this._resumeTimer) clearTimeout(this._resumeTimer);
         this._resumeTimer = setTimeout(() => {
             this._resumeTimer = null;
-            if (this.state.isCallActive && this.state.realtimeActive &&
-                !this.state.isListening && !this.state.isGenerating &&
-                !this.state.isAiSpeaking && this.state.ttsBusy <= 0 && this.state.pendingAiTimers <= 0) {
+            if (!this.state.isCallActive || !this.state.realtimeActive) return;
+            if (this.state.realtimeSending || this.isAiVoiceBusy()) return;
+            this.clearRealtimeSilence();
+            this.state.speechFinal = '';
+            this.state.speechInterim = '';
+            if (this._realtimeGateTimer) { clearTimeout(this._realtimeGateTimer); this._realtimeGateTimer = null; }
+            this.state.realtimeResumeAt = performance.now() + 350;
+            const live = document.getElementById('vc-speech-live');
+            const liveText = document.getElementById('vc-speech-live-text');
+            if (live) live.style.display = 'flex';
+            if (liveText) liveText.textContent = '聆听中...';
+            if (!this.state.isListening) {
                 this.startListening();
+            } else {
+                if (this.state.recordEnabled && !(this.state.userMediaRecorder && this.state.userMediaRecorder.state === 'recording')) {
+                    this.startUserRecording();
+                }
+                this.updateVoiceStatus();
             }
-        }, 600);
+            this._realtimeGateTimer = setTimeout(() => {
+                this._realtimeGateTimer = null;
+                if (!this.state.isCallActive || !this.state.realtimeActive || !this.state.isListening) return;
+                if (this.state.realtimeSending || this.isAiVoiceBusy()) return;
+                this.state.realtimeResumeAt = 0;
+                this.armRealtimeSilence();
+                this.armNightWatch();
+            }, 350);
+        }, 300);
     },
 
     startListening: function() {
         if (this.state.isListening) return;
-        // 角色正在说话/生成：别开麦（会把自己的声音当用户输入），实时模式等它说完会自动续听
-        if (this.state.isGenerating || this.state.isAiSpeaking || this.state.ttsBusy > 0 || this.state.pendingAiTimers > 0) {
+        // 普通模式角色正在说话/生成时别开麦；实时模式识别一直开着，由 isRealtimeInputMuted 只静音忽略结果
+        if (this.isAiVoiceBusy() && !this.state.realtimeActive) {
             this.updateVoiceStatus();
             if (!this.state.realtimeMode) showToast('对方正在说话...');
             return;
@@ -1992,14 +2550,14 @@ const VideoCallModule = {
         this.state.isListening = true;
         this.state.speechInterim = '';
         this.updateVoiceStatus();
-        if (this.state.recordEnabled) this.startUserRecording();
+        if (this.state.recordEnabled && !(this.state.realtimeActive && (this.state.realtimeSending || this.isAiVoiceBusy()))) this.startUserRecording();
         try {
             this.state.speechRec.start();
         } catch (e) {
             // 上一次识别还没彻底停下：等 onend 后再自动补一次 start
             this.state.pendingStartListening = true;
         }
-        if (this.state.realtimeActive) {
+        if (this.state.realtimeActive && !this.isRealtimeInputMuted()) {
             this.armRealtimeSilence();
             this.armNightWatch();
         }
@@ -2007,6 +2565,8 @@ const VideoCallModule = {
 
     stopListening: function(send) {
         this.clearRealtimeSilence();
+        if (this._realtimeGateTimer) { clearTimeout(this._realtimeGateTimer); this._realtimeGateTimer = null; }
+        this.state.realtimeResumeAt = 0;
         this.exitNightWatch();
         const vMuteBtn0 = document.getElementById('vc-voice-mute-btn');
         if (!this.state.isListening && !this.state.pendingSendAfterStop) {
@@ -2069,6 +2629,25 @@ const VideoCallModule = {
         }
     },
 
+    // 实时模式专属：把这一句发出去并让角色回复；全程不 stop SpeechRecognition，麦克风/识别保持开着
+    finalizeRealtimeUtterance: async function(text) {
+        if (!text) { this.state.realtimeSending = false; return; }
+        const live = document.getElementById('vc-speech-live');
+        if (live) live.style.display = 'none';
+        if (!this.state.isCallActive) {
+            this.state.realtimeSending = false;
+            this.stopUserRecording();
+            return;
+        }
+        const audioBlob = await this.stopUserRecording();
+        if (!this.state.isCallActive) { this.state.realtimeSending = false; return; }
+        await this.sendUserAction(text, audioBlob);
+        this.updateVoiceStatus();
+        if (this.state.isCallActive) this.triggerAiReply();
+        this.state.realtimeSending = false;
+        if (!this.isAiVoiceBusy()) this.maybeResumeRealtime();
+    },
+
     startUserRecording: function() {
         const p = (async () => {
             try {
@@ -2129,30 +2708,90 @@ const VideoCallModule = {
 
     // --- 通话中角色语音自动播放（按角色开关） ---
 
-    maybeSpeakAiMessage: function(index, msgType, content) {
+    maybeSpeakAiMessage: function(index, msgType, content, opts) {
         const chat = this.state.currentChat;
         if (!chat || msgType !== 'voice' || !content) return;
+        const speakContent = (opts && opts.speechClean) ? content : this.getCallSpeechText(content);
+        if (!speakContent) return;
         if (chat.charCallVoice && window.MinimaxVoice) {
             this.state.ttsBusy++;
             this.updateVoiceStatus();
             if (window.AmbientSoundWatch) AmbientSoundWatch.pause(true);
             this.state.ttsQueue = (this.state.ttsQueue || Promise.resolve())
-                .then(() => this.playAiVoice(index, content))
+                .then(() => this.playAiVoice(index, speakContent))
                 .catch(() => {});
         } else if (this.state.recordEnabled && this.state.callRecordId && window.MinimaxVoice) {
             // 通话录音开着但角色不开口：静默合成语音，只存进通话记录，不播放
-            window.MinimaxVoice.synthBytes(content, chat.id)
+            window.MinimaxVoice.synthBytes(speakContent, chat.id)
                 .then(blob => this.saveAiAudio(index, blob))
                 .catch(e => console.warn('通话录音合成失败:', e));
         }
     },
 
-    saveAiAudio: async function(index, blob) {
-        if (blob && blob.size && this.state.callRecordId && window.CallAudioStore && this.state.currentCallContext[index]) {
-            const audioId = this.state.callRecordId + ':' + index;
-            await window.CallAudioStore.put(audioId, blob, this.state.callRecordId);
-            this.state.currentCallContext[index].audioId = audioId;
+    // 同一段台词被切成多句分别合成时，把各句的录音拼成一个完整 WAV，避免后一句覆盖前一句
+    mergeCallAudioBlobs: async function(parts) {
+        const valid = (parts || []).filter(b => b && b.size);
+        if (!valid.length) return null;
+        if (valid.length === 1) return valid[0];
+        const isWav = (b) => b.type === 'audio/wav' || b.type === 'audio/wave' || b.type === 'audio/x-wav';
+        const concatFallback = () => new Blob(valid, { type: valid[0].type });
+        if (!valid.every(isWav)) return concatFallback();
+        try {
+            const bufs = await Promise.all(valid.map(b => b.arrayBuffer()));
+            const datas = [];
+            let pre = null;
+            let dataSizeOffset = -1;
+            for (const ab of bufs) {
+                const u8 = new Uint8Array(ab);
+                if (ab.byteLength < 44) return concatFallback();
+                const dv = new DataView(ab);
+                const tag = (o) => String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]);
+                if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return concatFallback();
+                let off = 12, dOff = -1, dLen = 0;
+                while (off + 8 <= ab.byteLength) {
+                    const id = tag(off);
+                    const size = dv.getUint32(off + 4, true);
+                    if (id === 'data') {
+                        dOff = off + 8;
+                        dLen = Math.min(size, ab.byteLength - dOff);
+                        if (!pre) { pre = u8.slice(0, dOff); dataSizeOffset = off + 4; }
+                        break;
+                    }
+                    off += 8 + size + (size & 1);
+                }
+                if (dOff < 0) return concatFallback();
+                datas.push(u8.subarray(dOff, dOff + dLen));
+            }
+            if (!pre || !datas.length) return concatFallback();
+            let total = 0;
+            datas.forEach(d => { total += d.length; });
+            const out = new Uint8Array(pre.length + total);
+            out.set(pre, 0);
+            const odv = new DataView(out.buffer);
+            odv.setUint32(4, out.byteLength - 8, true);
+            if (dataSizeOffset >= 0) odv.setUint32(dataSizeOffset, total, true);
+            let pos = pre.length;
+            datas.forEach(d => { out.set(d, pos); pos += d.length; });
+            return new Blob([out], { type: 'audio/wav' });
+        } catch (e) {
+            return concatFallback();
         }
+    },
+
+    saveAiAudio: async function(index, blob) {
+        if (!(blob && blob.size && this.state.callRecordId && window.CallAudioStore && this.state.currentCallContext[index])) return;
+        const audioId = this.state.callRecordId + ':' + index;
+        this.state.currentCallContext[index].audioId = audioId;
+        if (!this._aiAudioParts) this._aiAudioParts = {};
+        const list = this._aiAudioParts[audioId] || (this._aiAudioParts[audioId] = []);
+        list.push(blob);
+        const snapshot = list.slice();
+        const put = (this.state.audioSavePromise || Promise.resolve()).then(async () => {
+            const merged = await this.mergeCallAudioBlobs(snapshot);
+            if (merged) await window.CallAudioStore.put(audioId, merged, this.state.callRecordId);
+        });
+        this.state.audioSavePromise = put.catch(() => {});
+        await put;
     },
 
     playAiVoice: async function(index, content) {
@@ -2314,11 +2953,14 @@ const VideoCallModule = {
         this.state.isMinimized = false;
         this.state.realtimeActive = false;
         this.state.realtimeAutoReply = false;
+        this.state.realtimeSending = false;
+        this.state.realtimeResumeAt = 0;
         this.state.pendingSendAfterStop = false;
         this.state.pendingStartListening = false;
         this.state.speechFinal = '';
         this.state.speechInterim = '';
         this.clearRealtimeSilence();
+        if (this._realtimeGateTimer) { clearTimeout(this._realtimeGateTimer); this._realtimeGateTimer = null; }
         this.exitNightWatch();
         if (this._resumeTimer) { clearTimeout(this._resumeTimer); this._resumeTimer = null; }
         if (this.state.nightWatchTimer) { clearTimeout(this.state.nightWatchTimer); this.state.nightWatchTimer = null; }
@@ -2335,6 +2977,9 @@ const VideoCallModule = {
 
         // 等守夜原声片段写完盘（最多 3.5 秒），再停麦克风
         if (this.state.pendingClipSaves > 0) await this.waitForSoundClips();
+        /* 等角色语音写进 IndexedDB 再保存通话记录，避免挂断太快丢 audioId */
+        if (this.state.audioSavePromise) { try { await this.state.audioSavePromise; } catch (e) {} }
+        this._aiAudioParts = {};
 
         // 停止语音识别/录音、环境音识别与角色语音播放
         this.stopListening(false);
@@ -2409,13 +3054,17 @@ const VideoCallModule = {
             // 记录标题跟着通话类型走（视频已下线，现在基本都是语音通话）
             const callRecordLabel = this.state.callType === 'video' ? '视频通话' : '语音通话';
 
+            // 挂断时直接在本地拼一份通话小结（已有前情摘要 + 最近原话节选），不额外调用 API
+            const localSummary = this.buildLocalCallSummary(this.state.currentCallContext, this.state.callMemorySummary);
             const callRecord = {
                 id: this.state.callRecordId || (Date.now().toString() + Math.random().toString(36).substr(2, 5)),
                 startTime: this.state.startTime,
                 duration: this.state.seconds,
                 type: this.state.callType,
+                timelineAnchored: true,
                 context: [...this.state.currentCallContext],
-                summary: ""
+                summary: localSummary,
+                summaryIsLocal: true
             };
             // 守夜拾音：声音事件随通话记录保存
             if (this.state.soundEvents && this.state.soundEvents.length) {
@@ -2460,7 +3109,7 @@ const VideoCallModule = {
             const summaryMsg = {
                 id: `msg_${Date.now()}_${Math.random()}`,
                 role: 'assistant',
-                content: `[${callRecordLabel}记录：${dateStr}；${durationStr}；]`,
+                content: `[${callRecordLabel}记录：${dateStr}；${durationStr}；${localSummary}]`,
                 timestamp: Date.now(),
                 callRecordId: callRecord.id
             };
@@ -2471,23 +3120,67 @@ const VideoCallModule = {
             if (typeof renderMessages === 'function' && currentChatId === this.state.currentChat.id) {
                 renderMessages(false, true);
             }
-
-            // 总结静默生成：只进通话记录详情和角色记忆，不再弹提示
-            if (typeof generateCallSummary === 'function') {
-                generateCallSummary(this.state.currentChat, this.state.currentCallContext).then(async (summary) => {
-                    if (summary) {
-                        callRecord.summary = summary;
-                        summaryMsg.content = `[${callRecordLabel}记录：${dateStr}；${durationStr}；${summary}]`;
-
-                        await saveData();
-
-                        if (typeof renderMessages === 'function' && currentChatId === this.state.currentChat.id) {
-                            renderMessages(false, false);
-                        }
-                    }
-                });
-            }
+            // 这里不再自动调用 generateCallSummary；想用 AI 精编可在通话记录详情里手动点「生成总结」
         }
+    },
+
+    // 详情页手动「生成总结」：只在用户主动点击时调用一次 AI 总结
+    bindCallSummaryGenerateBtn: function(btnId, record, chat) {
+        setTimeout(() => {
+            const genBtn = document.getElementById(btnId);
+            if (!genBtn) return;
+            const defaultLabel = genBtn.dataset.defaultLabel || '生成总结';
+            genBtn.addEventListener('click', async (e) => {
+                e.stopPropagation(); // 防止触发折叠
+                if (genBtn.disabled) return;
+                genBtn.disabled = true;
+                genBtn.textContent = '生成中...';
+                try {
+                    if (typeof generateCallSummary !== 'function') {
+                        showToast('生成功能不可用');
+                        genBtn.disabled = false;
+                        genBtn.textContent = defaultLabel;
+                        return;
+                    }
+                    const summary = await generateCallSummary(chat, record.context);
+                    if (!summary) {
+                        showToast('生成失败，请重试');
+                        genBtn.disabled = false;
+                        genBtn.textContent = defaultLabel;
+                        return;
+                    }
+                    record.summary = summary;
+                    record.summaryIsLocal = false;
+                    const summaryMsg = chat.history.find(m => m.callRecordId === record.id);
+                    if (summaryMsg) {
+                        const date = new Date(record.startTime);
+                        const dateStr = `${date.getFullYear()}/${date.getMonth()+1}/${date.getDate()} ${date.getHours().toString().padStart(2,'0')}:${date.getMinutes().toString().padStart(2,'0')}`;
+                        const durationStr = this.formatDuration(record.duration);
+                        const recLabel = record.type === 'video' ? '视频通话' : '语音通话';
+                        summaryMsg.content = `[${recLabel}记录：${dateStr}；${durationStr}；${summary}]`;
+                    }
+                    await saveData();
+                    const container = document.getElementById(`vc-summary-container-${record.id}`);
+                    if (container) {
+                        container.innerHTML = `
+                            <div class="vc-summary-label">通话总结</div>
+                            <div class="vc-summary-text">${summary}</div>
+                        `;
+                        const detail = container.closest('.vc-history-detail');
+                        if (detail) detail.style.height = 'auto';
+                    }
+                    showToast('通话总结已生成');
+                    if (typeof renderMessages === 'function' && currentChatId === chat.id) {
+                        renderMessages(false, false);
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showToast('发生错误');
+                    genBtn.disabled = false;
+                    genBtn.textContent = defaultLabel;
+                }
+            });
+        }, 0);
     },
 
     // --- 历史记录相关 (重构版 - iOS 风格 + 长按删除) ---
@@ -2566,96 +3259,31 @@ const VideoCallModule = {
                 detailContent.className = 'vc-detail-content';
                 
                 // 1. 总结
+                const summaryContainerId = `vc-summary-container-${record.id}`;
+                const generateBtnId = `vc-gen-summary-${record.id}`;
                 if (record.summary) {
+                    const showManualBtn = !!record.summaryIsLocal;
                     detailContent.innerHTML += `
-                        <div class="vc-detail-summary">
+                        <div class="vc-detail-summary" id="${summaryContainerId}">
                             <div class="vc-summary-label">通话总结</div>
                             <div class="vc-summary-text">${record.summary}</div>
+                            ${showManualBtn ? `<div class="vc-summary-empty-action" style="margin-top: 8px;">
+                                <button class="vc-type-btn small" id="${generateBtnId}" data-default-label="生成总结" style="margin: 0; width: auto; padding: 4px 12px; font-size: calc(12px * var(--app-font-scale, 1));">生成总结</button>
+                            </div>` : ''}
                         </div>
                     `;
+                    if (showManualBtn) this.bindCallSummaryGenerateBtn(generateBtnId, record, chat);
                 } else {
-                    // 如果没有总结，显示生成按钮
-                    const generateBtnId = `vc-gen-summary-${record.id}`;
+                    // 旧记录没有总结时，显示生成按钮
                     detailContent.innerHTML += `
-                        <div class="vc-detail-summary" id="vc-summary-container-${record.id}">
+                        <div class="vc-detail-summary" id="${summaryContainerId}">
                             <div class="vc-summary-label">通话总结</div>
                             <div class="vc-summary-empty-action">
-                                <button class="vc-type-btn small" id="${generateBtnId}" style="margin: 0; width: auto; padding: 4px 12px; font-size: calc(12px * var(--app-font-scale, 1));">生成总结</button>
+                                <button class="vc-type-btn small" id="${generateBtnId}" data-default-label="生成总结" style="margin: 0; width: auto; padding: 4px 12px; font-size: calc(12px * var(--app-font-scale, 1));">生成总结</button>
                             </div>
                         </div>
                     `;
-                    
-                    // 绑定生成事件 (使用 setTimeout 确保 DOM 已插入)
-                    setTimeout(() => {
-                        const genBtn = document.getElementById(generateBtnId);
-                        if (genBtn) {
-                            genBtn.addEventListener('click', async (e) => {
-                                e.stopPropagation(); // 防止触发折叠
-                                
-                                if (genBtn.disabled) return;
-                                genBtn.disabled = true;
-                                genBtn.textContent = "生成中...";
-                                
-                                try {
-                                    if (typeof generateCallSummary === 'function') {
-                                        const summary = await generateCallSummary(this.state.currentChat, record.context);
-                                        
-                                        if (summary) {
-                                            // 1. 更新数据
-                                            record.summary = summary;
-                                            
-                                            // 2. 更新聊天记录中的消息
-                                            const chat = this.state.currentChat;
-                                            const summaryMsg = chat.history.find(m => m.callRecordId === record.id);
-                                            if (summaryMsg) {
-                                                const date = new Date(record.startTime);
-                                                const dateStr = `${date.getFullYear()}/${date.getMonth()+1}/${date.getDate()} ${date.getHours().toString().padStart(2,'0')}:${date.getMinutes().toString().padStart(2,'0')}`;
-                                                const durationStr = this.formatDuration(record.duration);
-                                                const recLabel = record.type === 'video' ? '视频通话' : '语音通话';
-                                                summaryMsg.content = `[${recLabel}记录：${dateStr}；${durationStr}；${summary}]`;
-                                            }
-                                            
-                                            await saveData();
-                                            
-                                            // 3. 更新界面
-                                            const container = document.getElementById(`vc-summary-container-${record.id}`);
-                                            if (container) {
-                                                container.innerHTML = `
-                                                    <div class="vc-summary-label">通话总结</div>
-                                                    <div class="vc-summary-text">${summary}</div>
-                                                `;
-                                                // 重新计算高度以适应新内容
-                                                const detail = container.closest('.vc-history-detail');
-                                                if (detail) {
-                                                    detail.style.height = 'auto';
-                                                }
-                                            }
-                                            
-                                            showToast('通话总结已生成');
-                                            
-                                            // 4. 刷新聊天界面 (如果当前在同一个聊天)
-                                            if (typeof renderMessages === 'function' && currentChatId === chat.id) {
-                                                renderMessages(false, false);
-                                            }
-                                        } else {
-                                            showToast('生成失败，请重试');
-                                            genBtn.disabled = false;
-                                            genBtn.textContent = "生成总结";
-                                        }
-                                    } else {
-                                        showToast('生成功能不可用');
-                                        genBtn.disabled = false;
-                                        genBtn.textContent = "生成总结";
-                                    }
-                                } catch (err) {
-                                    console.error(err);
-                                    showToast('发生错误');
-                                    genBtn.disabled = false;
-                                    genBtn.textContent = "生成总结";
-                                }
-                            });
-                        }
-                    }, 0);
+                    this.bindCallSummaryGenerateBtn(generateBtnId, record, chat);
                 }
 
                 // 2. 对话记录 (合并显示)

@@ -10,6 +10,11 @@
 }
 
 /* ── 卡片落进对话 ── */
+.dc-draw-msg { display: flex; flex-direction: column; gap: 8px; max-width: 75%; min-width: 0; margin: 0 8px }
+.dc-draw-msg.sent { align-items: flex-end }
+.dc-draw-msg.received { align-items: flex-start }
+.dc-draw-msg .dc-draw { max-width: 100%; margin: 0 }
+.group-msg-content > .dc-draw-msg, .c-body > .dc-draw-msg { max-width: 100%; margin: 0 }
 .dc-draw { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; max-width: 100% }
 .dc-draw-user { align-items: flex-end }
 .dc-draw-assistant { align-items: flex-start }
@@ -70,6 +75,13 @@
   -webkit-transform: rotateY(180deg) translateZ(.1px);
   transform: rotateY(180deg) translateZ(.1px)
 }
+/* 两面卡翻开前先盖一张真正的卡背；第一次翻开后隐藏，之后在卡面 / 答案之间翻 */
+.kc-back {
+  -webkit-transform: translateZ(.2px);
+  transform: translateZ(.2px);
+  z-index: 2
+}
+.dc-card.kc-uncovered .kc-back { visibility: hidden }
 
 /* ── 卡面背景（使用图片） ── */
 .kc-face img {
@@ -166,8 +178,34 @@
 /* ── 无障碍：减少动画 ── */
 @media (prefers-reduced-motion: reduce) {
   .kc-inner { transition: none }
-  .dc-card.kc-deal, .dc-card.kc-nudge, .kc-shuffle .kc-shuffle-card { animation: none !important }
+  .dc-card.kc-deal, .dc-card.kc-nudge, .dc-deck-card.kc-deal, .kc-shuffle .kc-shuffle-card { animation: none !important }
   .kc-stars, .kc-shine { display: none }
+}
+
+/* ── 给角色抽：摊开的牌组（牌背朝上，扇形排开） ── */
+.dc-deck-cards {
+  position: relative; display: block;
+  width: 310px; max-width: 100%; height: 236px; padding: 0
+}
+.dc-deck-card {
+  --kc-w: 122px;
+  position: absolute; left: 50%; top: 18px; margin-left: -61px;
+  width: var(--kc-w); aspect-ratio: 2/3;
+  z-index: var(--kc-z, 1);
+  border-radius: 7.67% / 5.11%; overflow: hidden;
+  transform-origin: 50% 165%;
+  transform: rotate(var(--kc-rot, 0deg));
+  box-shadow: 0 10px 24px rgba(54,44,58,.13), 0 1px 2px rgba(54,44,58,.08);
+  pointer-events: none; -webkit-user-drag: none
+}
+.dc-deck-card img {
+  display: block; width: 100%; height: 100%;
+  border-radius: inherit; object-fit: cover;
+  user-select: none; -webkit-user-drag: none; pointer-events: none
+}
+.dc-deck-card.kc-deal {
+  animation: kc-deal .62s cubic-bezier(.22, .8, .25, 1) both;
+  animation-delay: calc(var(--kc-i, 0) * 120ms)
 }
 
 /* ── 扇形手牌宽度按张数 ── */
@@ -215,36 +253,61 @@
 @keyframes cdSlide { from { transform: translateY(20px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
 
 .cdp-head {
-  display: grid; grid-template-columns: 36px 1fr 84px; align-items: center;
-  padding: 16px 16px 8px
+  position: relative;
+  display: flex; align-items: center; gap: 10px;
+  padding: 16px 16px 8px; min-height: 56px
 }
 .cdp-back {
+  flex: none;
   width: 32px; height: 32px; border: 0; background: none; padding: 0;
   display: grid; place-items: center; cursor: pointer; color: #55514a; border-radius: 50%
 }
 .cdp-back:hover { background: rgba(38, 36, 42, 0.06) }
 .cdp-back svg { width: 20px; height: 20px }
+.cdp-head-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px }
+.cp-head-meta {
+  flex: 1; min-width: 0;
+  font: 500 14px/1.4 "Cormorant Garamond", "Songti SC", "Noto Serif SC", serif;
+  color: #55514a; letter-spacing: .08em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis
+}
 .cdp-title {
-  text-align: center;
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: max-content; max-width: calc(100% - 110px);
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none;
   font: 500 16px/1.2 "Cormorant Garamond", "Songti SC", "Noto Serif SC", serif;
   color: #26242c; letter-spacing: .42em; text-indent: .42em
 }
 /* 右上角小胶囊药槽（切换卡池模式） */
 .cdp-slot {
-  justify-self: end;
+  flex: none;
   display: inline-block;
   line-height: 0;
 }
 
 .cdp-body { padding: 4px 18px 18px; overflow-y: auto; flex: 1; display: flex; flex-direction: column }
 
-/* ── 信息行（含管理 / 筛选小按钮） ── */
-.cp-meta-line {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  margin-top: 8px; font: 12px/1.6 "Cormorant Garamond", "Songti SC", serif; color: #8b857a;
-  letter-spacing: .06em
+/* ── 顶部一行：当前摘要 + 单个设置图标 ── */
+.cp-topbar {
+  display: flex; align-items: center; gap: 10px;
+  margin-top: 10px; min-height: 32px
 }
-.cp-meta-line span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cp-meta {
+  flex: 1; min-width: 0; font: 12px/1.6 "Cormorant Garamond", "Songti SC", "Noto Serif SC", serif;
+  color: #8b857a; letter-spacing: .05em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis
+}
+.cp-gear {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0;
+  width: 32px; height: 32px; padding: 0; border-radius: 50%;
+  border: 1px solid #ddd8cb; background: rgba(255, 255, 255, 0.66); color: #55514a;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, border-color .18s ease
+}
+.cp-gear svg { width: 16px; height: 16px; flex: none }
+.cp-gear:hover { background: #fff }
+.cp-gear.on { background: #26242c; border-color: #26242c; color: #f5f3ee }
 .cp-filter-toggle {
   border: 1px solid #ddd8cb; background: rgba(255, 255, 255, 0.65); color: #55514a;
   border-radius: 999px; padding: 2.5px 11px; font: 11.5px var(--cd-ui); cursor: pointer;
@@ -252,7 +315,65 @@
 }
 .cp-filter-toggle:hover { background: #fff }
 
-/* ── 卡背设置视图 ── */
+/* ── 主体区 + 悬浮设置面板（全部收进「设置」一个入口） ── */
+.cp-main { position: relative; flex: 1; min-height: 250px; display: flex; flex-direction: column }
+.cp-main-sheet { min-height: 352px }
+.cp-main-sheet .cp-stage { min-height: 352px }
+.cp-main-sheet-lang { min-height: 436px }
+.cp-main-sheet-lang .cp-stage { min-height: 436px }
+.cp-sheet-mask { position: absolute; inset: 0; z-index: 4; border-radius: 16px }
+.cp-sheet {
+  position: absolute; z-index: 5; left: 0; right: 0; top: 4px;
+  max-height: calc(100% - 4px); overflow-y: auto;
+  padding: 13px 15px 14px; border-radius: 18px;
+  background: rgba(255, 255, 255, 0.97); border: 1px solid #e7e2d7;
+  box-shadow: 0 18px 40px rgba(36, 33, 28, 0.15), 0 2px 6px rgba(36, 33, 28, 0.06);
+  animation: cpSheetIn .2s ease
+}
+@keyframes cpSheetIn { from { opacity: 0; transform: translateY(-6px) scale(.985) } to { opacity: 1; transform: none } }
+.cp-sheet-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 4px; font: 500 13px var(--cd-ui); color: #3c383f; letter-spacing: .08em
+}
+.cp-sheet-close {
+  width: 26px; height: 26px; border: 0; border-radius: 50%; padding: 0;
+  background: rgba(40, 39, 44, 0.05); color: #8a8580;
+  font: 12px var(--cd-ui); line-height: 1; cursor: pointer
+}
+.cp-row { padding: 9px 0; border-top: 1px solid rgba(40, 39, 44, 0.065) }
+.cp-row:first-of-type { border-top: 0 }
+.cp-row-label { margin-bottom: 7px; font: 11px var(--cd-ui); color: #a39d90; letter-spacing: .1em }
+.cp-seg {
+  display: flex; gap: 1px; padding: 3px; border-radius: 999px;
+  background: rgba(38, 36, 42, 0.055)
+}
+.cp-seg-btn {
+  flex: 1; height: 32px; border: 0; border-radius: 999px; padding: 0 8px;
+  background: transparent; color: #7a756d; font: 12.5px var(--cd-ui);
+  letter-spacing: .03em; cursor: pointer; transition: background .16s ease, color .16s ease
+}
+.cp-seg-btn.on {
+  background: #26242c; color: #f5f3ee; font-weight: 500;
+  box-shadow: 0 3px 9px rgba(38, 36, 44, 0.24)
+}
+.cp-seg-btn.over { color: #c2bcae }
+.cp-seg-btn.over.on { background: #4a4750; color: #efece5 }
+.cp-row-tag .cp-chips { gap: 6px }
+.cp-row-tag .cp-chip { padding: 5px 11px; font-size: 12px }
+.cp-sheet-links {
+  display: flex; gap: 8px; margin-top: 8px; padding-top: 12px;
+  border-top: 1px solid rgba(40, 39, 44, 0.065)
+}
+.cp-sheet-link {
+  flex: 1; height: 36px; border-radius: 999px;
+  border: 1px solid #ddd8cb; background: rgba(255, 255, 255, 0.85); color: #55514a;
+  font: 12.5px var(--cd-ui); letter-spacing: .05em; cursor: pointer
+}
+.cp-sheet-link:hover { background: #fff }
+.cp-sheet-link:active { transform: translateY(1px) }
+
+/* ── 卡背 / 卡面设置视图 ── */
+.cp-skin-group { margin-top: 6px; padding: 0 6px }
 .cp-skin-wrap { display: flex; gap: 14px; justify-content: center; margin-top: 14px }
 .cp-skin-slot {
   flex: 1; max-width: 170px; display: flex; flex-direction: column; align-items: center;
@@ -335,7 +456,7 @@
 .cdp-result .dc-draw-cards { justify-content: center }
 .cdp-result-acts { display: flex; gap: 10px; padding-top: 6px }
 .cdp-send {
-  flex: 1.4; height: 48px; border: 0; border-radius: 999px;
+  flex: 1.3; height: 48px; border: 0; border-radius: 999px;
   background: linear-gradient(180deg, #34323b, #232127); color: #f4f1ea;
   box-shadow: 0 12px 26px rgba(35, 33, 39, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   font: 500 14.5px var(--cd-ui); letter-spacing: .14em; cursor: pointer
@@ -352,7 +473,7 @@
 
 /* ── 重抽按钮 ── */
 .cdp-redraw {
-  flex: .8; height: 48px; border: 1px solid #ddd8cb; border-radius: 999px;
+  flex: 1; height: 48px; border: 1px solid #ddd8cb; border-radius: 999px;
   background: rgba(255, 255, 255, 0.65); color: #55514a;
   font: 13.5px var(--cd-ui); letter-spacing: .06em; cursor: pointer
 }
@@ -386,12 +507,12 @@
 .cards-seg button.on { background: #26242c; color: #f4f1ea; font-weight: 500; box-shadow: 0 4px 12px rgba(38, 36, 44, 0.24) }
 .cards-icon-grid { display: grid; grid-template-columns: repeat(6,1fr); gap: 10px; margin: 6px 0 4px }
 .cards-icon-pick {
-  display: block; width: 100%; aspect-ratio: 1/1; border: 2px solid transparent;
-  border-radius: 50%; padding: 0; background: none; cursor: pointer; overflow: hidden; line-height: 0;
+  display: block; width: 100%; aspect-ratio: 1/1; border: 1.5px solid transparent;
+  border-radius: 50%; padding: 0; background: #fff; cursor: pointer; overflow: hidden; line-height: 0;
   -webkit-appearance: none; appearance: none
 }
 .cards-icon-pick img { width: 100%; height: 100%; object-fit: cover; aspect-ratio: 1/1 }
-.cards-icon-pick.on { border-color: #8b857a; box-shadow: 0 0 0 2px #fff inset }
+.cards-icon-pick.on { border-color: #26242c; box-shadow: 0 0 0 2px #fff inset }
 .cards-danger { color: #b0846a }
 .cards-add-row { display: flex; gap: 8px; align-items: flex-start }
 .cards-add-row input:first-child { flex: 1 }
@@ -417,6 +538,13 @@
 /* 设置卡片（原版 ck-*） */
 .ck-card { padding: 16px 16px 18px; border: 1px solid #e7e3d8; border-radius: 17px; background: rgba(255, 255, 255, 0.88); box-shadow: 0 7px 18px rgba(34, 34, 40, 0.05); margin-bottom: 14px }
 .ck-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px }
+.ck-card-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end }
+.ck-icon-btn {
+  width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: #8a7a84; display: grid; place-items: center; cursor: pointer
+}
+.ck-icon-btn svg { width: 19px; height: 19px; display: block }
+.ck-icon-btn:active { background: #f1efec; opacity: .7 }
 .ck-title { font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; color: #3c383f; letter-spacing: .02em }
 .ck-sub { margin-top: 4px; font: 12.5px/1.55 var(--cd-serif); color: #a09ca3 }
 .ck-label { margin: 16px 0 8px; font-size: calc(12px * var(--app-font-scale, 1)); color: #8f8b93; letter-spacing: .04em }

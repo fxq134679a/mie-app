@@ -11,6 +11,7 @@
     const turns = new Map();        // drawId:index → 翻过几次
     const sparkled = new Set();     // 已经闪过光的卡
     const dealtDraws = new Set();   // 已经播过发牌动画的 drawId
+    const dealtDecks = new Set();   // 已经播过发牌动画的 deckId
     const tops = new Map();         // drawId → 扇形里最上面的是第几张
     const DEAL_WINDOW_MS = 3 * 60 * 1000;
     const FAN_STEP = { 2: 12, 3: 11, 4: 10, 5: 9 };
@@ -37,21 +38,43 @@
         return skin && skin[group] ? skin[group][face] : '';
     }
 
-    // 自定义卡背（db.cardSkinCustom[group] = dataURL），只在背面生效
-    function getCustomCardBack(group) {
+    // 每个卡池独立的卡背 / 卡面：db.cardSkinPool[poolId][group] = {back, front}
+    function getCustomCardSkin(poolId, group, face) {
         try {
-            if (typeof db !== 'undefined' && db.cardSkinCustom) {
-                const v = db.cardSkinCustom[group];
+            if (typeof db !== 'undefined' && !db.cardSkinPool && typeof ensurePools === 'function') ensurePools();
+            if (typeof db !== 'undefined' && db.cardSkinPool && poolId) {
+                const poolSkins = db.cardSkinPool[poolId];
+                const v = poolSkins && poolSkins[group] && poolSkins[group][face];
                 if (typeof v === 'string' && /^data:image\//.test(v)) return v;
             }
         } catch (e) { }
         return '';
     }
 
-    function getSkinImage(group, face) {
-        if (face === 'back') {
-            const custom = getCustomCardBack(group);
-            if (custom) return custom;
+    function ensurePoolSkins(pools) {
+        if (typeof db === 'undefined') return;
+        if (!db.cardSkinPool || typeof db.cardSkinPool !== 'object') {
+            db.cardSkinPool = {};
+            // 老版本只有全局卡背 db.cardSkinCustom[group]，迁移为每个卡池各自一份
+            const legacy = db.cardSkinCustom || {};
+            (pools || []).forEach(function (p) {
+                if (!p || !p.id) return;
+                const entry = {};
+                ['ta', 'you'].forEach(function (g) {
+                    if (legacy[g]) entry[g] = { back: legacy[g] };
+                });
+                if (Object.keys(entry).length) db.cardSkinPool[p.id] = entry;
+            });
+        }
+    }
+
+    function getSkinImage(group, face, poolId) {
+        const custom = getCustomCardSkin(poolId, group, face);
+        if (custom) return custom;
+        // 只设了一张卡面时，两面卡的正反两面都沿用这张卡面
+        if (face === 'answer') {
+            const customFront = getCustomCardSkin(poolId, group, 'front');
+            if (customFront) return customFront;
         }
         return defaultSkinImage(group, face);
     }
@@ -75,7 +98,7 @@
 
     function key(drawId, index) { return drawId + ':' + index; }
     // 卡底那行小字，跟原版 FOR_LABEL 一致
-    const FOR_LABEL = { you: 'for you', ta: 'for TA' };
+    const FOR_LABEL = { you: 'for you', ta: 'for 好友' };
 
     // ── 卡面背景 CSS 变量 ──
     const SKIN_COLORS = {
@@ -111,16 +134,19 @@
     function cardHtml(draw, item, index, total, group, deal) {
         const twoSided = !!(item.back && String(item.back).trim());
         const turn = turns.get(key(draw.drawId, index)) || 0;
-        const base = twoSided ? 1 : 0;
+        const base = 0;
         const showing = (base + turn) % 2;
+        const isCover = twoSided && turn === 0;
+        const zeroVisible = !showing && !isCover;
         const rot = total > 1 ? ((index - (total - 1) / 2) * (FAN_STEP[total] || 6)).toFixed(1) : '0';
         const top = total > 1 && (tops.has(draw.drawId) ? tops.get(draw.drawId) : total - 1) === index;
         const tag = item.tag ? '<span class="kc-tag">' + escapeHtml(item.tag) + '</span>' : '';
         const forMark = '<span class="kc-for">' + escapeHtml(FOR_LABEL[draw.for] || FOR_LABEL.you) + '</span>';
 
-        const frontImg = getSkinImage(group, 'front');
-        const backImg = getSkinImage(group, 'back');
-        const answerImg = getSkinImage(group, 'answer');
+        const poolId = draw.poolId || '';
+        const frontImg = getSkinImage(group, 'front', poolId);
+        const backImg = getSkinImage(group, 'back', poolId);
+        const answerImg = getSkinImage(group, 'answer', poolId);
 
         const front = face('kc-front', frontImg, tag, item.front,
             '<div class="kc-foot">' + (twoSided ? '<span class="kc-side">Ⅰ</span>' : '') + forMark + '</div>');
@@ -128,17 +154,22 @@
             ? face('kc-zero kc-answer', answerImg, tag, item.back,
                 '<div class="kc-foot"><span class="kc-side">Ⅱ</span>' + forMark + '</div>')
             : '<div class="kc-face kc-zero kc-backside"><img src="' + escapeHtml(backImg) + '" alt="" draggable="false"></div>';
+        const cover = twoSided
+            ? '<div class="kc-face kc-back"><img src="' + escapeHtml(backImg) + '" alt="" draggable="false"></div>'
+            : '';
 
-        const hidden = !twoSided && !showing;
+        const hidden = !showing && (twoSided ? turn === 0 : true);
         return '<div class="dc-card' + (deal ? ' kc-deal' : '') + (twoSided ? ' kc-two-sided' : '') +
+            (twoSided && turn > 0 ? ' kc-uncovered' : '') +
             (top ? ' kc-top' : '') + '" data-kc-draw="' + escapeHtml(draw.drawId) +
             '" data-kc-index="' + index + '" style="' + escapeHtml(faceStyle(group)) +
             ';--kc-i:' + index + ';--kc-z:' + (index + 1) + ';--kc-rot:' + rot +
             'deg;--kc-turn:' + ((base + turn) * 180) + 'deg" role="button" tabindex="0" aria-label="' +
             escapeHtml(hidden ? '一张背面朝上的卡，点一下翻开' : (showing ? item.front : (item.back || '反面'))) + '">' +
             '<div class="kc-inner">' +
-            zero.replace('<div class="kc-face kc-zero', '<div' + (showing ? ' aria-hidden="true"' : '') + ' class="kc-face kc-zero') +
+            zero.replace('<div class="kc-face kc-zero', '<div' + (zeroVisible ? '' : ' aria-hidden="true"') + ' class="kc-face kc-zero') +
             front.replace('<div class="kc-face kc-front', '<div' + (showing ? '' : ' aria-hidden="true"') + ' class="kc-face kc-front') +
+            cover +
             '</div><div class="kc-shine" aria-hidden="true"></div></div>';
     }
 
@@ -162,6 +193,27 @@
                 '" data-kc-for="' + group + '">' +
                 note + '<div class="dc-draw-cards">' + cards + '</div>' + pool + '</div>';
         }).join('');
+    }
+
+    // ── 给角色抽：摊开的一副牌背朝上的牌组 ──
+    function deckMarkup(deck, role) {
+        if (!deck) return '';
+        const group = deck.for === 'ta' ? 'ta' : 'you';
+        const backImg = getSkinImage(group, 'back', deck.poolId || '');
+        const n = 5;
+        const created = Date.parse(deck.createdAt || '') || 0;
+        const deal = !dealtDecks.has(deck.deckId) && created && Date.now() - created < DEAL_WINDOW_MS;
+        if (deck.deckId) dealtDecks.add(deck.deckId);
+        let cards = '';
+        for (let i = 0; i < n; i++) {
+            const rot = ((i - (n - 1) / 2) * FAN_STEP[n]).toFixed(1);
+            cards += '<div class="dc-deck-card' + (deal ? ' kc-deal' : '') + '" style="--kc-i:' + i + ';--kc-z:' + (i + 1) + ';--kc-rot:' + rot + 'deg">' +
+                '<img src="' + escapeHtml(backImg) + '" alt="" draggable="false"></div>';
+        }
+        const pool = deck.poolName ? '<span class="dc-draw-pool">' + escapeHtml(deck.poolName) + '</span>' : '';
+        return '<div class="dc-draw dc-deck dc-draw-' + (role === 'user' ? 'user' : 'assistant') + ' dc-deck-' + n +
+            '" data-kc-for="' + group + '">' +
+            '<div class="dc-draw-cards dc-deck-cards" role="img" aria-label="摊开的牌组，牌背朝上">' + cards + '</div>' + pool + '</div>';
     }
 
     // ── 闪光效果 ──
@@ -189,17 +241,25 @@
         const turn = (turns.get(k) || 0) + 1;
         turns.set(k, turn);
         card.classList.remove('kc-deal');
-        const base = twoSided ? 1 : 0;
+        const base = 0;
         card.style.setProperty('--kc-turn', ((base + turn) * 180) + 'deg');
         const showing = (base + turn) % 2;
         const frontFace = card.querySelector('.kc-front');
         const zeroFace = card.querySelector('.kc-zero');
         if (frontFace) { if (showing) frontFace.removeAttribute('aria-hidden'); else frontFace.setAttribute('aria-hidden', 'true'); }
-        if (zeroFace) { if (showing) zeroFace.setAttribute('aria-hidden', 'true'); else zeroFace.removeAttribute('aria-hidden'); }
-        const visible = showing ? frontFace : zeroFace;
+        if (zeroFace) {
+            const zeroVisible = !showing && (!twoSided || turn >= 2);
+            if (zeroVisible) zeroFace.removeAttribute('aria-hidden'); else zeroFace.setAttribute('aria-hidden', 'true');
+        }
+        if (twoSided) {
+            if (turn === 1) setTimeout(function () { card.classList.add('kc-uncovered'); }, 760);
+            else card.classList.add('kc-uncovered');
+        }
+        const visible = showing ? frontFace : ((!twoSided || turn >= 2) ? zeroFace : null);
         const text = visible && visible.querySelector('.kc-text') ? visible.querySelector('.kc-text').textContent : '';
         card.setAttribute('aria-label', text || '一张背面朝上的卡，点一下翻开');
         if (!twoSided && showing && !sparkled.has(k)) { sparkled.add(k); sparkle(card); }
+        if (twoSided && showing && !sparkled.has(k)) { sparkled.add(k); sparkle(card); }
         if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
     }
 
@@ -376,21 +436,30 @@
         ]
     };
 
+    const VOCAB_KO_CARDS = [
+        { front: '봄날', back: '/bom-nal/ n. 春日，春天里的一天。例：너를 만난 건 봄날 같은 일이었어. 遇见你，像春日一样。', tag: '示范', lang: 'ko' },
+        { front: '다정', back: '/da-jeong/ n. 温柔，深情。例：네 목소리는 참 다정해. 你的声音很温柔。', tag: '示范', lang: 'ko' },
+        { front: '별빛', back: '/byeol-bit/ n. 星光。例：별빛 아래에서 같이 걷고 싶어. 想和你一起走在星光下。', tag: '示范', lang: 'ko' },
+        { front: '고백', back: '/go-baek/ n. 告白。例：오늘은 꼭 고백하고 싶어. 今天一定要告白。', tag: '示范', lang: 'ko' },
+        { front: '포옹', back: '/po-ong/ n. 拥抱。例：힘들 때마다 네 품에 안기고 싶어. 累的时候总想扑进你怀里。', tag: '示范', lang: 'ko' }
+    ];
+
     const VOCAB_POOL = {
         id: 'vocab',
         name: '单词卡',
         icon: 'book',
         putBack: false,
-        tags: { '示范': 5 },
-        count: 5,
-        remaining: 5,
+        lang: 'en',
+        tags: { '示范': 10 },
+        count: 10,
+        remaining: 10,
         cards: [
-            { front: 'serendipity', back: '/ˌserənˈdɪpəti/ n. 意外遇见美好事物的运气。例：Meeting you was pure serendipity. 遇见你，纯属碰巧的好运。', tag: '示范' },
-            { front: 'linger', back: '/lɪŋɡər/ v. 逗留，迟迟不走；（感觉、气味）久久不散。例：The song lingered in my head all day. 那首歌在我脑子里转了一整天。', tag: '示范' },
-            { front: 'solace', back: '/ˈsɑːləs/ n. 慰藉。例：Music was her solace on long nights. 长夜里，音乐是她的慰藉。', tag: '示范' },
-            { front: 'cozy', back: '/ˈkoʊzi/ adj. 舒适温暖的。例：a cozy rainy day in bed 窝在床上的雨天。', tag: '示范' },
-            { front: 'homecoming', back: '/hoʊmkʌmɪŋ/ n. 回家，归来。例：Every message feels like a small homecoming. 每一条消息，都像一次小小的回家。', tag: '示范' }
-        ]
+            { front: 'serendipity', back: '/ˌserənˈdɪpəti/ n. 意外遇见美好事物的运气。例：Meeting you was pure serendipity. 遇见你，纯属碰巧的好运。', tag: '示范', lang: 'en' },
+            { front: 'linger', back: '/lɪŋɡər/ v. 逗留，迟迟不走；（感觉、气味）久久不散。例：The song lingered in my head all day. 那首歌在我脑子里转了一整天。', tag: '示范', lang: 'en' },
+            { front: 'solace', back: '/ˈsɑːləs/ n. 慰藉。例：Music was her solace on long nights. 长夜里，音乐是她的慰藉。', tag: '示范', lang: 'en' },
+            { front: 'cozy', back: '/ˈkoʊzi/ adj. 舒适温暖的。例：a cozy rainy day in bed 窝在床上的雨天。', tag: '示范', lang: 'en' },
+            { front: 'homecoming', back: '/hoʊmkʌmɪŋ/ n. 回家，归来。例：Every message feels like a small homecoming. 每一条消息，都像一次小小的回家。', tag: '示范', lang: 'en' }
+        ].concat(VOCAB_KO_CARDS)
     };
 
     const ALL_POOLS = [TRUTH_POOL, FOOD_POOL, VOCAB_POOL];
@@ -415,7 +484,9 @@
                     id: pool.id, name: pool.name, icon: pool.icon, description: pool.description || '',
                     putBack: !!pool.putBack, round: 1,
                     cards: pool.cards.map(function (c, i) {
-                        return { id: 'c' + (i + 1), front: c.front, back: c.back || '', tag: c.tag || '', weight: c.weight || 1 };
+                        const card = { id: 'c' + (i + 1), front: c.front, back: c.back || '', tag: c.tag || '', weight: c.weight || 1 };
+                        if (c.lang) card.lang = c.lang;
+                        return card;
                     }),
                     drawn: []
                 };
@@ -432,9 +503,44 @@
             if (!Array.isArray(p.drawn)) p.drawn = [];
             p.putBack = !!p.putBack;
             p.round = Number(p.round) || 1;
+            if (p.id === 'vocab') {
+                // 老数据只有英语示范卡：补上韩语卡，并给旧卡标上英语
+                p.cards.forEach(function (c) {
+                    if (c.lang !== 'ko' && c.lang !== 'en') c.lang = 'en';
+                });
+                if (!p.cards.some(function (c) { return c.lang === 'ko'; })) {
+                    VOCAB_KO_CARDS.forEach(function (c, i) {
+                        p.cards.push({ id: 'ko' + (i + 1), front: c.front, back: c.back || '', tag: c.tag || '', weight: 1, lang: 'ko' });
+                    });
+                }
+                if (p.lang !== 'ko') p.lang = 'en';
+            }
         });
         db.cardPools.forEach(refreshPoolTags);
+        ensurePoolSkins(db.cardPools);
         return db.cardPools;
+    }
+
+    function isVocabPool(pool) {
+        return !!(pool && pool.id === 'vocab');
+    }
+
+    function poolLang(pool) {
+        return pool && pool.lang === 'ko' ? 'ko' : 'en';
+    }
+
+    function poolCardsForDraw(pool) {
+        const cards = (pool && pool.cards) || [];
+        if (!isVocabPool(pool)) return cards;
+        const lang = poolLang(pool);
+        return cards.filter(function (c) { return (c.lang === 'ko' ? 'ko' : 'en') === lang; });
+    }
+
+    function poolRemainingForDraw(pool) {
+        const cards = poolCardsForDraw(pool);
+        if (!pool || pool.putBack) return cards.length;
+        const drawn = pool.drawn || [];
+        return Math.max(0, cards.filter(function (c) { return drawn.indexOf(c.id) === -1; }).length);
     }
 
     function refreshPoolTags(pool) {
@@ -444,6 +550,7 @@
         pool.count = (pool.cards || []).length;
         if (!pool.putBack) pool.remaining = Math.max(0, pool.count - (pool.drawn || []).length);
         else pool.remaining = pool.count;
+        if (isVocabPool(pool)) pool.remaining = poolRemainingForDraw(pool);
     }
 
     function findPool(idOrName) {
@@ -501,6 +608,29 @@
         return { pools: pools, warnings: warnings, duplicateCount: duplicateCount };
     }
 
+    function parsePoolCardsText(text) {
+        const raw = String(text || '').replace(/^\uFEFF/, '');
+        if (!raw.trim()) return { cards: [], skipped: 0, warnings: [] };
+        const hasHeader = /(^|\n)\s*#\s*卡池\s*[:：]/.test(raw);
+        const parsed = parseCardsText((hasHeader ? '' : '# 卡池：导入\n') + raw);
+        const cards = [];
+        parsed.pools.forEach(function (p) { cards.push.apply(cards, p.cards); });
+        const seen = {};
+        const unique = [];
+        let skipped = 0;
+        cards.forEach(function (c) {
+            const k = c.front + '||' + (c.back || '');
+            if (seen[k]) { skipped++; return; }
+            seen[k] = true;
+            unique.push(c);
+        });
+        const warnings = parsed.warnings.map(function (w) {
+            if (!hasHeader && w.line > 1) return { line: w.line - 1, message: w.message };
+            return w;
+        });
+        return { cards: unique, skipped: skipped, warnings: warnings };
+    }
+
     function parseCardsJson(text) {
         const data = JSON.parse(String(text || ''));
         const list = Array.isArray(data) ? data : (Array.isArray(data.pools) ? data.pools : [data]);
@@ -515,7 +645,8 @@
                             tag: String(c.tag || '').slice(0, 20),
                             front: String(c.front || '').slice(0, 500),
                             back: String(c.back || '').slice(0, 1000),
-                            weight: Math.max(1, Math.min(99, Number(c.weight) || 1))
+                            weight: Math.max(1, Math.min(99, Number(c.weight) || 1)),
+                            lang: c.lang === 'ko' ? 'ko' : (c.lang === 'en' ? 'en' : '')
                         };
                     }).filter(function (c) { return c.front; })
                 };
@@ -543,7 +674,7 @@
                 const k = c.front + '||' + (c.back || '');
                 if (existing.has(k)) { skipped++; return; }
                 existing.add(k);
-                pool.cards.push({ id: newId('card'), front: c.front, back: c.back || '', tag: c.tag || '', weight: c.weight || 1 });
+                pool.cards.push({ id: newId('card'), front: c.front, back: c.back || '', tag: c.tag || '', weight: c.weight || 1, lang: c.lang || (pool.id === 'vocab' ? poolLang(pool) : '') });
                 added++;
             });
             refreshPoolTags(pool);
@@ -556,7 +687,11 @@
         if (format === 'json') {
             return JSON.stringify({
                 name: pool.name, description: pool.description || '', putBack: !!pool.putBack,
-                cards: (pool.cards || []).map(function (c) { return { tag: c.tag || '', front: c.front, back: c.back || '', weight: c.weight || 1 }; })
+                cards: (pool.cards || []).map(function (c) {
+                    const out = { tag: c.tag || '', front: c.front, back: c.back || '', weight: c.weight || 1 };
+                    if (pool.id === 'vocab') out.lang = c.lang === 'ko' ? 'ko' : 'en';
+                    return out;
+                })
             }, null, 2);
         }
         const lines = ['# 卡池：' + pool.name];
@@ -587,7 +722,7 @@
         if (!pool.count) return { error: 'pool_empty' };
 
         const wantTag = tag || '';
-        let candidates = (pool.cards || []).slice();
+        let candidates = poolCardsForDraw(pool).slice();
         if (!pool.putBack) {
             const drawn = pool.drawn || [];
             const fresh = candidates.filter(function (c) { return drawn.indexOf(c.id) === -1; });
@@ -595,7 +730,7 @@
                 // 这一轮抽完了，重新洗牌
                 pool.drawn = [];
                 pool.round = (pool.round || 1) + 1;
-                candidates = (pool.cards || []).slice();
+                candidates = poolCardsForDraw(pool).slice();
             } else {
                 candidates = fresh;
             }
@@ -712,10 +847,29 @@
     }
 
     // ── 抽卡面板 ──
-    // ── 卡池小图标（与原版一致的 12 个） ──
-    const SKIN_ICON_BASE = 'css/modules/card_skins/icons/';
-    const POOL_ICONS = ['moon', 'sun', 'heart', 'book', 'noodles', 'card', 'kitten', 'octopus', 'rose', 'balloon', 'music', 'dice']
-        .reduce(function (map, id) { map[id] = SKIN_ICON_BASE + id + '.webp'; return map; }, {});
+    // ── 卡池小图标（黑白线稿风，12 个） ──
+    const ICON_GLYPHS = {
+        moon: '<path d="M30 11.5A13.5 13.5 0 1 0 37 33.5 11 11 0 1 1 30 11.5Z"/>',
+        sun: '<circle cx="24" cy="24" r="5.2"/><path d="M24 10v4M24 34v4M10 24h4M34 24h4M14.1 14.1l2.8 2.8M31.1 31.1l2.8 2.8M33.9 14.1l-2.8 2.8M16.9 31.1l-2.8 2.8"/>',
+        heart: '<path d="M24 35.5S12.5 28.5 12.5 20.3a6.2 6.2 0 0 1 11.5-3.3 6.2 6.2 0 0 1 11.5 3.3C35.5 28.5 24 35.5 24 35.5Z"/>',
+        book: '<path d="M24 15c-3.5-2.2-7-2.7-11-2v19c4-.7 7.5-.2 11 2 3.5-2.2 7-2.7 11-2V13c-4-.7-7.5-.2-11 2Z"/><path d="M24 15v19"/>',
+        noodles: '<path d="M11 24h26a13 13 0 0 1-26 0Z"/><path d="M14 36h20"/><path d="M17 19c0-2 2-2 2-4M23 19c0-2 2-2 2-4M29 19c0-2 2-2 2-4"/><path d="M31 12l5 7"/>',
+        card: '<rect x="14" y="10" width="20" height="28" rx="3"/><path d="M21 21a3 3 0 1 1 4.7 2.5c-1.2.8-1.7 1.4-1.7 2.5"/><circle cx="24" cy="30" r=".9" fill="#26242c" stroke="none"/>',
+        kitten: '<path d="M14 18l-1-6 6 3.5a12 12 0 0 1 10 0L35 12l-1 6a12 12 0 1 1-20 0Z"/><circle cx="20" cy="24" r="1" fill="#26242c" stroke="none"/><circle cx="28" cy="24" r="1" fill="#26242c" stroke="none"/><path d="M24 27v2M22 30l2 1 2-1"/>',
+        octopus: '<path d="M14 25a10 10 0 0 1 20 0v7"/><path d="M14 27c0 5 4 5 4 9M20 27c0 5 4 5 4 9M28 27c0 5-4 5-4 9M34 27c0 5-4 5-4 9"/><circle cx="20.5" cy="24" r="1" fill="#26242c" stroke="none"/><circle cx="27.5" cy="24" r="1" fill="#26242c" stroke="none"/>',
+        rose: '<path d="M24 22c-4-3-2-8 3-7 4 1 4 6 0 8-5 2-10-1-10-6a9 9 0 0 1 17-4"/><path d="M24 23v13"/><path d="M24 30c-4 0-6-2-7-5 4-1 6 1 7 5ZM24 33c4 0 6-2 7-5-4-1-6 1-7 5Z"/>',
+        balloon: '<path d="M24 31c-5-3-8-8-8-12a8 8 0 0 1 16 0c0 4-3 9-8 12Z"/><path d="M24 31v3M24 34c2 3-2 5 0 8"/>',
+        music: '<path d="M20 30V16l12-3v13"/><ellipse cx="16.5" cy="31" rx="3.5" ry="2.6"/><ellipse cx="28.5" cy="27" rx="3.5" ry="2.6"/>',
+        dice: '<rect x="12" y="12" width="24" height="24" rx="5"/><g fill="#26242c" stroke="none"><circle cx="19" cy="19" r="1.6"/><circle cx="29" cy="19" r="1.6"/><circle cx="24" cy="24" r="1.6"/><circle cx="19" cy="29" r="1.6"/><circle cx="29" cy="29" r="1.6"/></g>'
+    };
+    const POOL_ICONS = Object.keys(ICON_GLYPHS).reduce(function (map, id) {
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">' +
+            '<circle cx="24" cy="24" r="22.5" fill="#ffffff" stroke="#dcd8d0" stroke-width="1"/>' +
+            '<g fill="none" stroke="#26242c" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+            ICON_GLYPHS[id] + '</g></svg>';
+        map[id] = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+        return map;
+    }, {});
 
     function iconUrl(icon) {
         if (!icon) return POOL_ICONS.card;
@@ -729,6 +883,7 @@
     let lastDraw = null;      // 抽到但还没发送的一手牌
     let view = 'panel';       // panel | result | manage | detail
     let detailPoolId = '';
+    let skinGroup = '';
     let bdMini = null;        // 右上角小胶囊下拉实例
 
     function loadPrefs() {
@@ -778,7 +933,13 @@
                         <button class="cdp-back" id="cdp-back">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
                         </button>
-                        <div class="cdp-title" id="cdp-title">抽卡</div>
+                        <div class="cdp-head-info">
+                            <span class="cp-head-meta" id="cp-head-meta"></span>
+                            <div class="cdp-title" id="cdp-title">抽卡</div>
+                        </div>
+                        <button type="button" class="cp-gear" id="cp-settings-btn" title="设置" aria-label="设置" aria-expanded="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+                        </button>
                         <span class="cdp-slot" id="cdp-slot"></span>
                     </div>
                     <div class="cdp-body" id="cdp-body"></div>
@@ -787,12 +948,18 @@
         document.body.insertAdjacentHTML('beforeend', html);
 
         document.getElementById('cdp-back').addEventListener('click', goBack);
+        document.getElementById('cp-settings-btn').addEventListener('click', function () {
+            if (view !== 'panel') return;
+            settingsOpen = !settingsOpen;
+            renderDrawPanel();
+        });
     }
 
     function goBack() {
         if (view === 'detail') { view = 'manage'; renderDrawPanel(); }
         else if (view === 'manage') { view = 'panel'; renderDrawPanel(); }
         else if (view === 'skin') { view = 'panel'; renderDrawPanel(); }
+        else if (settingsOpen) { settingsOpen = false; renderDrawPanel(); }
         else closeDrawPanel();
     }
 
@@ -800,7 +967,29 @@
         const title = document.getElementById('cdp-title');
         if (title) {
             const pool = view === 'detail' ? findPool(detailPoolId) : null;
-            title.textContent = view === 'manage' ? '卡池' : (view === 'skin' ? '卡背' : (view === 'detail' && pool ? pool.name : '抽卡'));
+            let titleText = '';
+            if (view === 'panel') {
+                const curPool = ensurePools().find(function (p) { return p.id === drawPrefs.poolId; }) || ensurePools()[0];
+                titleText = curPool ? curPool.name : '';
+            } else if (view === 'manage') titleText = '卡池';
+            else if (view === 'skin') {
+                const pools = ensurePools();
+                const skinPool = pools.find(function (p) { return p.id === drawPrefs.poolId; }) || pools[0];
+                titleText = '自定义 · ' + (skinPool ? skinPool.name : '');
+            } else if (view === 'detail' && pool) titleText = pool.name;
+            title.textContent = titleText;
+            title.style.maxWidth = view === 'panel' ? 'calc(100% - 210px)' : '';
+        }
+        const meta = document.getElementById('cp-head-meta');
+        if (meta) {
+            meta.textContent = '';
+            meta.style.display = 'none';
+        }
+        const gear = document.getElementById('cp-settings-btn');
+        if (gear) {
+            gear.style.display = view === 'panel' ? '' : 'none';
+            gear.classList.toggle('on', !!(view === 'panel' && settingsOpen));
+            gear.setAttribute('aria-expanded', settingsOpen ? 'true' : 'false');
         }
         const slot = document.getElementById('cdp-slot');
         if (slot) slot.style.display = (view === 'panel') ? '' : 'none';
@@ -821,60 +1010,84 @@
         const pools = ensurePools();
         const prefs = drawPrefs;
         const pool = pools.find(p => p.id === prefs.poolId) || pools[0];
-        const tags = Object.keys(pool.tags || {}).filter(Boolean);
+        const tagCounts = {};
+        poolCardsForDraw(pool).forEach(function (c) { if (c.tag) tagCounts[c.tag] = (tagCounts[c.tag] || 0) + 1; });
+        const tags = Object.keys(tagCounts).filter(Boolean);
         const tag = tags.includes(prefs.tag) ? prefs.tag : '';
-        const backImg = getSkinImage(prefs.for === 'you' ? 'you' : 'ta', 'back');
+        const backImg = getSkinImage(prefs.for === 'you' ? 'you' : 'ta', 'back', pool.id);
         const want = Number(prefs.count) || 1;
-        const room = pool.putBack ? Math.min(5, pool.count) : Math.min(5, pool.remaining > 0 ? pool.remaining : pool.count);
-        const take = Math.min(want, room);
+        const drawTotal = poolCardsForDraw(pool).length;
+        const drawRemain = poolRemainingForDraw(pool);
+        const room = Math.min(5, pool.putBack ? drawTotal : (drawRemain > 0 ? drawRemain : drawTotal));
+        const take = room > 0 ? Math.min(want, room) : 0;
 
         const chip = (attr, value, label, on, extra) =>
             '<button type="button" class="cp-chip' + (on ? ' on' : '') + '" ' + attr + '="' + escapeHtml(value) + '">' +
             escapeHtml(label) + (extra ? '<small>' + escapeHtml(extra) + '</small>' : '') + '</button>';
 
-        const remain = pool.putBack ? '放回 · ' + pool.count + ' 张' : '剩 ' + pool.remaining + ' / ' + pool.count;
-        const hint = want > room
-            ? (pool.putBack || pool.remaining === 0
-                ? '这个卡池一共只有 ' + pool.count + ' 张，这次最多抽 ' + room + ' 张'
-                : '这一轮只剩 ' + pool.remaining + ' 张了，这次最多抽 ' + room + ' 张；抽完会重新洗牌')
-            : (!pool.putBack && pool.remaining === 0 ? '这一轮抽完了，再抽会重新洗牌' : '');
+        const remain = pool.putBack ? '放回 · ' + drawTotal + ' 张' : '剩 ' + drawRemain + ' / ' + drawTotal;
 
-        const meta = (prefs.for === 'you' ? '给我自己' : '给 TA') + ' · ' + take + ' 张' + (tag ? ' · 只抽' + tag : '') + ' · ' + remain;
+        const meta = pool.name + ' · ' + (prefs.for === 'you' ? '给自己' : '给好友') + ' · ' + take + ' 张' + (tag ? ' · 只抽' + tag : '') + ' · ' + remain;
 
-        const settings = settingsOpen
-            ? '<div class="cp-settings">' +
-              (tags.length ? '<div class="cp-label">只抽</div><div class="cp-chips">' + chip('data-cp-tag', '', '不限', !tag) + tags.map(name => chip('data-cp-tag', name, name, name === tag, String(pool.tags[name]))).join('') + '</div>' : '') +
-              '<div class="cp-label">给谁抽</div><div class="cp-chips">' + chip('data-cp-for', 'ta', '给 TA', prefs.for !== 'you') + chip('data-cp-for', 'you', '给我自己', prefs.for === 'you') + '</div>' +
-              '<div class="cp-label">一次抽几张</div><div class="cp-chips">' + [1, 2, 3, 4, 5].map(n => chip('data-cp-count', String(n), String(n), want === n).replace('class="cp-chip', 'class="cp-chip' + (n > room ? ' over' : ''))).join('') + '</div></div>'
-            : '';
+        const settingSheet = settingsOpen
+            ? '<div class="cp-main cp-main-sheet' + (isVocabPool(pool) ? ' cp-main-sheet-lang' : '') + '">' +
+                '<div class="cp-stage"><div class="cp-halo" aria-hidden="true"></div>' +
+                '<div class="kc-shuffle" id="cdp-deck"><img class="kc-shuffle-card" src="' + escapeHtml(backImg) + '" alt=""><img class="kc-shuffle-card" src="' + escapeHtml(backImg) + '" alt=""><img class="kc-shuffle-card" src="' + escapeHtml(backImg) + '" alt=""></div></div>' +
+                '<div class="cp-sheet-mask" id="cp-sheet-mask"></div>' +
+                '<div class="cp-sheet" id="cp-settings-sheet">' +
+                    '<div class="cp-sheet-head"><span>设置</span><button type="button" class="cp-sheet-close" id="cp-sheet-close" aria-label="关闭设置">✕</button></div>' +
+                    '<div class="cp-row"><div class="cp-row-label">谁抽</div><div class="cp-seg">' +
+                        '<button type="button" class="cp-seg-btn' + (prefs.for !== 'you' ? ' on' : '') + '" data-cp-for="ta">好友抽</button>' +
+                        '<button type="button" class="cp-seg-btn' + (prefs.for === 'you' ? ' on' : '') + '" data-cp-for="you">自己抽</button>' +
+                    '</div></div>' +
+                    (isVocabPool(pool) ? '<div class="cp-row"><div class="cp-row-label">语言</div><div class="cp-seg">' +
+                        '<button type="button" class="cp-seg-btn' + (poolLang(pool) === 'en' ? ' on' : '') + '" data-cp-lang="en">英语</button>' +
+                        '<button type="button" class="cp-seg-btn' + (poolLang(pool) === 'ko' ? ' on' : '') + '" data-cp-lang="ko">韩语</button>' +
+                    '</div></div>' : '') +
+                    '<div class="cp-row"><div class="cp-row-label">张数</div><div class="cp-seg cp-seg-num">' +
+                        [1, 2, 3, 4, 5].map(n => '<button type="button" class="cp-seg-btn' + (want === n ? ' on' : '') + (n > room ? ' over' : '') + '" data-cp-count="' + n + '">' + n + '</button>').join('') +
+                    '</div></div>' +
+                    (tags.length ? '<div class="cp-row cp-row-tag"><div class="cp-row-label">只抽</div><div class="cp-chips">' + chip('data-cp-tag', '', '不限', !tag) + tags.map(name => chip('data-cp-tag', name, name, name === tag, String(tagCounts[name]))).join('') + '</div></div>' : '') +
+                    '<div class="cp-sheet-links">' +
+                        '<button type="button" class="cp-sheet-link" id="cdp-skin">卡背卡面</button>' +
+                        '<button type="button" class="cp-sheet-link" id="cdp-manage">管理卡池</button>' +
+                    '</div>' +
+                '</div>' +
+              '</div>'
+            : '<div class="cp-main">' +
+                '<div class="cp-stage"><div class="cp-halo" aria-hidden="true"></div>' +
+                '<div class="kc-shuffle" id="cdp-deck"><img class="kc-shuffle-card" src="' + escapeHtml(backImg) + '" alt=""><img class="kc-shuffle-card" src="' + escapeHtml(backImg) + '" alt=""><img class="kc-shuffle-card" src="' + escapeHtml(backImg) + '" alt=""></div></div>' +
+              '</div>';
 
         body.innerHTML =
-            '<div class="cp-meta-line"><span>' + escapeHtml(meta) + '</span>' +
-            '<button type="button" class="cp-filter-toggle" id="cdp-skin">卡背</button>' +
-            '<button type="button" class="cp-filter-toggle" id="cdp-manage">管理</button>' +
-            '<button type="button" class="cp-filter-toggle" id="cp-toggle-settings">' + (settingsOpen ? '收起' : '筛选') + '</button></div>' +
-            settings +
-            '<div class="cp-stage"><div class="cp-halo" aria-hidden="true"></div>' +
-            '<div class="kc-shuffle" id="cdp-deck"><img class="kc-shuffle-card" src="' + escapeHtml(backImg) + '" alt=""><img class="kc-shuffle-card" src="' + escapeHtml(backImg) + '" alt=""><img class="kc-shuffle-card" src="' + escapeHtml(backImg) + '" alt=""></div></div>' +
-            (hint ? '<div class="cp-hint" id="cdp-hint">' + escapeHtml(hint) + '</div>' : '') +
-            '<button type="button" class="cp-draw" id="cdp-draw-btn">抽 ' + take + ' 张</button>';
+            settingSheet +
+            '<button type="button" class="cp-draw" id="cdp-draw-btn">' +
+                (prefs.for === 'ta' ? '让好友抽 ' : '抽 ') + take + ' 张' +
+            '</button>';
 
         // 先绑好所有按钮，再挂右上角小胶囊——胶囊挂载出错也不能影响面板交互
+        const sheetClose = document.getElementById('cp-sheet-close');
+        if (sheetClose) sheetClose.addEventListener('click', function () {
+            settingsOpen = false;
+            renderDrawPanel();
+        });
+        const sheetMask = document.getElementById('cp-sheet-mask');
+        if (sheetMask) sheetMask.addEventListener('click', function () {
+            settingsOpen = false;
+            renderDrawPanel();
+        });
+
         const manageBtn = document.getElementById('cdp-manage');
         if (manageBtn) manageBtn.addEventListener('click', function () {
+            settingsOpen = false;
             view = 'manage';
             renderDrawPanel();
         });
 
         const skinBtn = document.getElementById('cdp-skin');
         if (skinBtn) skinBtn.addEventListener('click', function () {
+            settingsOpen = false;
             view = 'skin';
-            renderDrawPanel();
-        });
-
-        const toggle = document.getElementById('cp-toggle-settings');
-        if (toggle) toggle.addEventListener('click', () => {
-            settingsOpen = !settingsOpen;
             renderDrawPanel();
         });
 
@@ -887,6 +1100,13 @@
         body.querySelectorAll('[data-cp-for]').forEach(btn => btn.addEventListener('click', () => {
             drawPrefs.for = btn.getAttribute('data-cp-for');
             savePrefs();
+            renderDrawPanel();
+        }));
+
+        body.querySelectorAll('[data-cp-lang]').forEach(btn => btn.addEventListener('click', () => {
+            pool.lang = btn.getAttribute('data-cp-lang') === 'ko' ? 'ko' : 'en';
+            refreshPoolTags(pool);
+            savePools();
             renderDrawPanel();
         }));
 
@@ -936,9 +1156,9 @@
             '<div class="cdp-result-head">抽到了</div>' +
             '<div class="cdp-result">' + markup + '</div>' +
             '<div class="cdp-result-acts">' +
-                '<button type="button" class="cdp-send" id="cdp-send">发送给角色</button>' +
                 '<button type="button" class="cdp-redraw" id="cdp-redraw">重抽</button>' +
-                '<button type="button" class="cdp-discard" id="cdp-discard">先不发送</button>' +
+                '<button type="button" class="cdp-discard" id="cdp-discard">取消</button>' +
+                '<button type="button" class="cdp-send" id="cdp-send">发送</button>' +
             '</div>';
         document.getElementById('cdp-send').addEventListener('click', sendLastDraw);
         document.getElementById('cdp-redraw').addEventListener('click', redrawLastDraw);
@@ -973,24 +1193,50 @@
     }
 
     function renderSkinView(body) {
-        const slots = ['ta', 'you'].map(function (g) {
-            const cur = getCustomCardBack(g);
-            const preview = getSkinImage(g, 'back');
+        const pools = ensurePools();
+        const pool = pools.find(function (p) { return p.id === drawPrefs.poolId; }) || pools[0];
+        if (!pool) { view = 'panel'; renderDrawPanel(); return; }
+        if (skinGroup !== 'ta' && skinGroup !== 'you') skinGroup = drawPrefs.for === 'you' ? 'you' : 'ta';
+
+        const slots = ['back', 'front'].map(function (face) {
+            const cur = getCustomCardSkin(pool.id, skinGroup, face);
+            const preview = getSkinImage(skinGroup, face, pool.id);
+            const faceName = face === 'back' ? '卡背' : '卡面';
             return '<div class="cp-skin-slot">' +
-                '<div class="cp-skin-label">' + (g === 'ta' ? '给 TA 的卡' : '给自己的卡') + '</div>' +
+                '<div class="cp-skin-label">' + faceName + '</div>' +
                 '<div class="cp-skin-preview"><img src="' + escapeHtml(preview) + '" alt=""></div>' +
                 '<div class="cp-skin-acts">' +
-                '<input type="file" accept="image/*" id="cp-skin-file-' + g + '" style="display:none">' +
-                '<button type="button" class="cp-filter-toggle" data-skin-upload="' + g + '">上传图片</button>' +
-                '<button type="button" class="cp-filter-toggle" data-skin-reset="' + g + '"' + (cur ? '' : ' disabled style="opacity:.45"') + '>恢复默认</button>' +
+                '<input type="file" accept="image/*" id="cp-skin-file-' + face + '" style="display:none">' +
+                '<button type="button" class="cp-filter-toggle" data-skin-upload="' + face + '">上传图片</button>' +
+                '<button type="button" class="cp-filter-toggle" data-skin-reset="' + face + '"' + (cur ? '' : ' disabled style="opacity:.45"') + '>恢复默认</button>' +
                 '</div>' +
-                '<div class="cp-skin-note">' + (cur ? '正在使用自定义卡背' : '正在使用默认卡背') + '</div>' +
                 '</div>';
         }).join('');
+
         body.innerHTML =
-            '<div class="cp-meta-line"><span>点开一张卡之前的背面图案</span></div>' +
-            '<div class="cp-skin-wrap">' + slots + '</div>' +
-            '';
+            '<div class="cp-skin-group"><div class="cp-seg">' +
+                '<button type="button" class="cp-seg-btn' + (skinGroup === 'ta' ? ' on' : '') + '" data-skin-group="ta">给好友</button>' +
+                '<button type="button" class="cp-seg-btn' + (skinGroup === 'you' ? ' on' : '') + '" data-skin-group="you">给自己</button>' +
+            '</div></div>' +
+            '<div class="cp-skin-wrap">' + slots + '</div>';
+
+        body.querySelectorAll('[data-skin-group]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                skinGroup = btn.getAttribute('data-skin-group') === 'you' ? 'you' : 'ta';
+                renderSkinView(body);
+            });
+        });
+
+        function poolSkinEntry(create) {
+            if (typeof db === 'undefined') return null;
+            if (!db.cardSkinPool || typeof db.cardSkinPool !== 'object') db.cardSkinPool = {};
+            let poolSkins = db.cardSkinPool[pool.id];
+            if (!poolSkins && create) poolSkins = db.cardSkinPool[pool.id] = {};
+            if (!poolSkins) return null;
+            let entry = poolSkins[skinGroup];
+            if (!entry && create) entry = poolSkins[skinGroup] = {};
+            return entry;
+        }
 
         body.querySelectorAll('[data-skin-upload]').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -1000,38 +1246,36 @@
         });
         body.querySelectorAll('[data-skin-reset]').forEach(function (btn) {
             btn.addEventListener('click', async function () {
-                const g = btn.getAttribute('data-skin-reset');
+                const face = btn.getAttribute('data-skin-reset');
+                const faceName = face === 'back' ? '卡背' : '卡面';
                 try {
-                    if (typeof db !== 'undefined') {
-                        db.cardSkinCustom = db.cardSkinCustom || {};
-                        delete db.cardSkinCustom[g];
+                    const entry = poolSkinEntry(false);
+                    if (entry && entry[face]) {
+                        delete entry[face];
                         if (typeof saveData === 'function') await saveData();
                     }
-                    ckToast('已恢复默认卡背');
+                    ckToast('已恢复默认' + faceName);
                     renderSkinView(body);
                 } catch (e) { ckToast('操作失败'); }
             });
         });
-        ['cp-skin-file-ta', 'cp-skin-file-you'].forEach(function (id) {
-            const input = document.getElementById(id);
+        ['back', 'front'].forEach(function (face) {
+            const input = document.getElementById('cp-skin-file-' + face);
             if (!input) return;
             input.addEventListener('change', async function () {
-                const g = id === 'cp-skin-file-ta' ? 'ta' : 'you';
                 const file = input.files && input.files[0];
                 if (!file) return;
                 if (!file.type.startsWith('image/')) { ckToast('请选择图片文件'); input.value = ''; return; }
                 ckToast('正在处理图片…');
                 try {
                     const dataUrl = await compressCardImage(file);
-                    if (typeof db !== 'undefined') {
-                        db.cardSkinCustom = db.cardSkinCustom || {};
-                        db.cardSkinCustom[g] = dataUrl;
-                        if (typeof saveData === 'function') await saveData();
-                    }
-                    ckToast('卡背已更新');
+                    const entry = poolSkinEntry(true);
+                    if (entry) entry[face] = dataUrl;
+                    if (typeof saveData === 'function') await saveData();
+                    ckToast((face === 'back' ? '卡背' : '卡面') + '已更新');
                     renderSkinView(body);
                 } catch (e) {
-                    console.error('[CardDraw] 卡背处理失败', e);
+                    console.error('[CardDraw] 卡片图片处理失败', e);
                     ckToast('图片处理失败，请重试');
                 } finally { input.value = ''; }
             });
@@ -1040,6 +1284,7 @@
 
     function openDrawPanel() {
         ensureDrawPanelDom();
+        settingsOpen = false;
         document.getElementById('card-draw-overlay').classList.add('visible');
         renderDrawPanel();
     }
@@ -1049,6 +1294,81 @@
         if (overlay) overlay.classList.remove('visible');
     }
 
+    function activePrivateChat() {
+        if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return null;
+        if (typeof currentChatId === 'undefined') return null;
+        return (typeof db !== 'undefined' ? db.characters.find(function (c) { return c.id === currentChatId; }) : null) || null;
+    }
+
+    function buildDeckInstruction(draw, deck, chat) {
+        const taName = (chat && (chat.realName || chat.name)) || '好友';
+        const items = (draw.items || []).map(function (item, index) {
+            const no = draw.items.length > 1 ? '第 ' + (index + 1) + ' 张：' : '';
+            return no + (item.tag ? '[' + item.tag + '] ' : '') + String(item.front || '').replace(/\n/g, ' ') +
+                (item.back ? ' ／ 反面：' + String(item.back).replace(/\n/g, ' ') : '');
+        }).join('\n');
+        return '【抽卡邀请 · 这轮你要亲手抽牌并回答】\n' +
+            '对方刚刚给你摊开了一副「' + deck.poolName + '」牌组，牌背朝上，让你自己抽' +
+            (deck.tag ? '（只从「' + deck.tag + '」标签里抽）' : '') + '。\n' +
+            '这轮已经为你确定抽到的牌（共 ' + (draw.items || []).length + ' 张）：\n' + items + '\n' +
+            '请严格按顺序完成：\n' +
+            '1. 先写一个 [抽卡:' + deck.poolName + '|想随卡说的一句话（可省略）] 标记，系统会把这张牌发出来；\n' +
+            '2. 紧接着直接以' + taName + '自己的口吻回答' + ((draw.items || []).length > 1 ? '这些牌上的问题' : '这张牌上的问题') + '。不要逐条复述题面，不要提“系统”“抽到的结果”“标记”这类词。';
+    }
+
+    function sendDeckInvite(pool, count, tag) {
+        const chat = activePrivateChat();
+        if (!chat || !Array.isArray(chat.history)) {
+            console.warn('[CardDraw] No active chat found');
+            return false;
+        }
+        const result = drawCards(pool.id, count, tag || '', 'ta');
+        if (!result || result.error || !result.draw) {
+            const hint = document.getElementById('cdp-hint');
+            if (hint) hint.textContent = result && result.error === 'no_cards_with_tag' ? '这个标签下没有卡了' : '这个卡池还是空的';
+            return false;
+        }
+        const draw = result.draw;
+        const deck = {
+            deckId: newId('deck'),
+            poolId: pool.id,
+            poolName: pool.name,
+            poolIcon: pool.icon,
+            count: (draw.items || []).length,
+            tag: tag || '',
+            for: 'ta',
+            skinId: 'default',
+            createdAt: new Date().toISOString()
+        };
+        // 先把牌偷偷抽好放进本轮提示，等角色回复时用它发牌并回答问题
+        chat.cardDrawPending = { deckId: deck.deckId, draw: draw };
+        const message = {
+            id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+            role: 'user',
+            content: '',
+            timestamp: Date.now(),
+            isCardDeck: true,
+            deck: JSON.parse(JSON.stringify(deck))
+        };
+        chat.history.push(message);
+        if (typeof addMessageBubble === 'function') addMessageBubble(message, currentChatId, currentChatType);
+        if (typeof saveData === 'function') saveData();
+        if (typeof renderChatList === 'function') renderChatList();
+        lastDraw = null;
+        view = 'panel';
+        closeDrawPanel();
+        const chatId = chat.id;
+        setTimeout(function () {
+            if (typeof getAiReply !== 'function') return;
+            if (typeof isGenerating !== 'undefined' && isGenerating) return;
+            try {
+                getAiReply(chatId, 'private', false);
+                if (window.CMode && typeof CMode.refreshChat === 'function') CMode.refreshChat();
+            } catch (e) { console.error('[CardDraw] 触发角色抽卡回复失败', e); }
+        }, 180);
+        return true;
+    }
+
     async function doDraw() {
         const pools = ensurePools();
         const pool = pools.find(p => p.id === drawPrefs.poolId) || pools[0];
@@ -1056,12 +1376,25 @@
         const count = Math.min(Number(drawPrefs.count) || 1, pool.putBack ? pool.count : (pool.remaining > 0 ? pool.remaining : pool.count));
         const poolId = pool.id;
 
+        if (drawPrefs.for !== 'you' && typeof isGenerating !== 'undefined' && isGenerating) {
+            if (typeof showToast === 'function') showToast('等好友回完这句再抽');
+            return;
+        }
+
         const deck = document.getElementById('cdp-deck');
         if (deck) deck.classList.add('is-shuffling');
         const drawBtn = document.getElementById('cdp-draw-btn');
         if (drawBtn) drawBtn.disabled = true;
 
         await new Promise(function (r) { setTimeout(r, 600); });
+
+        // 给 TA 抽：不替 TA 抽，直接把摊开的牌组发进聊天，让角色自己抽并回答
+        if (drawPrefs.for !== 'you') {
+            if (deck) deck.classList.remove('is-shuffling');
+            if (drawBtn) drawBtn.disabled = false;
+            sendDeckInvite(pool, count, drawPrefs.tag || '');
+            return;
+        }
 
         const result = drawCards(poolId, count, drawPrefs.tag || '', 'you');
         if (deck) deck.classList.remove('is-shuffling');
@@ -1101,6 +1434,8 @@
             console.warn('[CardDraw] No active chat found');
             return;
         }
+        // 发送前把预览时翻过的状态清掉：发进聊天的卡始终从卡背开始
+        clearCardState(lastDraw);
         const markup = cardsMarkup([lastDraw], 'user');
         const message = {
             id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
@@ -1164,8 +1499,19 @@
         return pool.count + ' 张' + (pool.putBack ? ' · 放回' : ' · 剩 ' + pool.remaining + ' · 第 ' + (pool.round || 1) + ' 轮') + (tags ? ' · ' + tags : '');
     }
 
+    const POOL_TXT_TEMPLATE = [
+        '// 抽卡题库 TXT 模板',
+        '// 可以直接把下面几行发给 AI，让它按这个格式继续写题库；写完保存成 .txt 上传',
+        '// 一行一张卡；标签可选 [标签]；反面答案可选，写在 || 后面',
+        '',
+        '[夜聊] 今天最想被夸的一件事是什么？ || 认真夸对方一件今天做到的小事。',
+        '[夜聊] 今天最想和谁说晚安？',
+        '[真心话] 你第一次心动是什么时候？ || 那一刻你在想什么？',
+        '[大冒险] 用最肉麻的语气叫对方一声老公'
+    ].join('\n');
+
     const IMPORT_TEMPLATE = [
-        '// 卡池导入模板：一行一张卡，# 开头是卡池信息，// 是注释（导入时跳过）',
+        '// 卡池导入模板（可让 AI 按这个格式写题库，保存成 .txt 上传）；一行一张卡，# 开头是卡池信息，// 是注释（导入时跳过）',
         '# 卡池：真心话大冒险·第一批',
         '# 说明：小红书上扒来的，国庆夜里玩',
         '# 放回：否',
@@ -1194,7 +1540,6 @@
         const pools = ensurePools();
         const rows = pools.map(function (pool) {
             return '<button type="button" class="cards-pool-row" data-pool-open="' + escapeHtml(pool.id) + '">' +
-                '<img src="' + escapeHtml(iconUrl(pool.icon)) + '" alt="">' +
                 '<span class="cards-pool-text"><span class="cards-pool-name">' + escapeHtml(pool.name) + '</span>' +
                 '<span class="cards-pool-meta">' + escapeHtml(poolMeta(pool)) + '</span></span>' +
                 '<span class="cards-pool-go">›</span></button>';
@@ -1202,46 +1547,38 @@
 
         body.innerHTML =
             '<section class="ck-card">' +
-                '<div class="ck-head"><span class="ck-title">我们的卡池</span></div>' +
-                '<div class="cards-pool-list" data-pool-list>' + (pools.length ? rows : '<div class="ck-sub">还没有卡池。下面导入第一批吧。</div>') + '</div>' +
-                '<button class="ck-row ck-add" type="button" data-pool-new><span class="ck-plus">+</span><span>新建一个空卡池</span></button>' +
+                '<div class="ck-head"><span class="ck-title">卡池</span></div>' +
+                '<div class="cards-pool-list" data-pool-list>' + (pools.length ? rows : '<div class="ck-sub">还没有卡池</div>') + '</div>' +
+                '<button class="ck-row ck-add" type="button" data-pool-new><span class="ck-plus">+</span><span>新建卡池</span></button>' +
             '</section>' +
             '<section class="ck-card">' +
                 '<div class="ck-head"><span class="ck-title">导入</span><button class="ck-link" type="button" data-template>下载模板</button></div>' +
-                '<textarea class="input-like cards-import-text" data-import-text rows="7" placeholder="# 卡池：真心话大冒险·第二批&#10;# 放回：否&#10;[真心话] 你手机里最不敢给我看的是什么？&#10;[大冒险] 用气声说一句我爱你"></textarea>' +
-                '<div class="ck-under"><button class="ck-link" type="button" data-import-file>从文件选…</button></div>' +
+                '<textarea class="input-like cards-import-text" data-import-text rows="7" placeholder="题库文本"></textarea>' +
+                '<div class="ck-under"><button class="ck-link" type="button" data-import-file>选择文件</button></div>' +
                 '<div class="cards-import-check" data-import-check hidden></div>' +
                 '<div class="ck-step" data-import-step hidden><div class="ck-label">导入到</div>' +
-                    '<div class="cards-seg" data-import-mode><button type="button" class="on" data-mode="new">新建卡池</button><button type="button" data-mode="merge">并进同名卡池</button></div></div>' +
+                    '<div class="cards-seg" data-import-mode><button type="button" class="on" data-mode="new">新建卡池</button><button type="button" data-mode="merge">合并同名</button></div></div>' +
                 '<button class="ck-primary" type="button" data-import-go disabled>导入</button>' +
                 '<input type="file" data-import-input accept=".txt,.json,text/plain,application/json" hidden>' +
-            '</section>' +
-            '<div class="ck-foot">导出全部卡池：<button class="ck-link" type="button" data-export-all="json">JSON</button><span>·</span><button class="ck-link" type="button" data-export-all="text">TXT</button></div>';
+            '</section>';
 
         body.querySelectorAll('[data-pool-open]').forEach(function (btn) {
             btn.addEventListener('click', function () { detailPoolId = btn.getAttribute('data-pool-open'); view = 'detail'; renderDrawPanel(); });
         });
         body.querySelector('[data-pool-new]').addEventListener('click', function () {
-            const name = prompt('新卡池叫什么？');
-            if (!name || !name.trim()) return;
             const pools = ensurePools();
-            const pool = { id: newId('pool'), name: name.trim().slice(0, 60), icon: 'card', description: '', putBack: false, round: 1, cards: [], drawn: [] };
+            let name = '新卡池', n = 2;
+            while (pools.some(function (p) { return p.name === name; })) { name = '新卡池 ' + n; n++; }
+            const pool = { id: newId('pool'), name: name, icon: 'card', description: '', putBack: false, round: 1, cards: [], drawn: [] };
             pools.push(pool);
             refreshPoolTags(pool);
             savePools();
             detailPoolId = pool.id; view = 'detail'; renderDrawPanel();
+            const nameInput = document.querySelector('[data-f-name]');
+            if (nameInput) { try { nameInput.focus(); nameInput.select(); } catch (e) { } }
         });
         body.querySelector('[data-template]').addEventListener('click', function () {
             downloadText('卡池导入模板.txt', IMPORT_TEMPLATE);
-        });
-        body.querySelectorAll('[data-export-all]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                const format = btn.getAttribute('data-export-all');
-                const text = format === 'json'
-                    ? JSON.stringify(ensurePools().map(function (p) { return JSON.parse(serializePool(p, 'json')); }), null, 2)
-                    : ensurePools().map(function (p) { return serializePool(p, 'text'); }).join('\n\n');
-                downloadText('draw-cards-' + stamp() + (format === 'json' ? '.json' : '.txt'), text);
-            });
         });
 
         // 导入流：预览 → 选模式 → 导入
@@ -1268,14 +1605,14 @@
         function preview() {
             const value = textEl.value;
             if (!value.trim()) { check.innerHTML = ''; setGo(0, false); return; }
-            if (jsonPayload) { check.innerHTML = '<div class="cards-ok">已选 JSON 文件，导入时按 JSON 认。</div>'; setGo(0, true); return; }
+            if (jsonPayload) { check.innerHTML = '<div class="cards-ok">已选择 JSON 文件</div>'; setGo(0, true); return; }
             let parsed;
-            try { parsed = parseCardsText(value); } catch (e) { check.innerHTML = '<div class="cards-warn">预览失败，等一下再试</div>'; setGo(0, false); return; }
+            try { parsed = parseCardsText(value); } catch (e) { check.innerHTML = '<div class="cards-warn">解析失败</div>'; setGo(0, false); return; }
             const lines = parsed.pools.map(function (p) { return '<div class="cards-ok">「' + escapeHtml(p.name) + '」' + p.cards.length + ' 张' + (p.putBack ? ' · 放回' : '') + '</div>'; }).join('');
             const warns = parsed.warnings.slice(0, 30).map(function (w) { return '<div class="cards-warn">第 ' + w.line + ' 行：' + escapeHtml(w.message) + '</div>'; }).join('') +
                 (parsed.warnings.length > 30 ? '<div class="cards-warn">还有 ' + (parsed.warnings.length - 30) + ' 条……</div>' : '');
             const count = parsed.pools.reduce(function (s, p) { return s + p.cards.length; }, 0);
-            check.innerHTML = '<div class="cards-ok"><b>认出 ' + parsed.pools.length + ' 个卡池，共 ' + count + ' 张卡</b>' + (parsed.duplicateCount ? '，其中 ' + parsed.duplicateCount + ' 张重复（导入时跳过）' : '') + '</div>' + lines + warns;
+            check.innerHTML = '<div class="cards-ok"><b>' + parsed.pools.length + ' 个卡池 · ' + count + ' 张卡' + (parsed.duplicateCount ? ' · 跳过 ' + parsed.duplicateCount + ' 张重复' : '') + '</b></div>' + lines + warns;
             setGo(count, count > 0);
         }
         textEl.addEventListener('input', function () { jsonPayload = null; clearTimeout(timer); timer = setTimeout(preview, 350); });
@@ -1313,58 +1650,93 @@
         let tagFilter = '';
         let editing = '';
 
-        function iconsHtml(current) {
-            return Object.keys(POOL_ICONS).map(function (id) {
-                return '<button type="button" class="cards-icon-pick' + (current === id ? ' on' : '') + '" data-icon="' + id + '"><img src="' + POOL_ICONS[id] + '" alt="' + id + '"></button>';
-            }).join('');
-        }
-
         body.innerHTML =
-            '<button class="ck-back" type="button" data-back>‹ 所有卡池</button>' +
             '<section class="ck-card">' +
-                '<div class="ck-hero"><img data-hero-icon src="' + escapeHtml(iconUrl(pool.icon)) + '" alt=""><div class="ck-hero-text">' +
+                '<div class="ck-hero"><div class="ck-hero-text">' +
                     '<input class="ck-name" data-f-name maxlength="60" value="' + escapeHtml(pool.name) + '" placeholder="卡池名字">' +
                     '<div class="ck-sub" data-pool-stat></div></div></div>' +
-                '<input class="input-like ck-input" data-f-desc maxlength="200" value="' + escapeHtml(pool.description || '') + '" placeholder="一句话说明（可选）">' +
-                '<div class="ck-label">图标</div><div class="cards-icon-grid" data-icons>' + iconsHtml(pool.icon || 'card') + '</div>' +
                 '<div class="ck-label">抽法</div>' +
-                '<div class="cards-seg" data-putback><button type="button" data-pb="0" class="' + (pool.putBack ? '' : 'on') + '">不放回 · 一轮不重复</button><button type="button" data-pb="1" class="' + (pool.putBack ? 'on' : '') + '">放回 · 每次从全部抽</button></div>' +
+                '<div class="cards-seg" data-putback><button type="button" data-pb="0" class="' + (pool.putBack ? '' : 'on') + '">不放回</button><button type="button" data-pb="1" class="' + (pool.putBack ? 'on' : '') + '">放回</button></div>' +
                 '<button class="ck-primary" type="button" data-save>保存</button>' +
             '</section>' +
             '<section class="ck-card">' +
-                '<div class="ck-head"><span class="ck-title">卡</span><button class="ck-link" type="button" data-add-toggle>+ 加一张</button></div>' +
+                '<div class="ck-head"><span class="ck-title">卡</span><div class="ck-card-tools">' +
+                    '<button class="ck-icon-btn" type="button" data-pool-template title="下载模板" aria-label="下载模板"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg></button>' +
+                    '<button class="ck-icon-btn" type="button" data-pool-upload title="上传文本" aria-label="上传文本"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5"/><path d="M7.5 9.5 12 5l4.5 4.5"/><path d="M5 20h14"/></svg></button>' +
+                    '<button class="ck-icon-btn" type="button" data-add-toggle title="加一张" aria-label="加一张"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>' +
+                '</div></div>' +
+                '<input type="file" data-pool-file accept=".txt,text/plain" hidden>' +
                 '<div class="ck-addbox" data-addbox hidden>' +
-                    '<div class="cards-add-row"><input class="input-like ck-input" data-a-tag maxlength="20" placeholder="标签（可选），比如 真心话"><label class="ck-weight"><span>×</span><input class="input-like ck-input" data-a-weight type="number" min="1" max="99" value="1" title="权重"></label></div>' +
-                    '<textarea class="input-like ck-input" data-a-front rows="2" maxlength="500" placeholder="正面：题目"></textarea>' +
-                    '<textarea class="input-like ck-input" data-a-back rows="2" maxlength="1000" placeholder="反面（可选）：写了就是双面卡"></textarea>' +
+                    '<div class="cards-add-row"><input class="input-like ck-input" data-a-tag maxlength="20" placeholder="标签"><label class="ck-weight"><span>×</span><input class="input-like ck-input" data-a-weight type="number" min="1" max="99" value="1" title="权重"></label></div>' +
+                    '<textarea class="input-like ck-input" data-a-front rows="2" maxlength="500" placeholder="正面"></textarea>' +
+                    '<textarea class="input-like ck-input" data-a-back rows="2" maxlength="1000" placeholder="反面"></textarea>' +
                     '<div class="ck-btnrow"><button class="ck-primary" type="button" data-add>加进去</button><button class="ck-ghost" type="button" data-add-cancel>收起</button></div>' +
                 '</div>' +
                 '<input class="input-like ck-input" data-search placeholder="搜题目">' +
                 '<div class="cards-tag-filter" data-tags></div><div class="cards-card-list" data-cards></div>' +
             '</section>' +
             '<section class="ck-card ck-menu">' +
-                '<button class="ck-row" type="button" data-reset><span>重新洗牌</span><small>这一轮抽过的全部放回</small></button>' +
-                '<button class="ck-row" type="button" data-exp="json"><span>导出 JSON</span></button>' +
-                '<button class="ck-row" type="button" data-exp="text"><span>导出 TXT</span></button>' +
-                '<button class="ck-row ck-danger" type="button" data-del><span>删除这个卡池</span></button>' +
+                '<button class="ck-row" type="button" data-reset><span>重新洗牌</span></button>' +
+                '<button class="ck-row ck-danger" type="button" data-del><span>删除</span></button>' +
             '</section>';
 
         const stat = body.querySelector('[data-pool-stat]');
         function updateStat() { stat.textContent = poolMeta(pool); }
         updateStat();
 
-        body.querySelector('[data-back]').addEventListener('click', function () { view = 'manage'; renderDrawPanel(); });
-        let icon = pool.icon || 'card';
-        body.querySelectorAll('[data-icon]').forEach(function (b) {
-            b.addEventListener('click', function () {
-                icon = b.getAttribute('data-icon');
-                body.querySelectorAll('[data-icon]').forEach(function (x) { x.classList.toggle('on', x === b); });
-                body.querySelector('[data-hero-icon]').src = iconUrl(icon);
-            });
-        });
         const addbox = body.querySelector('[data-addbox]');
         body.querySelector('[data-add-toggle]').addEventListener('click', function () { addbox.hidden = !addbox.hidden; if (!addbox.hidden) body.querySelector('[data-a-front]').focus(); });
         body.querySelector('[data-add-cancel]').addEventListener('click', function () { addbox.hidden = true; });
+        body.querySelector('[data-pool-template]').addEventListener('click', function () {
+            downloadText(pool.name + '-题库模板.txt', POOL_TXT_TEMPLATE, 'text/plain;charset=utf-8');
+        });
+        const poolFileInput = body.querySelector('[data-pool-file]');
+        body.querySelector('[data-pool-upload]').addEventListener('click', function () { poolFileInput.click(); });
+        poolFileInput.addEventListener('change', async function () {
+            const file = poolFileInput.files && poolFileInput.files[0];
+            if (!file) return;
+            try {
+                const text = await file.text();
+                const parsed = parsePoolCardsText(text);
+                if (!parsed.cards.length) {
+                    ckToast('没识别到卡片，按模板格式检查一下');
+                    poolFileInput.value = '';
+                    return;
+                }
+                const existing = new Set((pool.cards || []).map(function (c) { return c.front + '||' + (c.back || ''); }));
+                let added = 0, skipped = 0;
+                parsed.cards.forEach(function (c) {
+                    const k = c.front + '||' + (c.back || '');
+                    if (existing.has(k)) { skipped++; return; }
+                    existing.add(k);
+                    pool.cards.push({
+                        id: newId('card'),
+                        front: c.front,
+                        back: c.back || '',
+                        tag: c.tag || '',
+                        weight: c.weight || 1,
+                        lang: pool.id === 'vocab' ? poolLang(pool) : ''
+                    });
+                    added++;
+                });
+                if (!added) {
+                    ckToast('这些卡都已经有了');
+                    poolFileInput.value = '';
+                    return;
+                }
+                refreshPoolTags(pool);
+                savePools();
+                refreshTags();
+                drawCardsList();
+                updateStat();
+                ckToast('已导入 ' + added + ' 张卡' + (skipped ? '，跳过 ' + skipped + ' 张重复' : ''));
+            } catch (e) {
+                console.error('[CardDraw] TXT 导入失败', e);
+                ckToast('导入失败，检查一下 TXT 格式');
+            } finally {
+                poolFileInput.value = '';
+            }
+        });
         body.querySelectorAll('[data-pb]').forEach(function (b) {
             b.addEventListener('click', function () {
                 const pb = b.getAttribute('data-pb') === '1';
@@ -1376,8 +1748,6 @@
             const name = body.querySelector('[data-f-name]').value.trim();
             if (!name) { ckToast('没保存上：名字不能空'); return; }
             pool.name = name.slice(0, 60);
-            pool.description = body.querySelector('[data-f-desc]').value.trim().slice(0, 200);
-            pool.icon = icon;
             refreshPoolTags(pool);
             savePools();
             updateStat();
@@ -1385,7 +1755,7 @@
             ckToast('保存好了');
         });
         body.querySelector('[data-reset]').addEventListener('click', function () {
-            if (!confirm('重新洗牌？这一轮抽过的都会放回去。')) return;
+            if (!confirm('重新洗牌？')) return;
             pool.drawn = [];
             pool.round = (pool.round || 1) + 1;
             refreshPoolTags(pool);
@@ -1393,15 +1763,8 @@
             updateStat();
             ckToast('洗好了，从头开始');
         });
-        body.querySelectorAll('[data-exp]').forEach(function (b) {
-            b.addEventListener('click', function () {
-                const format = b.getAttribute('data-exp');
-                downloadText(pool.name + '-' + stamp() + (format === 'json' ? '.json' : '.txt'), serializePool(pool, format), format === 'json' ? 'application/json' : 'text/plain;charset=utf-8');
-            });
-        });
         body.querySelector('[data-del]').addEventListener('click', function () {
-            if (!confirm('删除卡池「' + pool.name + '」？里面 ' + pool.count + ' 张卡都会删掉。聊天里已经抽出来的卡不受影响。')) return;
-            if (!confirm('真的删？删了就找不回来了。')) return;
+            if (!confirm('删除卡池「' + pool.name + '」？')) return;
             const pools = ensurePools();
             const idx = pools.indexOf(pool);
             if (idx !== -1) pools.splice(idx, 1);
@@ -1418,7 +1781,8 @@
                 tag: body.querySelector('[data-a-tag]').value.trim().slice(0, 20),
                 front: front.slice(0, 500),
                 back: body.querySelector('[data-a-back]').value.trim().slice(0, 1000),
-                weight: Math.max(1, Math.min(99, Number(body.querySelector('[data-a-weight]').value) || 1))
+                weight: Math.max(1, Math.min(99, Number(body.querySelector('[data-a-weight]').value) || 1)),
+                lang: pool.id === 'vocab' ? poolLang(pool) : ''
             });
             body.querySelector('[data-a-front]').value = '';
             body.querySelector('[data-a-back]').value = '';
@@ -1451,7 +1815,7 @@
             box.innerHTML = shown.slice(0, 400).map(function (card) {
                 if (editing === card.id) {
                     return '<div class="cards-card-row editing" data-card="' + escapeHtml(card.id) + '"><div class="cards-add-row"><input class="input-like ck-input" data-e-tag maxlength="20" value="' + escapeHtml(card.tag || '') + '" placeholder="标签"><label class="ck-weight"><span>×</span><input class="input-like ck-input" data-e-weight type="number" min="1" max="99" value="' + (card.weight || 1) + '"></label></div>' +
-                        '<textarea class="input-like ck-input" data-e-front rows="2">' + escapeHtml(card.front) + '</textarea><textarea class="input-like ck-input" data-e-back rows="2" placeholder="反面（可选）">' + escapeHtml(card.back || '') + '</textarea>' +
+                        '<textarea class="input-like ck-input" data-e-front rows="2">' + escapeHtml(card.front) + '</textarea><textarea class="input-like ck-input" data-e-back rows="2" placeholder="反面">' + escapeHtml(card.back || '') + '</textarea>' +
                         '<div class="ck-btnrow"><button class="ck-primary" type="button" data-e-save>保存</button><button class="ck-ghost" type="button" data-e-cancel>取消</button><button class="ck-ghost ck-danger" type="button" data-e-del>删除</button></div></div>';
                 }
                 return '<button type="button" class="cards-card-row" data-card="' + escapeHtml(card.id) + '">' + (card.tag ? '<span class="cards-card-tag">' + escapeHtml(card.tag) + '</span>' : '') +
@@ -1495,10 +1859,10 @@
     function describeDrawsForAI(draws, chat) {
         if (!Array.isArray(draws) || !draws.length) return '';
         const myName = (chat && chat.myName) || '我';
-        const taName = (chat && chat.realName) || 'TA';
+        const taName = (chat && chat.realName) || '好友';
         return draws.map(function (draw) {
             const who = draw.by === 'ta' ? taName : myName;
-            const target = draw.for === 'ta' ? taName : (draw.by === draw.for ? '自己' : myName);
+            const target = draw.by === draw.for ? '自己' : (draw.for === 'ta' ? taName : myName);
             const pool = draw.poolName ? '（卡池：' + draw.poolName + (draw.putBack ? '，放回' : '') + '）' : '';
             const lines = (draw.items || []).map(function (item) {
                 return '  ' + (item.of ? '第 ' + item.no + '/' + item.of + ' 张 ' : '') + (item.tag ? '[' + item.tag + '] ' : '') + String(item.front || '').replace(/\n/g, ' ') + (item.back ? ' ／ 反面：' + String(item.back).replace(/\n/g, ' ') : '');
@@ -1507,8 +1871,30 @@
         }).join('\n');
     }
 
-    // 角色盲抽：AI 在回复里写 [抽卡:卡池名|想说的话]，这里真的抽一手
-    function drawForAi(poolName, note, forWhom) {
+    function describeDeckForAI(deck, chat) {
+        if (!deck) return '';
+        const taName = (chat && (chat.realName || chat.name)) || '好友';
+        return '[我给' + taName + '摊开了一副「' + (deck.poolName || '抽卡') + '」牌组（' + (Number(deck.count) || 1) +
+            ' 张牌背朝上' + (deck.tag ? '，只抽「' + deck.tag + '」' : '') + '），让' + taName + '自己从里面抽牌。]';
+    }
+
+    function hasPendingDraw(chat) {
+        return !!(chat && chat.cardDrawPending && chat.cardDrawPending.draw);
+    }
+
+    function takePendingDraw(chat, note) {
+        if (!hasPendingDraw(chat)) return null;
+        const draw = chat.cardDrawPending.draw;
+        delete chat.cardDrawPending;
+        if (note) draw.note = String(note).slice(0, 80);
+        draw.createdAt = new Date().toISOString();
+        return draw;
+    }
+
+    // 角色抽牌：优先使用「给 TA 抽」牌组邀请已经抽好的那张；平时才现场盲抽
+    function drawForAi(poolName, note, forWhom, chat) {
+        const pending = takePendingDraw(chat || null, note);
+        if (pending) return pending;
         const pool = findPool(String(poolName || '').trim());
         if (!pool) return null;
         const prevFor = drawPrefs.for;
@@ -1518,20 +1904,34 @@
         return result && result.draw ? result.draw : null;
     }
 
-    function buildPromptSection() {
-        return '\n\n【抽卡（"给你抽一张"）】\n你们有一副共同的卡池，可以互相抽卡。\n- 你想抽卡送给对方时，在回复里写标记 [抽卡:卡池名|想随卡说的一句话]。卡池名必须和现有卡池名字完全一致；那句话可省略，写成 [抽卡:卡池名]。\n- 标记会被真的抽卡替换：对方会收到一张背面朝上的卡，自己点开翻面。你抽到时就知道抽到了什么，但在对方翻开之前，绝不要在回复里念出卡片上的内容。\n- 对方抽卡给你时，你会收到 [XX给TA抽了 N 张卡（卡池：…）：…] 这样的文字描述，照常认真回应；对方给自己抽的卡，就等对方开口。\n- 一次消息最多一个抽卡标记；不要每条消息都抽卡，自然地用。';
+    function buildPromptSection(chat) {
+        let section = '\n\n【抽卡（"给你抽一张"）】\n你们有一副共同的卡池，可以互相抽卡。\n' +
+            '- 你想主动抽卡送给对方时，在回复里写标记 [抽卡:卡池名|想随卡说的一句话]。卡池名必须和现有卡池名字完全一致；那句话可省略，写成 [抽卡:卡池名]。\n' +
+            '- 标记会被真的抽卡替换：对方会收到一张背面朝上的卡，自己点开翻面。你抽到时就知道抽到了什么，但在对方翻开之前，绝不要在回复里念出卡片上的内容。\n' +
+            '- 如果对方给你摊开了一副牌组（历史里写成 [我给好友摊开了一副「…」牌组…]），并出现【抽卡邀请】告诉你本轮抽到的牌：先用 [抽卡:卡池名|可省略想说的话] 把牌发出来，紧接着直接回答牌面/反面的问题；不要提“系统”“标记”“抽到的结果”。\n' +
+            '- 对方给自己抽的卡，等对方开口；不要每条消息都抽卡，自然地用。';
+        if (chat && chat.cardDrawPending && chat.cardDrawPending.draw) {
+            section += '\n\n' + buildDeckInstruction(chat.cardDrawPending.draw, chat.cardDrawPending.draw, chat);
+        }
+        return section;
     }
 
     // ── 暴露 API ──
     window.CardDraw = {
         cardsMarkup: cardsMarkup,
+        deckMarkup: deckMarkup,
         bindCardClicks: bindCardClicks,
         drawCards: drawCards,
         voidDraw: voidDraw,
         drawForAi: drawForAi,
+        takePendingDraw: takePendingDraw,
+        hasPendingDraw: hasPendingDraw,
         describeDrawsForAI: describeDrawsForAI,
+        describeDeckForAI: describeDeckForAI,
         buildPromptSection: buildPromptSection,
         parseCardsText: parseCardsText,
+        parsePoolCardsText: parsePoolCardsText,
+        POOL_TXT_TEMPLATE: POOL_TXT_TEMPLATE,
         parseCardsJson: parseCardsJson,
         importParsed: importParsed,
         serializePool: serializePool,
