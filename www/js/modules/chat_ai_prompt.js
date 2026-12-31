@@ -141,7 +141,7 @@ function voiceMarkerHint(character) {
 
 /* 节日祝福信息库：给节日提示词用。
    auto=false 的节日只让角色知道今天是什么日子，不主动送祝福（如植树节、中元节）。
-   greeting 是给模型参考的祝福语方向，不是要求照抄。 */
+   greeting 保留为节日资料，不再写进提示词要求模型照说，避免所有角色都回同一句祝福。 */
 const FESTIVAL_GREETING_INFO = {
     '元旦': { key: 'yuandan', label: '元旦（新年）', greeting: '新年快乐、元旦快乐、跨年快乐', auto: true },
     '春节': { key: 'chunjie', label: '春节', greeting: '新年快乐、新春快乐、过年好', auto: true },
@@ -195,27 +195,28 @@ function getFestivalGreetingInfo(date) {
 }
 try { window.getFestivalGreetingInfo = getFestivalGreetingInfo; } catch (e) { }
 
-/* 今日节日提示：从日历节日库读取今天是什么节日，让角色在聊天时主动有节日反应 */
+/* 今日节日提示：只把日期和节日作为背景告诉角色，
+   是否提起、怎么表达由角色人设、关系与当前聊天内容决定，不强制祝福或固定句式。 */
 function todayFestivalHint(date) {
     const d = date || new Date();
     const info = (typeof getFestivalGreetingInfo === 'function') ? getFestivalGreetingInfo(d) : null;
     if (!info) return '';
     const md = `${d.getMonth() + 1}月${d.getDate()}日`;
+    const bgRule = `这只是给你知晓的日期背景，不是必须完成的问候或祝福任务。请完全按照你的角色人设、说话习惯、你们的关系和当前聊天内容来回应：话题相关或气氛合适时可以用符合你性格的方式自然带一句；话题不相关就正常接着聊，不要硬转话题、不要强行送祝福，也不要套用统一的祝福模板或固定台词。`;
     if (info.auto === false) {
-        return `今天是${md}，${info.name}。你知道今天是${info.name}就好；聊天里自然相关可以提一句，不用刻意当成要送祝福的节日，更不要把它说成别的节日。\n`;
+        return `今天是${md}，${info.name}。你知道今天是${info.name}就好，把它当作普通日期背景；聊到相关话题时可以自然提一句，不用刻意送祝福，更不要把它说成别的节日。\n`;
     }
-    const greet = info.greeting || `${info.name}快乐`;
     if (info.eve) {
-        return `今天是${md}，${info.label}。今晚跨年，明天（1月1日）就是元旦、新的一年。这是一个特别的日子，不要当成普通夜晚：如果你们今天还没聊到跨年/新年，请在你的第一条回复里主动、明确地送上跨年或新年祝福（比如“${greet}”），可以结合你的性格和你们的关系，自然聊聊跨年、守岁、新年愿望或接下来的一年；如果对方已经提过或你已经祝福过，就正常接着聊，不要重复。不要把它说成别的节日。\n`;
+        return `今天是${md}，${info.label}。今晚跨年，明天（1月1日）就是元旦、新的一年。${bgRule}不要把它说成别的节日，也不要反复重复同一句祝福。\n`;
     }
     if (info.name === '除夕') {
-        return `今天是${md}，除夕，明天就是春节。今天是重要的传统节日，不要当成普通日子：如果你们今天还没聊到除夕/春节，请在你的第一条回复里主动、明确地送上除夕或新年祝福（比如“${greet}”），可以结合你的性格、守岁/年夜饭/团圆等习俗和你们的关系自然聊；如果对方已经提过或你已经祝福过，就正常接着聊，不要重复祝福，也不要像群发模板。更不要把它说成别的节日。\n`;
+        return `今天是${md}，除夕，明天就是春节。${bgRule}不要把它说成别的节日，也不要反复重复同一句祝福。\n`;
     }
-    return `今天是${md}，${info.label}。今天是节日，不要当成普通日子：如果你们今天还没聊到${info.name}、你还没送过节日祝福，请在你的第一条回复里主动、明确地送上${info.name}的祝福（比如“${greet}”），可以结合你的性格、常见习俗和你们的关系，自然聊吃的、怎么过节或关心对方；如果对方已经提过或你已经祝福过，就正常接着聊，不要重复祝福，也不要像群发模板。更不要把它说成别的节日。\n`;
+    return `今天是${md}，${info.label}。${bgRule}更不要把它说成别的节日。\n`;
 }
 
-/* 节日刚过去 1~3 天内的补位提示：比如 1 月 2~4 日来找角色聊天，
-   角色仍要记得昨天/前天/3 天前是元旦，并能自然补一句祝福或问问怎么过的。
+/* 节日刚过去 1~3 天内的提示：比如 1 月 2~4 日来找角色聊天，
+   角色知道昨天/前天/3 天前是某个节日即可；是否提起由人设和聊天内容自然决定。
    只在聊天回复时随提示词注入，不会主动发消息。 */
 function recentFestivalHint(date) {
     const d = date || new Date();
@@ -227,14 +228,14 @@ function recentFestivalHint(date) {
         if (!info || info.auto === false) continue;
         const rel = offset === 1 ? '昨天' : offset === 2 ? '前天' : '3天前';
         const pastMd = `${past.getMonth() + 1}月${past.getDate()}日`;
-        const greet = info.greeting || `${info.name}快乐`;
-        return `今天是${d.getMonth() + 1}月${d.getDate()}日。${rel}（${pastMd}）是${info.label}，虽然节日已经过去，但你要记得这件事：如果今天还没聊到${info.name}，请在你的第一条回复里自然地提一下${rel}是${info.name}，比如补一句${info.name}的祝福（如“${greet}”）或问问对方${rel}是怎么过的；不要装作不知道，也不要把它说成今天或明天的节日，更不要说成别的节日。\n`;
+        return `今天是${d.getMonth() + 1}月${d.getDate()}日。${rel}（${pastMd}）是${info.label}，这是你知道的日期背景，不是必须补祝福的任务：请按你的角色人设、说话习惯、你们的关系和当前聊天内容自然回应，话题相关或气氛合适时顺口提一句、问问对方怎么过的都可以；话题不相关就正常聊，不要硬提、不要强行补祝福，也不要套用统一模板。不要把它说成今天或明天的节日，更不要说成别的节日。\n`;
     }
     return '';
 }
 
-/* 节日来之前 1~3 天的倒数提示：比如 12 月 29~31 日来找角色聊天，
-   角色要记得元旦快到了（倒数还有几天）。只在聊天回复时随提示词注入，不会主动发消息。 */
+/* 节日来之前 1~3 天的提示：比如 12 月 29~31 日来找角色聊天，
+   角色知道元旦快到了即可；是否提及由人设和聊天内容决定，不强制倒数或提前祝福。
+   只在聊天回复时随提示词注入，不会主动发消息。 */
 function upcomingFestivalHint(date) {
     const d = date || new Date();
     if (typeof getFestivalGreetingInfo !== 'function') return '';
@@ -249,12 +250,10 @@ function upcomingFestivalHint(date) {
         items.push({ rel, md: futureMd, info });
     }
     if (!items.length) return '';
-    const main = items[items.length - 1].info;
-    const greet = main.greeting || `${main.name}快乐`;
     const parts = items.map(it => `${it.rel}（${it.md}）是${it.info.label}`).join('，');
     const names = [];
     items.forEach(it => { if (names.indexOf(it.info.name) === -1) names.push(it.info.name); });
-    return `今天是${d.getMonth() + 1}月${d.getDate()}日。${parts}，节日快到了，你要记得这件事：如果今天还没聊到${names.join('、')}，请在你的第一条回复里自然地提一下节日快到了（比如倒数还有几天、准备怎么过节，或提前送一句${main.name}的祝福如“${greet}”）；不要装作不知道，也不要说成今天已经过节，更不要说成别的节日。\n`;
+    return `今天是${d.getMonth() + 1}月${d.getDate()}日。${parts}，节日快到了，这只是给你知晓的日期背景，不是必须倒数或提前送祝福的任务：请按你的角色人设、说话习惯、你们的关系和当前聊天内容自然回应，话题相关或气氛合适时可以顺口提一句；话题不相关就正常聊，不要强行倒数、不要强行祝福，也不要套用固定句式。不要装作不知道，也不要说成今天已经过节，更不要说成别的节日。\n`;
 }
 
 /* 二十四节气：只作为季节/气候背景，不当作节日；有民俗的节气才提一句习俗 */

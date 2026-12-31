@@ -3,6 +3,16 @@
 // 原声语音消息当前播放的 Audio 元素（全局同一时间只播一条）
 let rawVoiceAudioEl = null;
 
+// 群系统提示里，群主（用户本人）在界面上显示为「你」；消息原文/角色上下文仍保留「群主」
+function groupSystemActorLabel(actor, chat) {
+    const a = String(actor == null ? '' : actor).trim();
+    if (!a) return a;
+    if (a === '群主' || a === '我') return '你';
+    const meName = chat && chat.me && (chat.me.nickname || chat.me.name);
+    if (meName && a === String(meName).trim()) return '你';
+    return a;
+}
+
 // 头像框包装：给头像 img 外套一层带背景头像框的 span（CSS ::after 绘制框，偏移由 CSS 变量控制）
 // 私聊传角色/我的框；群聊传成员专属头像框（group.memberAvatarFrames[senderId]）或我的框
 function applyAvatarFrame(avatarImg, frame, chatType) {
@@ -26,6 +36,42 @@ function applyAvatarFrame(avatarImg, frame, chatType) {
     }
     wrap.appendChild(avatarImg);
     return wrap;
+}
+
+/* 头像显示模式是应用的核心设置，不能被自定义气泡 CSS 里的 !important 规则改写。
+   给头像元素及其所在的 .message-info / 头像框容器直接写行内 !important——行内 !important
+   在 CSS 优先级里高于任何样式表规则，主题写什么都盖不掉。 */
+function applyAvatarModeGuard(avatarImg, messageInfo, state) {
+    if (!avatarImg) return;
+    const wrap = avatarImg.parentElement && avatarImg.parentElement.classList && avatarImg.parentElement.classList.contains('avatar-frame-wrap')
+        ? avatarImg.parentElement : null;
+    const set = (el, props) => {
+        if (!el || !el.style) return;
+        Object.keys(props).forEach(k => el.style.setProperty(k, props[k], 'important'));
+    };
+    if (state === 'hide') {
+        set(avatarImg, { display: 'none', visibility: 'hidden', opacity: '0' });
+        set(wrap, { display: 'none', visibility: 'hidden', opacity: '0' });
+        return;
+    }
+    if (messageInfo) {
+        set(messageInfo, { display: 'flex', visibility: 'visible', opacity: '1' });
+    }
+    if (state === 'ghost') {
+        set(avatarImg, { display: 'block', visibility: 'hidden', opacity: '0' });
+        set(wrap, { display: 'inline-flex', visibility: 'hidden', opacity: '0' });
+    } else {
+        set(avatarImg, { display: 'block', visibility: 'visible', opacity: '1' });
+        set(wrap, { display: 'inline-flex', visibility: 'visible', opacity: '1' });
+    }
+}
+
+/* 连续消息判断用的发送者身份：养崽小螃蟹得算独立一个“人”，
+   否则它插在角色连发中间时会被并进角色那一组，头像跟着被藏掉。 */
+function avatarSenderKey(msg) {
+    if (!msg) return '';
+    if (msg.isNurseryPet) return 'nursery_pet:' + (msg.petId || '');
+    return msg.role === 'user' ? 'user' : (msg.senderId || msg.senderName || 'assistant');
 }
 
 // 角色发来的「照片/视频」有两种形态：没出图时是文字卡，出图后是照片卡
@@ -264,8 +310,8 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
         if (!isSystemMsg && prevVisibleMsg) {
             // 连续消息只看当前这一页里前面的消息（按顺序记录上一条可见消息，不再每条都回头全扫）
             const prevMsg = prevVisibleMsg;
-            const currentSender = msg.role === 'user' ? 'user' : (msg.senderId || msg.senderName || 'assistant');
-            const prevSender = prevMsg.role === 'user' ? 'user' : (prevMsg.senderId || prevMsg.senderName || 'assistant');
+            const currentSender = avatarSenderKey(msg);
+            const prevSender = avatarSenderKey(prevMsg);
             const timeGap = msg.timestamp - prevMsg.timestamp;
             const isTimeClose = timeGap < 10 * 60 * 1000;
             if (currentSender === prevSender && isTimeClose) {
@@ -483,9 +529,15 @@ function createThinkingPanelElement(message, chat) {
 }
 
 /* 养崽小螃蟹在聊天里的插话：和角色同侧（左），头像直接用当前小螃蟹形象，不套头像框/圆框 */
-function createNurseryPetBubbleElement(message, chat) {
+function createNurseryPetBubbleElement(message, chat, isContinuous = false) {
     const wrapper = document.createElement('div');
     wrapper.className = 'message-wrapper received pn-chat-row';
+    const avatarMode = (chat && chat.avatarMode) || 'full';
+    let avatarState = 'show';
+    if (avatarMode === 'hidden') avatarState = 'hide';
+    else if (avatarMode !== 'full' && isContinuous) avatarState = 'ghost';
+    if (avatarState === 'hide') wrapper.classList.add('no-avatar-layout');
+    else if (avatarState === 'ghost') wrapper.classList.add('avatar-invisible-layout');
     if (message.id) wrapper.dataset.id = message.id;
     const row = document.createElement('div');
     row.className = 'message-bubble-row';
@@ -501,9 +553,10 @@ function createNurseryPetBubbleElement(message, chat) {
     }
     avatarImg.src = art;
     avatarImg.alt = message.petName || '小团子';
-    avatarImg.className = 'message-avatar pn-chat-avatar';
+    avatarImg.className = 'message-avatar pn-chat-avatar' + (avatarState === 'hide' ? ' avatar-hidden' : avatarState === 'ghost' ? ' avatar-invisible' : '');
     avatarImg.setAttribute('draggable', 'false');
     info.appendChild(avatarImg);
+    applyAvatarModeGuard(avatarImg, info, avatarState);
     const bubble = document.createElement('div');
     bubble.className = 'message-bubble received pn-chat-bubble';
     const textSpan = document.createElement('span');
@@ -524,7 +577,7 @@ function createNurseryPetBubbleElement(message, chat) {
 function createMessageBubbleElement(message, isContinuous = false, chatOverride = null) {
     const chat = chatOverride || ((currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId));
     /* 养崽小螃蟹插话：独立渲染，不走角色头像框/气泡主题/回复解析 */
-    if (message && message.isNurseryPet) return createNurseryPetBubbleElement(message, chat);
+    if (message && message.isNurseryPet) return createNurseryPetBubbleElement(message, chat, isContinuous);
     // 这里需要把 isThinking 从 message 里解构出来
     let {role, content, timestamp, id, transferStatus, giftStatus, stickerData, senderId, quote, isWithdrawn, originalContent, isStatusUpdate, isThinking} = message;
 
@@ -566,18 +619,23 @@ function createMessageBubbleElement(message, isContinuous = false, chatOverride 
 
     const avatarMode = chat.avatarMode || 'full';
     let avatarClass = 'message-avatar';
+    let avatarState = 'show';
     
     if (avatarMode === 'hidden') {
         avatarClass += ' avatar-hidden';
+        avatarState = 'hide';
     } else if (avatarMode === 'kkt') {
         if (role === 'user') {
             avatarClass += ' avatar-hidden';
+            avatarState = 'hide';
         } else if (isContinuous) {
             avatarClass += ' avatar-invisible';
+            avatarState = 'ghost';
         }
     } else if (avatarMode === 'merge') {
         if (isContinuous) {
             avatarClass += ' avatar-invisible';
+            avatarState = 'ghost';
         }
     }
 
@@ -742,6 +800,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             ? (role === 'user' ? chat.myAvatarFrame : ((chat.memberAvatarFrames || {})[senderId] || null))
             : (role === 'user' ? chat.myAvatarFrame : chat.avatarFrame);
         messageInfo.appendChild(applyAvatarFrame(avatarImg, afFrame, currentChatType));
+        applyAvatarModeGuard(avatarImg, messageInfo, avatarState);
 
         if (timestampStyle === 'avatar') {
             messageInfo.appendChild(timeSpan);
@@ -937,17 +996,17 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         if (message.isContextDisabled) wrapper.classList.add('context-disabled');
         let bubbleText = '';
         if (timeSkipMatch) bubbleText = timeSkipMatch[1];
-        if (inviteMatch) bubbleText = `${inviteMatch[1]}邀请${inviteMatch[2]}加入了群聊`;
-        if (inviteEnterMatch) bubbleText = `${inviteEnterMatch[1]}邀请了${inviteEnterMatch[2]}进入了群聊`;
-        if (kickMatch) bubbleText = `${kickMatch[1]}已将${kickMatch[2]}移出了群聊`;
-        if (renameMatch) bubbleText = `${renameMatch[1]}修改群名为“${renameMatch[2]}”`;
-        if (adminSetMatch) bubbleText = `${adminSetMatch[1]}将${adminSetMatch[2]}设为群管理员`;
-        if (adminCancelMatch) bubbleText = `${adminCancelMatch[1]}取消了${adminCancelMatch[2]}的群管理员身份`;
-        if (titleSetMatch) bubbleText = `群主给${titleSetMatch[1]}设置了群头衔“${titleSetMatch[2]}”`;
-        if (titleRevokeMatch) bubbleText = `群主撤下了${titleRevokeMatch[1]}的群头衔`;
+        if (inviteMatch) bubbleText = `${groupSystemActorLabel(inviteMatch[1], chat)}邀请${inviteMatch[2]}加入了群聊`;
+        if (inviteEnterMatch) bubbleText = `${groupSystemActorLabel(inviteEnterMatch[1], chat)}邀请了${inviteEnterMatch[2]}进入了群聊`;
+        if (kickMatch) { const a = groupSystemActorLabel(kickMatch[1], chat); bubbleText = `${a}${a === '你' ? '把' : '已将'}${kickMatch[2]}移出了群聊`; }
+        if (renameMatch) bubbleText = `${groupSystemActorLabel(renameMatch[1], chat)}修改群名为“${renameMatch[2]}”`;
+        if (adminSetMatch) { const a = groupSystemActorLabel(adminSetMatch[1], chat); bubbleText = `${a}${a === '你' ? '把' : '将'}${adminSetMatch[2]}设为群管理员`; }
+        if (adminCancelMatch) bubbleText = `${groupSystemActorLabel(adminCancelMatch[1], chat)}取消了${adminCancelMatch[2]}的群管理员身份`;
+        if (titleSetMatch) bubbleText = `你给${titleSetMatch[1]}设置了群头衔“${titleSetMatch[2]}”`;
+        if (titleRevokeMatch) bubbleText = `你撤下了${titleRevokeMatch[1]}的群头衔`;
         if (noticeUpdateMatch) bubbleText = `群管理员${noticeUpdateMatch[1]}修改了群公告`;
-        if (groupMuteMatch) bubbleText = `${groupMuteMatch[1]}将${groupMuteMatch[2]}禁言了${groupMuteMatch[3]}`;
-        if (groupUnmuteMatch) bubbleText = `${groupUnmuteMatch[1]}解除了${groupUnmuteMatch[2]}的禁言（禁言时长：${groupUnmuteMatch[3]}）`;
+        if (groupMuteMatch) { const a = groupSystemActorLabel(groupMuteMatch[1], chat); bubbleText = `${a}${a === '你' ? '把' : '将'}${groupMuteMatch[2]}禁言了${groupMuteMatch[3]}`; }
+        if (groupUnmuteMatch) bubbleText = `${groupSystemActorLabel(groupUnmuteMatch[1], chat)}解除了${groupUnmuteMatch[2]}的禁言（禁言时长：${groupUnmuteMatch[3]}）`;
         if (groupMuteExpireMatch) bubbleText = `${groupMuteExpireMatch[1]}的禁言已到期（禁言时长：${groupMuteExpireMatch[2]}）`;
         if (updateStatusMatch) bubbleText = `${String(updateStatusMatch[1]).trim()} 更新状态为：${String(updateStatusMatch[2]).trim()}`;
         if (callInviteMatch) bubbleText = `${callInviteMatch[1]}向${callInviteMatch[2]}发起了${callInviteMatch[3]}通话`;
@@ -1903,6 +1962,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         ? (isSent ? chat.myAvatarFrame : ((chat.memberAvatarFrames || {})[senderId] || null))
         : (isSent ? chat.myAvatarFrame : chat.avatarFrame);
     messageInfo.appendChild(applyAvatarFrame(avatarImg, afFrame, currentChatType));
+    applyAvatarModeGuard(avatarImg, messageInfo, avatarState);
 
     if (timestampStyle === 'avatar') {
         messageInfo.appendChild(timeSpan);
@@ -2754,8 +2814,8 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 }
 
                 if (prevMsg) {
-                    const currentSender = message.role === 'user' ? 'user' : (message.senderId || message.senderName || 'assistant');
-                    const prevSender = prevMsg.role === 'user' ? 'user' : (prevMsg.senderId || prevMsg.senderName || 'assistant');
+                    const currentSender = avatarSenderKey(message);
+                    const prevSender = avatarSenderKey(prevMsg);
                     const timeGap = message.timestamp - prevMsg.timestamp;
                     const isTimeClose = timeGap < 10 * 60 * 1000;
 
@@ -2884,8 +2944,8 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             }
 
             if (prevMsg) {
-                const currentSender = message.role === 'user' ? 'user' : (message.senderId || message.senderName || 'assistant');
-                const prevSender = prevMsg.role === 'user' ? 'user' : (prevMsg.senderId || prevMsg.senderName || 'assistant');
+                const currentSender = avatarSenderKey(message);
+                const prevSender = avatarSenderKey(prevMsg);
                 const timeGap = message.timestamp - prevMsg.timestamp;
                 const isTimeClose = timeGap < 10 * 60 * 1000;
 

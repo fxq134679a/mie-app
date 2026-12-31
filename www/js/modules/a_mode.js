@@ -125,6 +125,15 @@
         }
         // 事件类消息 → 系统通知样式（与 B 一致）
         let m;
+        // 群主（用户本人）的群操作在界面上显示为「你」；消息原文仍保留「群主」供角色读取
+        const meActorLabel = (actor) => {
+            const a = String(actor == null ? '' : actor).trim();
+            if (!a) return a;
+            if (a === '群主' || a === '我') return '你';
+            const meName = chat && chat.me && (chat.me.nickname || chat.me.name);
+            if (meName && a === String(meName).trim()) return '你';
+            return a;
+        };
         if ((m = raw.match(/\[(视频|语音)通话记录[：:](.*?)[；;](.*?)[；;](.*?)\]/)))
             return { who: 'sys', text: (m[1] === '视频' ? '视频通话结束 ' : '语音通话结束 ') + m[3] };
         if ((m = raw.match(/\[(.*?)向(.*?)发起了(视频|语音)通话\]/)))
@@ -134,13 +143,15 @@
         if ((m = raw.match(/\[system-display:([\s\S]+?)\]/)))
             return { who: 'sys', text: m[1].trim() };
         if ((m = raw.match(/\[(.*?)邀请(.*?)加入了群聊\]/)))
-            return { who: 'sys', text: m[1] + '邀请' + m[2] + '加入了群聊' };
+            return { who: 'sys', text: meActorLabel(m[1]) + '邀请' + m[2] + '加入了群聊' };
         if ((m = raw.match(/\[(.*?)邀请了(.*?)进入了群聊\]/)))
-            return { who: 'sys', text: m[1] + '邀请了' + m[2] + '进入了群聊' };
-        if ((m = raw.match(/\[(.*?)已将(.*?)移出了群聊\]/)))
-            return { who: 'sys', text: m[1] + '已将' + m[2] + '移出了群聊' };
+            return { who: 'sys', text: meActorLabel(m[1]) + '邀请了' + m[2] + '进入了群聊' };
+        if ((m = raw.match(/\[(.*?)已将(.*?)移出了群聊\]/))) {
+            const a = meActorLabel(m[1]);
+            return { who: 'sys', text: a + (a === '你' ? '把' : '已将') + m[2] + '移出了群聊' };
+        }
         if ((m = raw.match(/\[(.*?)修改群名为[：:](.*?)\]/)))
-            return { who: 'sys', text: m[1] + '修改群名为“' + m[2] + '”' };
+            return { who: 'sys', text: meActorLabel(m[1]) + '修改群名为“' + m[2] + '”' };
         // 群头衔仅 PHONE/普通模式使用，A 模式不展示这类历史事件
         if (/^\[群主给[^\]]+?设置了群头衔[：:][^\]]+?\]\s*$/.test(raw) || /^\[群主撤下了[^\]]+?的群头衔\]\s*$/.test(raw))
             return { who: 'hide', text: '' };

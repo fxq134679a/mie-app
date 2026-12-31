@@ -293,6 +293,15 @@
             };
         }
         let m;
+        // 群主（用户本人）的群操作在界面上显示为「你」；消息原文仍保留「群主」供角色读取
+        const meActorLabel = (actor) => {
+            const a = String(actor == null ? '' : actor).trim();
+            if (!a) return a;
+            if (a === '群主' || a === '我') return '你';
+            const meName = chat && chat.me && (chat.me.nickname || chat.me.name);
+            if (meName && a === String(meName).trim()) return '你';
+            return a;
+        };
         // 小纸条：显示成纸团气泡（点开摊开看字），正文不外露
         if (msg.isNote && msg.note && msg.note.text) {
             return { who: msg.role === 'user' ? 'me' : 'ai', text: '', note: msg.note };
@@ -315,13 +324,15 @@
                 call: { type: m[1], duration: cCallDurationText(m[3]) }
             };
         if ((m = raw.match(/\[(.*?)邀请(.*?)加入了群聊\]/)))
-            return { who: 'sys', text: m[1] + '邀请' + m[2] + '加入了群聊' };
+            return { who: 'sys', text: meActorLabel(m[1]) + '邀请' + m[2] + '加入了群聊' };
         if ((m = raw.match(/\[(.*?)邀请了(.*?)进入了群聊\]/)))
-            return { who: 'sys', text: m[1] + '邀请了' + m[2] + '进入了群聊' };
-        if ((m = raw.match(/\[(.*?)已将(.*?)移出了群聊\]/)))
-            return { who: 'sys', text: m[1] + '已将' + m[2] + '移出了群聊' };
+            return { who: 'sys', text: meActorLabel(m[1]) + '邀请了' + m[2] + '进入了群聊' };
+        if ((m = raw.match(/\[(.*?)已将(.*?)移出了群聊\]/))) {
+            const a = meActorLabel(m[1]);
+            return { who: 'sys', text: a + (a === '你' ? '把' : '已将') + m[2] + '移出了群聊' };
+        }
         if ((m = raw.match(/\[(.*?)修改群名为[：:](.*?)\]/)))
-            return { who: 'sys', text: m[1] + '修改群名为“' + m[2] + '”' };
+            return { who: 'sys', text: meActorLabel(m[1]) + '修改群名为“' + m[2] + '”' };
         // 群头衔仅 PHONE/普通模式使用，C 模式不展示这类历史事件
         if (/^\[群主给[^\]]+?设置了群头衔[：:][^\]]+?\]\s*$/.test(raw) || /^\[群主撤下了[^\]]+?的群头衔\]\s*$/.test(raw))
             return { who: 'hide', text: '' };
@@ -8505,7 +8516,7 @@
             const m = chat.history[i];
             if (m) recentSig += (m.isWithdrawn ? 'w' : 'n') + String(m.content || '').length + 'g' + (m.genPhotoId || '') + ',';
         }
-        const snap = chat.id + ':' + chat.history.length + ':' + (lastMsg ? lastMsg.id : '') + ':' + recentSig + ':' + readIds.size + ':' + openedPk + ':' + pickedUpOrders + ':' + cPageFirst;
+        const snap = chat.id + ':' + chat.history.length + ':' + (lastMsg ? lastMsg.id : '') + ':' + recentSig + ':' + readIds.size + ':' + openedPk + ':' + pickedUpOrders + ':' + cPageFirst + ':' + (chat.avatarMode || 'full');
         if (!force && snap === lastSnap) return;
         lastSnap = snap;
 
@@ -8514,6 +8525,9 @@
             ? '<button type="button" class="c-load-more">加载更早的消息</button>'
             : '';
         let lastT = 0;
+        const cAvatarMode = chat.avatarMode || 'full';
+        let cPrevAvKey = '';
+        let cPrevAvTs = 0;
         visibleMsgs.forEach((msg) => {
             if (msg && msg.genPhotoId) cResolveGenPhoto(msg);
             const info = displayOf(msg, chat);
@@ -8565,6 +8579,16 @@
 
             const me = info.who === 'me';
             const isNurseryPet = !!info.nurseryPet;
+            /* 头像显示模式：与 PHONE / Claude 模式同一套规则
+               full 全部显示 / merge 连续消息只留第一条 / kkt 连续消息只留第一条且自己没有头像 / hidden 全部不显示 */
+            const avKey = isNurseryPet ? ('nursery_pet:' + (msg.petId || ''))
+                : (me ? 'user' : ('ai:' + (currentChatType === 'group' ? (msg.senderId || msg.senderName || '') : '')));
+            const avContinuous = !!cPrevAvKey && cPrevAvKey === avKey && (Number(msg.timestamp) - cPrevAvTs) < 10 * 60 * 1000;
+            cPrevAvKey = avKey;
+            cPrevAvTs = Number(msg.timestamp) || 0;
+            let avState = 'show';
+            if (cAvatarMode === 'hidden' || (cAvatarMode === 'kkt' && me)) avState = 'none';
+            else if (cAvatarMode !== 'full' && avContinuous) avState = 'ghost';
             let avUrl = '';
             let groupSender = null;
             if (!me && !isNurseryPet && currentChatType === 'group') {
@@ -8572,7 +8596,15 @@
                     ? window.findGroupMember(chat, msg.senderId, msg)
                     : ((chat.members || []).find(x => x.id === msg.senderId) || null);
             }
-            if (isNurseryPet) avUrl = info.nurseryPet.art || '';
+            if (isNurseryPet) {
+                avUrl = info.nurseryPet.art || '';
+                if (!avUrl && window.CrabNurseryCore && chat && chat.id) {
+                    try {
+                        const pet = window.CrabNurseryCore.getPet(chat.id);
+                        if (pet) avUrl = ((window.CrabNurseryCore.stageInfo(pet, msg.timestamp || Date.now()).stage || {}).art) || '';
+                    } catch (e) { /* ignore */ }
+                }
+            }
             else if (me) avUrl = (currentChatType === 'private') ? (chat.myAvatar || '') : ((chat.me && chat.me.avatar) || '');
             else avUrl = (currentChatType === 'private') ? (chat.avatar || '')
                 : (groupSender ? (groupSender.avatar || '') : (msg.senderAvatar || ''));
@@ -8587,9 +8619,14 @@
 
             html += '<div class="c-row' + (me ? ' me' : '') + (isNurseryPet ? ' pn-chat-row' : '') + '" data-mid="' + esc(msg.id) + '">';
             const patAnimCls = (!me && window.__cPatAnim && window.__cPatAnim.mid === msg.id && Date.now() < window.__cPatAnim.until) ? ' c-pat-wobble' : '';
-            html += '<div class="c-av' + (me ? ' me' : '') + (isNurseryPet ? ' pn-chat-av' : '') + patAnimCls + '">' + (avUrl
-                ? '<img src="' + esc(avUrl) + '" alt="">'
-                : esc(avName.charAt(0))) + '</div>';
+            if (avState !== 'none') {
+                const avStyle = avState === 'ghost'
+                    ? ' style="display:flex!important;visibility:hidden!important;opacity:0!important"'
+                    : ' style="display:flex!important;visibility:visible!important;opacity:1!important"';
+                html += '<div class="c-av' + (me ? ' me' : '') + (isNurseryPet ? ' pn-chat-av' : '') + patAnimCls + '"' + avStyle + '>' + (avUrl
+                    ? '<img src="' + esc(avUrl) + '" alt="">'
+                    : esc(avName.charAt(0))) + '</div>';
+            }
             let body = '<div class="c-body' + (info.orderCard ? ' c-body-card' : '') + '">';
             if (!me && info.name) {
                 body += '<div class="c-who">' + esc(info.name) + '</div>';
