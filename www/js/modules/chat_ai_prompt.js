@@ -139,14 +139,122 @@ function voiceMarkerHint(character) {
     return line;
 }
 
-/* 今日节日提示：从日历节日库读取今天是什么节日，让角色在聊天里自然知道 */
-function todayFestivalHint(date) {
+/* 节日祝福信息库：给节日提示词用。
+   auto=false 的节日只让角色知道今天是什么日子，不主动送祝福（如植树节、中元节）。
+   greeting 是给模型参考的祝福语方向，不是要求照抄。 */
+const FESTIVAL_GREETING_INFO = {
+    '元旦': { key: 'yuandan', label: '元旦（新年）', greeting: '新年快乐、元旦快乐、跨年快乐', auto: true },
+    '春节': { key: 'chunjie', label: '春节', greeting: '新年快乐、新春快乐、过年好', auto: true },
+    '除夕': { key: 'chuxi', label: '除夕', greeting: '除夕快乐、新年快乐、守岁', auto: true },
+    '元宵节': { key: 'yuanxiao', label: '元宵节', greeting: '元宵节快乐、团团圆圆', auto: true },
+    '情人节': { key: 'qingrenjie', label: '情人节', greeting: '情人节快乐', auto: true },
+    '妇女节': { key: 'funvjie', label: '妇女节', greeting: '妇女节快乐、女神节快乐', auto: true },
+    '劳动节': { key: 'laodongjie', label: '劳动节', greeting: '劳动节快乐、假期愉快', auto: true },
+    '青年节': { key: 'qingnianjie', label: '青年节', greeting: '青年节快乐', auto: false },
+    '儿童节': { key: 'ertongjie', label: '儿童节', greeting: '儿童节快乐', auto: true },
+    '建党节': { key: 'jiandangjie', label: '建党节', greeting: '', auto: false },
+    '建军节': { key: 'jianjunjie', label: '建军节', greeting: '', auto: false },
+    '教师节': { key: 'jiaoshijie', label: '教师节', greeting: '教师节快乐', auto: true },
+    '国庆节': { key: 'guoqingjie', label: '国庆节', greeting: '国庆节快乐、假期愉快', auto: true },
+    '圣诞节': { key: 'shengdanjie', label: '圣诞节', greeting: '圣诞快乐', auto: true },
+    '端午节': { key: 'duanwujie', label: '端午节', greeting: '端午安康', auto: true },
+    '七夕节': { key: 'qixijie', label: '七夕节', greeting: '七夕快乐', auto: true },
+    '中秋节': { key: 'zhongqiujie', label: '中秋节', greeting: '中秋快乐、月圆人团圆', auto: true },
+    '重阳节': { key: 'chongyangjie', label: '重阳节', greeting: '重阳安康', auto: true },
+    '腊八节': { key: 'labajie', label: '腊八节', greeting: '腊八节快乐', auto: true },
+    '植树节': { key: 'zhishujie', label: '植树节', greeting: '', auto: false },
+    '上巳节': { key: 'shangsijie', label: '上巳节', greeting: '', auto: false },
+    '龙抬头': { key: 'longtaitou', label: '龙抬头', greeting: '', auto: false },
+    '中元节': { key: 'zhongyuanjie', label: '中元节', greeting: '', auto: false }
+};
+
+/* 读取某一天对应的节日信息（含节日祝福）。
+   dateKey 为本地日期 YYYY-MM-DD；12 月 31 日额外识别为「跨年夜」。 */
+function getFestivalGreetingInfo(date) {
     const d = date || new Date();
-    if (typeof calFestivalOf !== 'function') return '';
+    const m = d.getMonth() + 1;
+    const day = d.getDate();
+    const dateKey = d.getFullYear() + '-' + String(m).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+    if (m === 12 && day === 31) {
+        return { key: 'kuanianye', name: '跨年夜', label: '跨年夜（元旦前夕）', greeting: '跨年快乐、新年快乐', auto: true, eve: true, dateKey: dateKey };
+    }
+    if (typeof calFestivalOf !== 'function') return null;
     let name = '';
     try { name = calFestivalOf(d) || ''; } catch (e) { name = ''; }
-    if (!name) return '';
-    return `今天是${d.getMonth() + 1}月${d.getDate()}日，节日是${name}。你知道今天是${name}，请按你的性格和你们的关系，自然地带着这个节日的氛围、常见习俗或祝福来回应；对方聊到就接上，没聊到也不用每句都刻意提，更不要把它说成别的节日。\n`;
+    if (!name) return null;
+    const info = FESTIVAL_GREETING_INFO[name] || { key: 'fest_' + name, label: name, greeting: name + '快乐', auto: true };
+    return {
+        key: info.key,
+        name: name,
+        label: info.label || name,
+        greeting: info.greeting || (name + '快乐'),
+        auto: info.auto !== false,
+        eve: false,
+        dateKey: dateKey
+    };
+}
+try { window.getFestivalGreetingInfo = getFestivalGreetingInfo; } catch (e) { }
+
+/* 今日节日提示：从日历节日库读取今天是什么节日，让角色在聊天时主动有节日反应 */
+function todayFestivalHint(date) {
+    const d = date || new Date();
+    const info = (typeof getFestivalGreetingInfo === 'function') ? getFestivalGreetingInfo(d) : null;
+    if (!info) return '';
+    const md = `${d.getMonth() + 1}月${d.getDate()}日`;
+    if (info.auto === false) {
+        return `今天是${md}，${info.name}。你知道今天是${info.name}就好；聊天里自然相关可以提一句，不用刻意当成要送祝福的节日，更不要把它说成别的节日。\n`;
+    }
+    const greet = info.greeting || `${info.name}快乐`;
+    if (info.eve) {
+        return `今天是${md}，${info.label}。今晚跨年，明天（1月1日）就是元旦、新的一年。这是一个特别的日子，不要当成普通夜晚：如果你们今天还没聊到跨年/新年，请在你的第一条回复里主动、明确地送上跨年或新年祝福（比如“${greet}”），可以结合你的性格和你们的关系，自然聊聊跨年、守岁、新年愿望或接下来的一年；如果对方已经提过或你已经祝福过，就正常接着聊，不要重复。不要把它说成别的节日。\n`;
+    }
+    if (info.name === '除夕') {
+        return `今天是${md}，除夕，明天就是春节。今天是重要的传统节日，不要当成普通日子：如果你们今天还没聊到除夕/春节，请在你的第一条回复里主动、明确地送上除夕或新年祝福（比如“${greet}”），可以结合你的性格、守岁/年夜饭/团圆等习俗和你们的关系自然聊；如果对方已经提过或你已经祝福过，就正常接着聊，不要重复祝福，也不要像群发模板。更不要把它说成别的节日。\n`;
+    }
+    return `今天是${md}，${info.label}。今天是节日，不要当成普通日子：如果你们今天还没聊到${info.name}、你还没送过节日祝福，请在你的第一条回复里主动、明确地送上${info.name}的祝福（比如“${greet}”），可以结合你的性格、常见习俗和你们的关系，自然聊吃的、怎么过节或关心对方；如果对方已经提过或你已经祝福过，就正常接着聊，不要重复祝福，也不要像群发模板。更不要把它说成别的节日。\n`;
+}
+
+/* 节日刚过去 1~3 天内的补位提示：比如 1 月 2~4 日来找角色聊天，
+   角色仍要记得昨天/前天/3 天前是元旦，并能自然补一句祝福或问问怎么过的。
+   只在聊天回复时随提示词注入，不会主动发消息。 */
+function recentFestivalHint(date) {
+    const d = date || new Date();
+    if (typeof getFestivalGreetingInfo !== 'function') return '';
+    for (let offset = 1; offset <= 3; offset++) {
+        const past = new Date(d.getFullYear(), d.getMonth(), d.getDate() - offset, 12);
+        let info = null;
+        try { info = getFestivalGreetingInfo(past); } catch (e) { info = null; }
+        if (!info || info.auto === false) continue;
+        const rel = offset === 1 ? '昨天' : offset === 2 ? '前天' : '3天前';
+        const pastMd = `${past.getMonth() + 1}月${past.getDate()}日`;
+        const greet = info.greeting || `${info.name}快乐`;
+        return `今天是${d.getMonth() + 1}月${d.getDate()}日。${rel}（${pastMd}）是${info.label}，虽然节日已经过去，但你要记得这件事：如果今天还没聊到${info.name}，请在你的第一条回复里自然地提一下${rel}是${info.name}，比如补一句${info.name}的祝福（如“${greet}”）或问问对方${rel}是怎么过的；不要装作不知道，也不要把它说成今天或明天的节日，更不要说成别的节日。\n`;
+    }
+    return '';
+}
+
+/* 节日来之前 1~3 天的倒数提示：比如 12 月 29~31 日来找角色聊天，
+   角色要记得元旦快到了（倒数还有几天）。只在聊天回复时随提示词注入，不会主动发消息。 */
+function upcomingFestivalHint(date) {
+    const d = date || new Date();
+    if (typeof getFestivalGreetingInfo !== 'function') return '';
+    const items = [];
+    for (let offset = 1; offset <= 3; offset++) {
+        const future = new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset, 12);
+        let info = null;
+        try { info = getFestivalGreetingInfo(future); } catch (e) { info = null; }
+        if (!info || info.auto === false) continue;
+        const rel = offset === 1 ? '明天' : offset === 2 ? '后天' : '3天后';
+        const futureMd = `${future.getMonth() + 1}月${future.getDate()}日`;
+        items.push({ rel, md: futureMd, info });
+    }
+    if (!items.length) return '';
+    const main = items[items.length - 1].info;
+    const greet = main.greeting || `${main.name}快乐`;
+    const parts = items.map(it => `${it.rel}（${it.md}）是${it.info.label}`).join('，');
+    const names = [];
+    items.forEach(it => { if (names.indexOf(it.info.name) === -1) names.push(it.info.name); });
+    return `今天是${d.getMonth() + 1}月${d.getDate()}日。${parts}，节日快到了，你要记得这件事：如果今天还没聊到${names.join('、')}，请在你的第一条回复里自然地提一下节日快到了（比如倒数还有几天、准备怎么过节，或提前送一句${main.name}的祝福如“${greet}”）；不要装作不知道，也不要说成今天已经过节，更不要说成别的节日。\n`;
 }
 
 /* 二十四节气：只作为季节/气候背景，不当作节日；有民俗的节气才提一句习俗 */
@@ -214,16 +322,20 @@ function todaySolarTermHint(date, festivalName) {
     return h;
 }
 
-/* 今日日历提示：节日优先，节气紧随其后补充 */
+/* 今日日历提示：节日优先；节后 1~3 天补“前几天是节日”，节前 1~3 天补“节日快到了”倒数；节气紧随其后补充 */
 function todayCalendarHint(date) {
     const d = date || new Date();
     let festName = '';
     if (typeof calFestivalOf === 'function') {
         try { festName = calFestivalOf(d) || ''; } catch (e) { festName = ''; }
     }
+    let todayInfo = null;
+    try { todayInfo = (typeof getFestivalGreetingInfo === 'function') ? getFestivalGreetingInfo(d) : null; } catch (e) { todayInfo = null; }
     const fest = todayFestivalHint(d);
-    const term = todaySolarTermHint(d, festName);
-    return fest + term;
+    const recent = todayInfo ? '' : recentFestivalHint(d);
+    const upcoming = todayInfo ? '' : upcomingFestivalHint(d);
+    const term = todaySolarTermHint(d, todayInfo ? (festName || todayInfo.name || '') : '');
+    return fest + recent + upcoming + term;
 }
 // 未启用 UwU / T.T 基础提示词时使用的基础上下文（只保留世界书、角色、记忆与基础输出格式）
 function buildCorePrivatePrompt(character, wb, sbOn, now, currentTime, wbBlocks) {
