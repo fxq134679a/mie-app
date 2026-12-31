@@ -89,6 +89,8 @@
         '<g transform="translate(312 248)"><ellipse cx="24" cy="10" rx="22" ry="8" fill="#F5A9BE"/><circle cx="16" cy="8" r="10" fill="#FFF9F4"/><circle cx="32" cy="10" r="8" fill="#F8D186"/><path d="M5 13 H43 L39 56 H9 Z" fill="#F9C3D1" stroke="#EFA2B8" stroke-width="2"/><path d="M11 23 H37 M11 33 H37 M11 43 H37 M15 14 L13 55 M24 14 V55 M33 14 L35 55" stroke="#FFF1F4" stroke-width="1.6" opacity=".75"/><rect x="2" y="9" width="44" height="8" rx="4" fill="#F8B3C7"/></g>' +
         '</svg>';
     var ACT_ICON = {
+        feed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4"/><path d="M10.5 3v3h3V3"/><path d="M9 6h6l1 2.5V19a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8.5L9 6z"/><path d="M8 12h8M8 16h8"/></svg>',
+        hold: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10c2.8.8 5.3 2.8 8 6.5 2.7-3.7 5.2-5.7 8-6.5"/><path d="M5 16.5c2.1 2 4.5 3 7 3s4.9-1 7-3"/></svg>',
         soothe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
         diaper: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14v4a7 7 0 0 1-7 7 7 7 0 0 1-7-7V8z"/><path d="M5 8c2.6 0 4.2 1 7 1s4.4-1 7-1"/></svg>',
         burp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 10h9a2 2 0 1 0-2-2M4 14h13a2 2 0 1 1-2 2"/></svg>',
@@ -630,6 +632,15 @@
                 fxKind = cryKind;
                 chooseArtForAction(fxKind);
             } else if (r && r.message) showBubbleMoment(r.message);
+        } else if (act === 'burp') {
+            var br = CORE.act(currentPet, 'burp', { ts: now });
+            if (br && br.ok) {
+                if (br.said) showBubbleMoment(br.said);
+                else if (br.line) showBubbleMoment(br.line);
+                popPet();
+                fxKind = 'burp';
+                chooseArtForAction(fxKind);
+            } else if (br && br.message) showBubbleMoment(br.message);
         } else if (act === 'ask') {
             var rr = CORE.respondAsk(currentPet, now);
             if (rr && rr.ok) { chooseArtForAction('hold'); showBubbleMoment(rr.said || '它往你身边靠了靠。'); popPet(); fxKind = 'hold'; }
@@ -825,6 +836,9 @@
             var label = c.type === 'hungry' ? '喂奶' : c.type === 'diaper' ? '换尿布' : c.type === 'hold' ? '抱抱它' : '哄哄它';
             var kind = c.type === 'hungry' ? 'feed' : c.type === 'diaper' ? 'diaper' : c.type === 'hold' ? 'hold' : 'soothe';
             html = '<div class="pn-alert-tag">夜里</div><div class="pn-alert-title">它哭了</div><div class="pn-alert-text">' + esc(c.text) + '</div><div class="pn-alert-actions"><button class="pn-btn" data-pn-act="cry" data-kind="' + kind + '">' + label + '</button></div>';
+        } else if (currentPet.pending && currentPet.pending.burp && Date.now() <= currentPet.pending.burp.expiresAt) {
+            cls += ' pn-alert-burp';
+            html = '<div class="pn-alert-tag">刚吃过奶</div><div class="pn-alert-title">它要拍嗝</div><div class="pn-alert-actions"><button class="pn-btn" data-pn-act="burp">拍嗝</button></div>';
         } else if (currentPet.farewell && !currentPet.farewell.done) {
             cls += ' pn-alert-farewell';
             html = '<div class="pn-alert-tag">成年日</div><div class="pn-alert-title">它说想出去住了</div><div class="pn-alert-text">「我想出去住了。」它说完就看着你，不催，也不收回。</div><div class="pn-alert-actions"><button class="pn-btn pn-btn-green" data-pn-act="farewell">去吧</button><button class="pn-btn pn-btn-ghost" data-pn-act="stay">今天先别走</button></div>';

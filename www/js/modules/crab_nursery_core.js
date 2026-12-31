@@ -22,13 +22,15 @@
         hidden_reunion: '和解重生'
     };
     var STAGE_ACTIONS = [
-        ['soothe', 'diaper', 'burp', 'touch'],
+        ['feed', 'soothe', 'diaper', 'burp', 'touch', 'hold'],
         ['soothe', 'play', 'teach', 'discipline', 'touch'],
         ['soothe', 'play', 'teach', 'talk', 'discipline', 'touch'],
         ['soothe', 'play', 'talk', 'discipline', 'touch'],
         ['soothe', 'talk', 'touch']
     ];
     var ACTION_META = {
+        feed: { label: '喂奶', icon: '🍼' },
+        hold: { label: '抱抱', icon: '♡' },
         soothe: { label: '哄哄', icon: '♡' },
         diaper: { label: '换尿布', icon: '☁' },
         burp: { label: '拍嗝', icon: '○' },
@@ -710,6 +712,18 @@
         checkDigest(pet, now);
     }
 
+    // ---------- 喂奶后拍嗝 ----------
+    var BURP_WINDOW = 45 * 60000;
+    function checkBurp(pet, now, res) {
+        var b = pet.pending && pet.pending.burp;
+        if (!b || now <= b.expiresAt) return false;
+        pet.pending.burp = null;
+        addToState(pet, { nutrition: -6, mood: -2 });
+        addLog(pet, 'care', '没来得及拍嗝，它溢了一点奶。', now);
+        if (res && res.events) res.events.push('spitup');
+        return true;
+    }
+
     // ---------- feeding / corpus ----------
     function feed(pet, text, opts) {
         opts = opts || {};
@@ -871,6 +885,7 @@
         settle(pet, now);
         if (!ACTION_META[kind]) return { ok: false, message: '没有这个动作。' };
         if (!stageAllows(kind, stage)) return { ok: false, locked: true, message: LOCKED_HINTS[kind] || '现在还做不了这个。' };
+        checkBurp(pet, now);
         if (pet.actionDay.date !== dayKey(now) && new Date(now).getHours() >= 7) {
             pet.actionDay = { date: dayKey(now), counts: {}, actions: [] };
         }
@@ -884,7 +899,15 @@
         var delta = {};
         var line = '';
         var bond = {};
-        if (kind === 'soothe') {
+        if (kind === 'feed') {
+            delta.nutrition = 24 * mult;
+            delta.health = 2 * mult;
+            delta.mood = 2 * mult;
+            delta.intimacy = 2 * mult;
+            bond = { close: 1, secure: 2, steady: 1 };
+            line = '你把它抱起来，慢慢喂了一小瓶奶。';
+            pet.pending.burp = { at: now, expiresAt: now + BURP_WINDOW };
+        } else if (kind === 'soothe') {
             var calm = pet.state.mood < 45 || pet.pending && pet.pending.cry;
             delta.mood = (calm ? 7 : 3.5) * mult;
             delta.health = 1.5 * mult;
@@ -908,9 +931,21 @@
             bond = { close: 1, secure: 1, steady: 2 };
             line = '换好了，干爽爽。';
         } else if (kind === 'burp') {
-            delta.health = 3 * mult; delta.mood = 3 * mult;
-            bond = { close: 1, steady: 1 };
-            line = '拍出一个小嗝。';
+            var burpCombo = pet.pending.burp && now <= pet.pending.burp.expiresAt;
+            if (burpCombo) {
+                delta.health = 4 * mult; delta.mood = 3 * mult; delta.intimacy = 3 * mult; delta.nutrition = 2 * mult;
+                bond = { close: 2, secure: 2, steady: 1 };
+                line = '拍出一个小嗝，它舒服地哼了一声。';
+                pet.pending.burp = null;
+            } else {
+                delta.health = 3 * mult; delta.mood = 3 * mult;
+                bond = { close: 1, steady: 1 };
+                line = '拍出一个小嗝。';
+            }
+        } else if (kind === 'hold') {
+            delta.mood = 5 * mult; delta.intimacy = 5 * mult; delta.health = 1 * mult;
+            bond = { close: 2, secure: 3, steady: 1 };
+            line = '你把它轻轻抱进怀里，它靠着你安静下来。';
         } else if (kind === 'play') {
             delta.mood = 9 * mult; delta.fatigue = 6; delta.intimacy = 3 * mult; delta.health = 1.5 * mult;
             delta.independence = 1.2 * mult;
@@ -1120,6 +1155,7 @@
         var res = { events: [], stageChanged: false, stageIdx: stageIdx(pet, now) };
         var prevStage = pet.lastStage == null ? stageIdx(pet, now) : pet.lastStage;
         settle(pet, now);
+        checkBurp(pet, now, res);
         var stage = stageIdx(pet, now);
         res.stageIdx = stage;
         pet.lastStage = stage;
@@ -1326,6 +1362,7 @@
         pet.stats.nightCries = pet.stats.nightCries || 0;
         pet.stats.nightResponded = (pet.stats.nightResponded || 0) + 1;
         addToState(pet, { mood: 12, health: 3, intimacy: 5, nutrition: action === 'feed' ? 12 : 0 });
+        if (action === 'feed' && stageIdx(pet, now) === 0) pet.pending.burp = { at: now, expiresAt: now + BURP_WINDOW };
         bondAdd(pet, 'you', { close: 2, secure: 4, steady: 4 });
         addLog(pet, 'cry', '你起来了。它慢慢安静下来。', now);
         var said = '';

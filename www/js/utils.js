@@ -1941,16 +1941,100 @@ function findGroupMember(chat, id, msg) {
                 if (m) return m;
             }
         }
+        /* 已被移出群聊的成员：优先查移出时的归档，历史消息里的头像和名字不能跟着消失 */
+        const former = chat.formerMembers && typeof chat.formerMembers === 'object' ? chat.formerMembers[id] : null;
+        if (former) return former;
+        /* 旧数据兜底：以前踢掉的成员没存过快照时，用原角色资料把头像/名字找回来 */
+        if (typeof db !== 'undefined' && db && Array.isArray(db.characters)) {
+            const rawId = String(id).replace(/^member_/, '');
+            const ch = db.characters.find(c => c && (c.id === rawId || c.id === id));
+            if (ch && (ch.avatar || ch.realName || ch.name || ch.remarkName)) {
+                const nm = (msg && msg.senderName) || ch.remarkName || ch.realName || ch.name || '';
+                return {
+                    id: id,
+                    originalCharId: ch.id,
+                    groupNickname: nm,
+                    realName: ch.realName || ch.name || nm,
+                    name: nm,
+                    avatar: ch.avatar || '',
+                    _former: true
+                };
+            }
+        }
     }
     // id 缺失或对不上时，按 senderName 兜底（转换备份常只有 senderName 没有 senderId）
     if (msg && msg.senderName && msg.senderName !== '我' && msg.senderName !== '旁白') {
         const sname = msg.senderName;
         const m = chat.members.find(m => m.groupNickname === sname || m.realName === sname || m.originalName === sname);
         if (m) return m;
+        const fm = chat.formerMembers && typeof chat.formerMembers === 'object'
+            ? Object.keys(chat.formerMembers).map(k => chat.formerMembers[k]).find(x => x && (x.groupNickname === sname || x.realName === sname || x.name === sname || x.originalName === sname))
+            : null;
+        if (fm) return fm;
+    }
+    /* 旧数据兜底：消息自己存过的发送者快照 */
+    if (msg) {
+        const snap = (msg.senderSnapshot && typeof msg.senderSnapshot === 'object') ? msg.senderSnapshot : null;
+        const nm = msg.senderName || (snap && (snap.groupNickname || snap.realName || snap.name)) || '';
+        const av = msg.senderAvatar || (snap && snap.avatar) || '';
+        if (nm || av) {
+            return {
+                id: (snap && snap.id) || id || 'former_member',
+                originalCharId: (snap && snap.originalCharId) || '',
+                groupNickname: nm,
+                realName: (snap && snap.realName) || nm,
+                name: nm,
+                avatar: av,
+                _former: true
+            };
+        }
     }
     return null;
 }
 window.findGroupMember = findGroupMember;
+
+/* 移出群成员前，把该成员的头像/名字快照进群归档和已有历史消息里，
+   保证之后无论手机模式还是微信模式重绘，旧消息的头像和名字都还在 */
+function snapshotGroupMemberOnRemoval(group, member) {
+    if (!group || !member) return;
+    const snap = {
+        id: member.id || '',
+        originalCharId: member.originalCharId || '',
+        groupNickname: member.groupNickname || '',
+        realName: member.realName || '',
+        name: member.name || '',
+        originalName: member.originalName || '',
+        avatar: member.avatar || ''
+    };
+    const nm = snap.groupNickname || snap.realName || snap.name || snap.originalName || '';
+    if (!group.formerMembers || typeof group.formerMembers !== 'object' || Array.isArray(group.formerMembers)) group.formerMembers = {};
+    if (snap.id) group.formerMembers[snap.id] = snap;
+    if (snap.originalCharId && !group.formerMembers[snap.originalCharId]) group.formerMembers[snap.originalCharId] = snap;
+    const ids = [snap.id, snap.originalCharId, snap.originalCharId ? 'member_' + snap.originalCharId : ''].filter(Boolean);
+    const history = Array.isArray(group.history) ? group.history : [];
+    history.forEach(msg => {
+        if (!msg || msg.role === 'user' || msg.role === 'system') return;
+        const mIds = [msg.senderId, msg.characterId].filter(Boolean).map(String);
+        if (!mIds.some(x => ids.indexOf(x) >= 0)) return;
+        if (!msg.senderName) msg.senderName = nm;
+        if (!msg.senderAvatar) msg.senderAvatar = snap.avatar;
+        if (!msg.senderSnapshot) msg.senderSnapshot = {
+            id: snap.id, originalCharId: snap.originalCharId,
+            groupNickname: snap.groupNickname, realName: snap.realName,
+            name: snap.name, avatar: snap.avatar
+        };
+    });
+    history.forEach(msg => {
+        if (!msg || !msg.quote || typeof msg.quote !== 'object') return;
+        const q = msg.quote;
+        const qid = q.senderId == null ? '' : String(q.senderId);
+        if (qid && ids.indexOf(qid) >= 0) {
+            if (!q.senderName) q.senderName = nm;
+            if (!q.senderAvatar) q.senderAvatar = snap.avatar;
+        }
+    });
+}
+window.snapshotGroupMemberOnRemoval = snapshotGroupMemberOnRemoval;
 
 /* 通用「取名字」液态玻璃弹窗：白底黑字，回车确定，Esc 或点遮罩取消 */
 function openGlassNameModal(opts) {

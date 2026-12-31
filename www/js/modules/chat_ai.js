@@ -169,6 +169,21 @@ async function getAiReply(chatId, chatType, isBackground = false) {
     const chat = (chatType === 'private') ? db.characters.find(c => c.id === chatId) : db.groups.find(g => g.id === chatId);
     if (!chat) return;
 
+    /* 群禁言（仅 PHONE 模式）：触发回复前先结算到期禁言；若全员被禁言则无人能发言 */
+    if (chatType === 'group' && typeof window.sweepExpiredGroupMutes === 'function') {
+        try { window.sweepExpiredGroupMutes(chat); } catch (e) { /* ignore */ }
+    }
+    if (chatType === 'group' && typeof window.isPhoneGroupAdminUi === 'function' && window.isPhoneGroupAdminUi()
+        && typeof window.getGroupMutedMembers === 'function') {
+        const _members = Array.isArray(chat.members) ? chat.members : [];
+        const _mutedList = window.getGroupMutedMembers(chat);
+        const _mutedIds = new Set(_mutedList.map(m => m && m.memberId).filter(Boolean));
+        if (_members.length > 0 && _members.every(m => m && _mutedIds.has(m.id))) {
+            if (!isBackground && typeof showToast === 'function') showToast('当前没有可发言的成员');
+            return;
+        }
+    }
+
     /* 删除好友（只删关系）：保留聊天窗口只读，双方都不再产生新的 API 回复 */
     if (chatType === 'private' && chat.friendRemoved) return;
 
@@ -670,7 +685,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         }
 
         /* 镜像输入框：按角色开关生效，只给本轮 system prompt 追加公开演出协议，不额外请求模型 */
-        if (chatType === 'private' && chat && chat.mirrorTypingEnabled && window.MieMirrorTyping) {
+        if (chatType === 'private' && chat && chat.mirrorTypingEnabled === true && window.MieMirrorTyping) {
             try {
                 _mirrorTurn = window.MieMirrorTyping.createTurn({ chat, chatId, chatType, isBackground });
                 const _mirrorPrompt = window.MieMirrorTyping.buildPromptSection(chat);
@@ -2638,6 +2653,52 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                     if (window.ChatPat.onReplyItem(item, chat, targetChatId, targetChatType)) continue;
                 } catch (e) { console.warn('[拍一拍] 解析失败', e); }
             }
+            // 群管理员根据聊天内容自发修改群公告（仅 PHONE 模式）：指令本身不上屏，由系统替换公告并写入系统提示
+            if (targetChatType === 'group' && typeof window.parseGroupNoticeUpdateCommand === 'function') {
+                const noticeCmd = window.parseGroupNoticeUpdateCommand(item.content);
+                if (noticeCmd) {
+                    try {
+                        const noticeRes = (typeof window.applyGroupNoticeUpdateCommand === 'function')
+                            ? window.applyGroupNoticeUpdateCommand(chat, noticeCmd.senderName, noticeCmd.content)
+                            : null;
+                        if (noticeRes && noticeRes.ok) {
+                            if (typeof addMessageBubble === 'function') addMessageBubble(noticeRes.message, targetChatId, targetChatType);
+                            if (typeof renderGroupNoticeBanner === 'function' && currentChatId === chat.id) renderGroupNoticeBanner(chat);
+                        }
+                    } catch (e) { console.warn('[群公告] 自动更新失败', e); }
+                    continue;
+                }
+            }
+            // 群管理员根据聊天内容自发禁言/踢人（仅 PHONE 模式）：指令不上屏，由系统执行并写入系统提示
+            if (targetChatType === 'group' && typeof window.parseGroupAdminMuteCommand === 'function') {
+                const adminMuteCmd = window.parseGroupAdminMuteCommand(item.content);
+                if (adminMuteCmd) {
+                    try {
+                        const adminMuteRes = (typeof window.applyGroupAdminMuteCommand === 'function')
+                            ? window.applyGroupAdminMuteCommand(chat, adminMuteCmd.adminName, adminMuteCmd.targetName, adminMuteCmd.duration)
+                            : null;
+                        if (adminMuteRes && adminMuteRes.ok) {
+                            if (typeof addMessageBubble === 'function') addMessageBubble(adminMuteRes.message, targetChatId, targetChatType);
+                            if (typeof window.updateGroupMuteEntry === 'function') window.updateGroupMuteEntry(chat);
+                        }
+                    } catch (e) { console.warn('[群管理] 自动禁言失败', e); }
+                    continue;
+                }
+            }
+            if (targetChatType === 'group' && typeof window.parseGroupAdminKickCommand === 'function') {
+                const adminKickCmd = window.parseGroupAdminKickCommand(item.content);
+                if (adminKickCmd) {
+                    try {
+                        const adminKickRes = (typeof window.applyGroupAdminKickCommand === 'function')
+                            ? window.applyGroupAdminKickCommand(chat, adminKickCmd.adminName, adminKickCmd.targetName)
+                            : null;
+                        if (adminKickRes && adminKickRes.ok) {
+                            if (typeof addMessageBubble === 'function') addMessageBubble(adminKickRes.message, targetChatId, targetChatType);
+                        }
+                    } catch (e) { console.warn('[群管理] 自动踢人失败', e); }
+                    continue;
+                }
+            }
             // 自动剔除不存在的表情包
             const stickerRegex = /\[(?:.*?的)?表情包：(.+?)\]/i;
             const stickerMatch = item.content.match(stickerRegex);
@@ -3000,6 +3061,10 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
             if (withdrawMatch) {
                 const characterName = withdrawMatch[1];
                 const originalContent = withdrawMatch[2].trim();
+                if (targetChatType === 'group') {
+                    const _wSender = chat.members.find(m => (m.realName === characterName || m.groupNickname === characterName));
+                    if (_wSender && typeof window.isGroupMemberMuted === 'function' && window.isGroupMemberMuted(chat, _wSender.id)) continue;
+                }
 
                 // --- 【新增兜底机制】检查上一条消息是否为重复输出 ---
                 if (chat.history.length > 0) {
@@ -3160,11 +3225,6 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
             } else if (targetChatType === 'group') {
                 const group = chat;
                 
-                // --- 私聊通知 (不拦截) ---
-                if (group.allowGossip && typeof handleGossipMessage === 'function') {
-                    handleGossipMessage(group, item.content);
-                }
-
                 // 优先检查是否为私聊消息
                 const privateRegex = /^\[Private: (.*?) -> (.*?): ([\s\S]+?)\]$/;
                 const privateEndRegex = /^\[Private-End: (.*?) -> (.*?)\]$/;
@@ -3182,6 +3242,14 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                             const sender = group.members.find(m => m.realName === senderName || m.groupNickname === senderName);
                             if (sender) senderId = sender.id;
                         }
+                    }
+                    // 群禁言（仅 PHONE 模式）：被禁言成员私聊消息也一律不输出
+                    if (senderId !== 'unknown' && senderId !== 'user_me' && typeof window.isGroupMemberMuted === 'function' && window.isGroupMemberMuted(group, senderId)) {
+                        continue;
+                    }
+                    // 私聊通知 (不拦截)
+                    if (group.allowGossip && typeof handleGossipMessage === 'function') {
+                        handleGossipMessage(group, item.content);
                     }
 
                     const message = {
@@ -3215,6 +3283,7 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                     const replyText = groupQuoteMatch[3].trim();
                     const sender = group.members.find(m => (m.realName === senderName || m.groupNickname === senderName));
                     if (sender) {
+                        if (typeof window.isGroupMemberMuted === 'function' && window.isGroupMemberMuted(group, sender.id)) continue;
                         const unwrap = (s) => {
                             let t = String(s || '').trim();
                             const m1 = t.match(/^\[.*?[：:]\s*([\s\S]+)\]$/);
@@ -3258,6 +3327,7 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                     const senderName = transferMatch[1];
                     const sender = group.members.find(m => (m.realName === senderName || m.groupNickname === senderName));
                     if (sender) {
+                        if (typeof window.isGroupMemberMuted === 'function' && window.isGroupMemberMuted(group, sender.id)) continue;
                         const message = {
                             id: `msg_${Date.now()}_${Math.random()}`,
                             role: 'assistant',
@@ -3275,6 +3345,7 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                     const sender = group.members.find(m => (m.realName === senderName || m.groupNickname === senderName));
                     console.log(sender)
                     if (sender) {
+                        if (typeof window.isGroupMemberMuted === 'function' && window.isGroupMemberMuted(group, sender.id)) continue;
                         let fixedContent = item.content.trim();
                         if (redPacketMsg && typeof window.fixGroupRedPacketReplyText === 'function') {
                             fixedContent = window.fixGroupRedPacketReplyText(fixedContent, sender, redPacketMsg, group);

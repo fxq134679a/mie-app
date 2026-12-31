@@ -322,6 +322,9 @@
             return { who: 'sys', text: m[1] + '已将' + m[2] + '移出了群聊' };
         if ((m = raw.match(/\[(.*?)修改群名为[：:](.*?)\]/)))
             return { who: 'sys', text: m[1] + '修改群名为“' + m[2] + '”' };
+        // 群头衔仅 PHONE/普通模式使用，C 模式不展示这类历史事件
+        if (/^\[群主给[^\]]+?设置了群头衔[：:][^\]]+?\]\s*$/.test(raw) || /^\[群主撤下了[^\]]+?的群头衔\]\s*$/.test(raw))
+            return { who: 'hide', text: '' };
         // 角色更新状态：和 A/B 一致，只更新状态，不显示成普通聊天气泡
         if ((m = raw.match(/[\[【]\s*([^\[\]【】\r\n:：]{0,30}?)\s*更新状态为\s*[：:]\s*([^\[\]【】]{0,60}?)[\]】]/))) {
             const stVal = (chat && typeof parseChatStatusUpdate === 'function') ? parseChatStatusUpdate(raw, chat) : '';
@@ -454,10 +457,13 @@
         // 开屏语指令不显示在聊天流里
         text = text.replace(/\[.*?更新开屏语[:：][\s\S]*?\]/g, '').trim();
         let name = '';
-        if (chat && chat.members && msg.senderId) {
-            const mem = chat.members.find(x => x.id === msg.senderId);
-            if (mem) name = mem.groupNickname || mem.name || '';
+        if (chat && (chat.members || chat.formerMembers) && !msg.isNurseryPet) {
+            const mem = (typeof window.findGroupMember === 'function')
+                ? window.findGroupMember(chat, msg.senderId, msg)
+                : ((chat.members || []).find(x => x.id === msg.senderId) || null);
+            if (mem) name = mem.groupNickname || mem.realName || mem.name || '';
         }
+        if (!name && msg.senderName) name = String(msg.senderName);
         if (!name && wrapName && chat && chat.members) name = wrapName;
         // 双语聊天模式：微信气泡只显示外语原文，括号里的中文译文留给长按「翻译」时直接显示在气泡下方
         let biTranslation = '';
@@ -1791,14 +1797,20 @@
                 : myName;
         }
         if (q.senderId) {
-            const m = (chat.members || []).find(x => x.id === q.senderId);
-            if (m) return m.groupNickname || m.name || '未知成员';
+            const m = (typeof window.findGroupMember === 'function')
+                ? window.findGroupMember(chat, q.senderId, q)
+                : (chat.members || []).find(x => x.id === q.senderId);
+            if (m) return m.groupNickname || m.realName || m.name || '未知成员';
+            if (q.senderName) return String(q.senderName);
         }
         const orig = q.messageId ? (chat.history || []).find(x => x.id === q.messageId) : null;
         if (orig) {
             if (orig.role === 'user') return myName;
-            const om = (chat.members || []).find(x => x.id === orig.senderId);
-            if (om) return om.groupNickname || om.name || '未知成员';
+            const om = (typeof window.findGroupMember === 'function')
+                ? window.findGroupMember(chat, orig.senderId, orig)
+                : (chat.members || []).find(x => x.id === orig.senderId);
+            if (om) return om.groupNickname || om.realName || om.name || '未知成员';
+            if (orig.senderName) return String(orig.senderName);
         }
         return msg.role === 'user' ? (chat.name || 'TA') : myName;
     }
@@ -4377,7 +4389,6 @@
         const mbCnt = members.filter(m => mbMap[m.id]).length;
         const afCnt = members.filter(m => afMap[m.id]).length;
         const theme = g.theme || 'white_pink';
-        const radius = (g.avatarRadius === undefined || g.avatarRadius === null) ? 50 : (parseInt(g.avatarRadius, 10) || 0);
         const showTimestamp = !!g.showTimestamp;
         const dnAuto = g.bubbleDayNightAuto !== false;
 
@@ -4469,8 +4480,6 @@
         dispHtml += cgsSelectRow('顶部标题布局', 'titleLayout', g.titleLayout || 'left', [
                 ['left', '居左 (默认)'], ['center', '居中']
             ]) +
-            '<div class="c-gs-block"><div class="c-gs-blockhd"><span class="c-gs-lb">头像圆角</span><span class="c-gs-rv" id="c-gs-radius-v">' + radius + '%</span></div>' +
-            '<input type="range" class="c-gs-range af-range" id="c-gs-radius" min="0" max="50" step="1" value="' + radius + '"></div>' +
             '<div class="c-gs-row"><span class="c-gs-lb">最大记忆轮数</span>' +
             '<input class="c-gs-num" type="number" inputmode="numeric" min="1" max="999" id="c-gs-maxmem" value="' + esc(String(g.maxMemory || 100)) + '"></div>';
 
@@ -4560,13 +4569,6 @@
                         cgsSave(); cgsRefreshChat();
                     });
                 });
-                const rg = body.querySelector('#c-gs-radius');
-                if (rg) {
-                    const syncRange = () => rg.style.setProperty('--c-gs-p', (Math.max(0, Math.min(50, parseInt(rg.value, 10) || 0)) / 50 * 100) + '%');
-                    syncRange();
-                    rg.addEventListener('input', () => { syncRange(); const v = body.querySelector('#c-gs-radius-v'); if (v) v.textContent = rg.value + '%'; });
-                    rg.addEventListener('change', () => { const gg = cgsGroup(); if (!gg) return; gg.avatarRadius = parseInt(rg.value, 10) || 0; cgsSave(); cgsRefreshChat(); });
-                }
                 const mm = body.querySelector('#c-gs-maxmem');
                 if (mm) {
                     mm.addEventListener('change', () => {
@@ -4893,12 +4895,14 @@
                 const rm = body.querySelector('#c-gs-memremove');
                 if (rm) rm.addEventListener('click', () => {
                     if (!confirm('将「' + oldNm + '」移出群聊？')) return;
+                    try { if (typeof window.snapshotGroupMemberOnRemoval === 'function') window.snapshotGroupMemberOnRemoval(g, m); } catch (e) { /* ignore */ }
                     g.members = g.members.filter(x => x.id !== m.id);
                     if (!Array.isArray(g.history)) g.history = [];
                     g.history.push({ id: 'msg_' + Date.now(), role: 'system', content: '[群主已将' + oldNm + '移出了群聊]', timestamp: Date.now() });
                     cgsSave(); cgsRefreshChat();
                     openCGroupSettings({ scroll: sc });
                     cToast('已移出群聊');
+                    if (typeof window.triggerGroupEventReply === 'function') window.triggerGroupEventReply(g, 420);
                 });
             },
             onOk: body => {
@@ -4920,7 +4924,9 @@
             if (m.originalCharId) inGroup.add(m.originalCharId);
             if (m.id) inGroup.add(String(m.id).replace(/^member_/, ''));
         });
-        const cands = (db.characters || []).filter(c => c && !inGroup.has(c.id));
+        const cands = (typeof getGroupInviteAvailableChars === 'function')
+            ? getGroupInviteAvailableChars(g)
+            : (db.characters || []).filter(c => c && !c.altOf && !inGroup.has(c.id));
         const html = '<div class="c-gs-editwrap">' + (cands.length
             ? '<div class="c-gs-pickwrap">' + cands.map(c => {
                 const nm = ((typeof displayName === 'function') ? displayName(c) : '') || c.remarkName || c.name || '未命名';
@@ -4955,6 +4961,7 @@
                 cgsSave(); cgsRefreshChat();
                 openCGroupSettings({ scroll: sc });
                 cToast('已添加群成员');
+                if (typeof window.triggerGroupEventReply === 'function') window.triggerGroupEventReply(g, 420);
             }
         });
     }
@@ -8559,13 +8566,22 @@
             const me = info.who === 'me';
             const isNurseryPet = !!info.nurseryPet;
             let avUrl = '';
+            let groupSender = null;
+            if (!me && !isNurseryPet && currentChatType === 'group') {
+                groupSender = (typeof window.findGroupMember === 'function')
+                    ? window.findGroupMember(chat, msg.senderId, msg)
+                    : ((chat.members || []).find(x => x.id === msg.senderId) || null);
+            }
             if (isNurseryPet) avUrl = info.nurseryPet.art || '';
             else if (me) avUrl = (currentChatType === 'private') ? (chat.myAvatar || '') : ((chat.me && chat.me.avatar) || '');
             else avUrl = (currentChatType === 'private') ? (chat.avatar || '')
-                : ((chat.members || []).find(x => x.id === msg.senderId) || {}).avatar || '';
+                : (groupSender ? (groupSender.avatar || '') : (msg.senderAvatar || ''));
             const avName = me
                 ? ((currentChatType === 'private') ? ((chat.myRemarkName || chat.myName) || '我') : ((chat.me && chat.me.nickname) || '我'))
-                : (isNurseryPet ? (info.nurseryPet.name || '小团子') : (displayName(chat) || '?'));
+                : (isNurseryPet ? (info.nurseryPet.name || '小团子')
+                    : ((currentChatType === 'group')
+                        ? ((groupSender && (groupSender.groupNickname || groupSender.realName || groupSender.name)) || info.name || msg.senderName || displayName(chat) || '?')
+                        : (displayName(chat) || '?')));
             // 微信模式不显示「已读」回执（消息气泡旁保持干净）
             const readMark = '';
 
@@ -8575,7 +8591,9 @@
                 ? '<img src="' + esc(avUrl) + '" alt="">'
                 : esc(avName.charAt(0))) + '</div>';
             let body = '<div class="c-body' + (info.orderCard ? ' c-body-card' : '') + '">';
-            if (!me && info.name) body += '<div class="c-who">' + esc(info.name) + '</div>';
+            if (!me && info.name) {
+                body += '<div class="c-who">' + esc(info.name) + '</div>';
+            }
             if (info.activity && window.GroupActivities) {
                 body += '<div class="ga-wrap">' + window.GroupActivities.activityCardHtml(msg, chat) + '</div>';
             } else if (info.cardDeck && window.CardDraw && typeof window.CardDraw.deckMarkup === 'function') {

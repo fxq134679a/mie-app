@@ -2431,6 +2431,14 @@ function _paintRoleCotStyleSelect(select, enabled, style) {
 
 function loadSettingsToSidebar() {
     const e = db.characters.find(e => e.id === currentChatId);
+    /* 镜像输入框开关必须在最前面按当前角色回填：后面任何模块报错提前中断时，
+       都不能让上一个角色的勾选状态残留在页面里，导致保存时误写到当前角色身上 */
+    const mirrorTypingCheckboxEarly = document.getElementById('setting-mirror-typing-enabled');
+    if (mirrorTypingCheckboxEarly) {
+        mirrorTypingCheckboxEarly.checked = !!(e && e.mirrorTypingEnabled === true);
+        mirrorTypingCheckboxEarly.dataset.charId = e ? String(e.id) : '';
+        mirrorTypingCheckboxEarly.dispatchEvent(new Event('change'));
+    }
     try { applySketchbookTheme(e); } catch (err) { console.warn('[设置] 应用主题失败:', err); }
     const delCharBtn = document.getElementById('delete-character-btn');
     if (delCharBtn) delCharBtn.style.display = (e && currentChatType !== 'group') ? '' : 'none';
@@ -2693,16 +2701,10 @@ function loadSettingsToSidebar() {
         if (liquidPromptInput) liquidPromptInput.value = e.liquidPrompt || '';
         if (window.MieEmoText && typeof window.MieEmoText.renderSettings === 'function') {
             window.__emotextChatForRender = e;
-            window.MieEmoText.renderSettings(e);
+            try { window.MieEmoText.renderSettings(e); } catch (err) { console.warn('[设置] 表情文字规则回填失败:', err); }
         }
         const snapCheckbox = document.getElementById('setting-snap-enabled');
         if (snapCheckbox) snapCheckbox.checked = e.snapEnabled !== false;
-
-        const mirrorTypingCheckbox = document.getElementById('setting-mirror-typing-enabled');
-        if (mirrorTypingCheckbox) {
-            mirrorTypingCheckbox.checked = e.mirrorTypingEnabled === true;
-            mirrorTypingCheckbox.dispatchEvent(new Event('change'));
-        }
 
         const stickerReactionCheckbox = document.getElementById('setting-sticker-reaction-enabled');
         if (stickerReactionCheckbox) stickerReactionCheckbox.checked = e.stickerReactionEnabled !== false;
@@ -3430,7 +3432,12 @@ async function saveSettingsFromSidebar() {
         if (snapCheckbox) e.snapEnabled = snapCheckbox.checked;
 
         const mirrorTypingCheckboxSave = document.getElementById('setting-mirror-typing-enabled');
-        if (mirrorTypingCheckboxSave) e.mirrorTypingEnabled = mirrorTypingCheckboxSave.checked;
+        if (mirrorTypingCheckboxSave) {
+            const mirrorLoadedFor = mirrorTypingCheckboxSave.dataset.charId || '';
+            if (!mirrorLoadedFor || mirrorLoadedFor === String(currentChatId)) {
+                e.mirrorTypingEnabled = mirrorTypingCheckboxSave.checked === true;
+            }
+        }
 
         const stickerReactionCheckbox = document.getElementById('setting-sticker-reaction-enabled');
         if (stickerReactionCheckbox) e.stickerReactionEnabled = stickerReactionCheckbox.checked;

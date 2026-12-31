@@ -119,6 +119,13 @@ function _bubbleScaleOf(theme) {
     const s = Number(theme && theme.bubbleScale);
     return Number.isFinite(s) && s > 0 ? Math.max(0.5, Math.min(1.5, s / 100)) : 1;
 }
+/* 气泡位置偏移上限（创建页滑杆按整页动态限位，这里只防历史异常数据） */
+const _BL_BUBBLE_POS_LIMIT = 1200;
+function _blClampBubbleOffset(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(-_BL_BUBBLE_POS_LIMIT, Math.min(_BL_BUBBLE_POS_LIMIT, Math.round(n)));
+}
 function _bubbleScaleWidthStr(str, k) {
     return String(str || '').trim().split(/\s+/).map(v => {
         const n = parseFloat(v);
@@ -127,37 +134,72 @@ function _bubbleScaleWidthStr(str, k) {
 }
 function _bubbleSendWidth(theme) { return _bubbleScaleWidthStr(theme && theme.sendWidth, _bubbleScaleOf(theme)); }
 function _bubbleRecvWidth(theme) { return _bubbleScaleWidthStr(theme && theme.receiveWidth, _bubbleScaleOf(theme)); }
+/* 左侧整块造型（如蘑菇伞盖）单独拆出来做定比浮层：贴着对应边框外沿、高度按原图比例跟着宽度走，不随气泡高度拉伸 */
+function _bubbleCapBox(theme, recv) {
+    if (!theme || !theme.sendCap || !(Number(theme.capW) > 0) || !(Number(theme.capH) > 0)) return null;
+    const parts = String(recv ? _bubbleRecvWidth(theme) : _bubbleSendWidth(theme)).trim().split(/\s+/).map(v => parseFloat(v) || 0);
+    if (parts.length !== 4) return null;
+    const edge = recv ? parts[1] : parts[3];
+    const top = parts[0];
+    const h = Math.round(edge * Number(theme.capH) / Number(theme.capW) * 10) / 10;
+    if (!(edge > 0) || !(h > 0)) return null;
+    return { edge: +edge.toFixed(1), top: +top.toFixed(1), w: +edge.toFixed(1), h, url: theme.sendCap };
+}
+function _bubbleCapCss(theme, sentSelector, recvSelector) {
+    const s = _bubbleCapBox(theme, false), r = _bubbleCapBox(theme, true);
+    if (!s || !r) return '';
+    const base = `content:'';position:absolute;background-repeat:no-repeat;background-size:100% 100%;pointer-events:none;z-index:2;`;
+    return `
+${sentSelector}::before { ${base} left: -${s.edge}px; top: -${s.top}px; width: ${s.w}px; height: ${s.h}px; background-image: url("${s.url}"); }
+${recvSelector}::before { ${base} right: -${r.edge}px; top: -${r.top}px; width: ${r.w}px; height: ${r.h}px; background-image: url("${r.url}"); transform: scaleX(-1); }
+`;
+}
 
 /* 文字位置：优先数值 textPad {t,r,b,l}（创建页可调）；否则回退九宫格 textPos；
    跟着「气泡大小」一起等比缩放，保证放大/缩小时文字在气泡里的相对位置不变 */
-function _bubbleTextPosPad(theme) {
-    const k = _bubbleScaleOf(theme);
-    const sc = v => Math.round(v * k * 10) / 10;
+function _bubbleTextPadRaw(theme) {
     const p = theme && theme.textPad;
     if (p && typeof p === 'object') {
-        const n = v => sc(Math.max(0, Math.round(Number(v) || 0)));
-        return `${n(p.t)}px ${n(p.r)}px ${n(p.b)}px ${n(p.l)}px`;
+        const n = v => Math.max(0, Math.round(Number(v) || 0));
+        return { t: n(p.t), r: n(p.r), b: n(p.b), l: n(p.l) };
     }
     const parts = String((theme && theme.textPos) || 'center-center').split('-');
     const v = parts[0] || 'center', h = parts[1] || 'center';
-    const top = v === 'bottom' ? 12 : 2;
-    const bottom = v === 'top' ? 14 : 4;
-    const left = h === 'right' ? 14 : 4;
-    const right = h === 'left' ? 16 : 4;
-    return `${sc(top)}px ${sc(right)}px ${sc(bottom)}px ${sc(left)}px`;
+    return {
+        t: v === 'bottom' ? 12 : 2,
+        r: h === 'left' ? 16 : 4,
+        b: v === 'top' ? 14 : 4,
+        l: h === 'right' ? 14 : 4
+    };
 }
-
-/* 负数文字位置：padding 无法为负，钳到 0 后用 translate 把内容推出边界 */
-function _bubbleTextPosShift(theme) {
+function _bubbleTextPosPad(theme) {
+    const k = _bubbleScaleOf(theme);
+    const p = _bubbleTextPadRaw(theme);
+    const sc = v => Math.round(v * k * 10) / 10;
+    return `${sc(p.t)}px ${sc(p.r)}px ${sc(p.b)}px ${sc(p.l)}px`;
+}
+/* 角色侧底图水平镜像，左右内边距跟着镜像互换，这样拉伸切线变化时两边文字都不会跟着跑 */
+function _bubbleTextPosPadRecv(theme) {
+    const k = _bubbleScaleOf(theme);
+    const p = _bubbleTextPadRaw(theme);
+    const sc = v => Math.round(v * k * 10) / 10;
+    return `${sc(p.t)}px ${sc(p.l)}px ${sc(p.b)}px ${sc(p.r)}px`;
+}
+/* 负数文字位置（左/上）：padding 无法为负，钳到 0 后用 translate 把内容推到内容框左上角；
+   右/下为负只是去掉内侧留白，不再反过来影响文字起点 */
+function _bubbleTextPosShiftFor(theme, recv) {
     const p = theme && theme.textPad;
     if (!p || typeof p !== 'object') return '';
     const k = _bubbleScaleOf(theme);
     const num = v => Math.round(Number(v) || 0);
-    const x = (num(p.l) < 0 ? num(p.l) : 0) + (num(p.r) < 0 ? -num(p.r) : 0);
-    const y = (num(p.t) < 0 ? num(p.t) : 0) + (num(p.b) < 0 ? -num(p.b) : 0);
+    const x = (recv ? num(p.r) : num(p.l)) < 0 ? (recv ? num(p.r) : num(p.l)) : 0;
+    const y = num(p.t) < 0 ? num(p.t) : 0;
     if (!x && !y) return '';
     const rx = Math.round(x * k * 10) / 10, ry = Math.round(y * k * 10) / 10;
     return `translate(${rx}px, ${ry}px)`;
+}
+function _bubbleTextPosShift(theme) {
+    return _bubbleTextPosShiftFor(theme, false);
 }
 
 /* 互斥规则：某个模式开了「自定义气泡样式」，该模式就不再套气泡库（关掉自定义气泡样式才能用气泡库） */
@@ -179,6 +221,7 @@ function applyBubbleThemeStyle(chatId, themeId, opts) {
     const _w = (s) => String(s || '').trim().split(/\s+/).map(v => parseFloat(v) || 0);
     const _lr = (arr) => (arr[1] || 0) + (arr[3] || 0);
     const pad = _bubbleTextPosPad(theme);
+    const recvPad = _bubbleTextPosPadRecv(theme);
     const sendW = _bubbleSendWidth(theme);
     const recvW = _bubbleRecvWidth(theme);
     const _pv = _w(pad);
@@ -186,10 +229,14 @@ function applyBubbleThemeStyle(chatId, themeId, opts) {
     const sendBase = Math.ceil(_lr(_w(sendW)) + padLR);
     const recvBase = Math.ceil(_lr(_w(recvW)) + padLR);
     /* 拉伸区域模型：气泡宽度随文字长短变化，不再用 aspect-ratio 锁原图宽高比；头像始终按聊天页默认位置固定 */
-    const bubbleX = Number.isFinite(Number(theme.bubbleX)) ? Math.max(-40, Math.min(40, Math.round(Number(theme.bubbleX)))) : 0;
-    const bubbleY = Number.isFinite(Number(theme.bubbleY)) ? Math.max(-40, Math.min(40, Math.round(Number(theme.bubbleY)))) : 0;
+    const bubbleX = _blClampBubbleOffset(theme.bubbleX);
+    const bubbleY = _blClampBubbleOffset(theme.bubbleY);
     const shift = _bubbleTextPosShift(theme);
+    const recvShift = _bubbleTextPosShiftFor(theme, true);
     const shiftCss = shift ? `display:inline-block; transform:${shift};` : '';
+    const recvShiftRule = (shift || recvShift)
+        ? `.message-bubble.received .bubble-content { transform: ${recvShift || 'none'}; ${recvShift ? 'display:inline-block;' : ''} }`
+        : '';
 
     const st = document.createElement('style');
     st.id = 'bubble-theme-for-' + chatId;
@@ -226,12 +273,15 @@ function applyBubbleThemeStyle(chatId, themeId, opts) {
     border-image-source: url("${theme.receive}");
     border-image-slice: ${theme.receiveSlice} fill;
     border-width: ${recvW};
+    padding: ${recvPad} !important;
     color: ${recvColor} !important;
 }
 .message-bubble.sent, .message-bubble.received { left: ${bubbleX}px; top: ${bubbleY}px; }
 .message-bubble .bubble-content { color: ${recvColor} !important; text-shadow: none !important; ${shiftCss} }
+${recvShiftRule}
 .message-bubble.sent .bubble-content { color: ${sendColor} !important; }
 `;
+        css += _bubbleCapCss(theme, '.message-bubble.sent', '.message-bubble.received');
     }
     /* A 模式（自定义气泡样式开着时跳过，互斥） */
     if (hasImg && !opts.skipA) {
@@ -264,12 +314,13 @@ function applyBubbleThemeStyle(chatId, themeId, opts) {
     border-image-repeat: stretch;
     border-width: ${recvW};
     min-width: calc(${recvBase}px + 3.4em);
-    padding: ${pad} !important;
+    padding: ${recvPad} !important;
     color: ${recvColor} !important;
     filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.16));
 }
 #a-app .a-bubble, #a-app .a-gu { position: relative; left: ${bubbleX}px; top: ${bubbleY}px; }
 `;
+        css += _bubbleCapCss(theme, '#a-app .a-bubble', '#a-app .a-gu');
     }
     st.textContent = css;
     /* 创建页的自定义美化 CSS（用户写的，作用于聊天气泡） */
@@ -314,10 +365,11 @@ function _bubbleThemeMetrics(theme) {
     const _pv = _w(pad);
     const padLR = (_pv[1] || 0) + (_pv[3] || 0);
     return {
-        pad, sendW, recvW,
+        pad, recvPad: _bubbleTextPosPadRecv(theme), sendW, recvW,
         sendBase: Math.ceil(_lr(_w(sendW)) + padLR),
         recvBase: Math.ceil(_lr(_w(recvW)) + padLR),
-        shift: _bubbleTextPosShift(theme)
+        shift: _bubbleTextPosShift(theme),
+        recvShift: _bubbleTextPosShiftFor(theme, true)
     };
 }
 
@@ -325,10 +377,17 @@ function _bubbleThemeMetrics(theme) {
    同时覆盖 B 模式（.message-bubble）与 A 模式（#a-app .a-gu） */
 function _memberBubbleRule(mid, theme) {
     const m = _bubbleThemeMetrics(theme);
-    const shiftCss = m.shift ? `display:inline-block; transform:${m.shift};` : '';
+    const shiftCss = m.recvShift ? `display:inline-block; transform:${m.recvShift};` : 'transform:none;';
     const recvColor = theme.receiveTextColor || theme.textColor || '#333333';
-    const mBx = Number.isFinite(Number(theme.bubbleX)) ? Math.max(-40, Math.min(40, Math.round(Number(theme.bubbleX)))) : 0;
-    const mBy = Number.isFinite(Number(theme.bubbleY)) ? Math.max(-40, Math.min(40, Math.round(Number(theme.bubbleY)))) : 0;
+    const mBx = _blClampBubbleOffset(theme.bubbleX);
+    const mBy = _blClampBubbleOffset(theme.bubbleY);
+    const mCap = _bubbleCapBox(theme, true);
+    const mCapRule = mCap ? `
+.message-bubble.received[data-mid="${mid}"]::before, #a-app .a-gu[data-mid="${mid}"]::before {
+    content: ''; position: absolute; right: -${mCap.edge}px; top: -${mCap.top}px; width: ${mCap.w}px; height: ${mCap.h}px;
+    background-image: url("${mCap.url}"); background-repeat: no-repeat; background-size: 100% 100%;
+    transform: scaleX(-1); pointer-events: none; z-index: 2;
+}` : '';
     return `
 /* 成员专属气泡：${theme.name} */
 .message-bubble.received[data-mid="${mid}"] {
@@ -344,7 +403,7 @@ function _memberBubbleRule(mid, theme) {
     border-image-source: url("${theme.receive}");
     border-image-slice: ${theme.receiveSlice} fill;
     border-width: ${m.recvW};
-    padding: ${m.pad} !important;
+    padding: ${m.recvPad} !important;
     left: ${mBx}px;
     top: ${mBy}px;
     color: ${recvColor} !important;
@@ -362,13 +421,14 @@ function _memberBubbleRule(mid, theme) {
     border-image-repeat: stretch;
     border-width: ${m.recvW} !important;
     min-width: calc(${m.recvBase}px + 3.4em);
-    padding: ${m.pad} !important;
+    padding: ${m.recvPad} !important;
     left: ${mBx}px;
     top: ${mBy}px;
     color: ${recvColor} !important;
     filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.16));
 }
 #a-app .a-gu[data-mid="${mid}"] .a-txt, #a-app .a-gu[data-mid="${mid}"] { color: ${recvColor} !important; }
+${mCapRule}
 `;
 }
 
@@ -420,15 +480,18 @@ const _blCreate = {
     name: '',
     sendRaw: '',                       // 唯一上传的底图（用户方向，原比例保留）
     sendSrc: '', recvSrc: '',          // 用户边原图 / 角色边自动水平翻转图
+    capSrc: '', capW: 0, capH: 0,      // 整侧造型浮层（从原图左列定比裁出，不随气泡高度拉伸）
     sendGeo: null, recvGeo: null,
     recvAuto: true,                    // 角色边是否由用户底图自动翻转生成
     srcW: 0, srcH: 0,                  // 当前 sendSrc 的像素尺寸
     cuts: null,                        // 用户方向图的九宫格切线（源图 px）：{x1,x2,y1,y2}
+    boxCuts: null,                     // 内容框定位基准（气泡原始直筒段，不随拉伸切线收窄而变）
     geoK: 0,                           // 源图 px → CSS px 的显示比例（边框宽度由它算）
     sliceMode: 'stretch',              // 'stretch' = 修改拉伸区域；'content' = 修改内容区域
     bubbleX: 0, bubbleY: 0,            // 气泡整体左右 / 上下移动（px，-40~40）；头像固定不动，只作参考
     bubbleScale: 100,                  // 气泡大小（%），50~150，等比缩放气泡边框和文字内边距（字号不变）
     textPad: { t: 4, r: 10, b: 4, l: 10 },   // 文字位置数值（px）
+    textBox: null,                     // 内容区域框（源图比例 {x1,y1,x2,y2}），与拉伸切线互相独立
     stickers: [], activeStickerId: '',  // 可同时贴多张：{ id, libId, src, x, y, scale }，x/y 为相对气泡的百分比
     bgOX: 0, bgOY: 0, bgSX: 100, bgSY: 100, // 背景移动/压缩（%）
     customCss: ''
@@ -447,6 +510,59 @@ const _BL_DEFAULT_CUTS = (W, H) => ({
     x1: Math.round(W * 0.24), x2: Math.round(W * 0.78),
     y1: Math.round(H * 0.30), y2: Math.round(H * 0.72)
 });
+/* ── 内容区域框（独立于拉伸切线）：源图比例 0~1 ── */
+function _blRoundPad(v) {
+    return Math.round((Number(v) || 0) * 10) / 10;
+}
+function _blNormalizeTextBox(box, minW, minH) {
+    const mw = Math.max(0.01, Number(minW) || 0.04);
+    const mh = Math.max(0.01, Number(minH) || 0.04);
+    const u = v => Math.max(0, Math.min(1, Number(v) || 0));
+    let x1 = u(box && box.x1), x2 = u(box && box.x2);
+    let y1 = u(box && box.y1), y2 = u(box && box.y2);
+    if (x2 < x1) { const mid = (x1 + x2) / 2; x1 = mid; x2 = mid; }
+    if (y2 < y1) { const mid = (y1 + y2) / 2; y1 = mid; y2 = mid; }
+    if (x2 - x1 < mw) {
+        const mid = (x1 + x2) / 2;
+        x1 = mid - mw / 2; x2 = mid + mw / 2;
+        if (x1 < 0) { x1 = 0; x2 = mw; }
+        if (x2 > 1) { x2 = 1; x1 = 1 - mw; }
+    }
+    if (y2 - y1 < mh) {
+        const mid = (y1 + y2) / 2;
+        y1 = mid - mh / 2; y2 = mid + mh / 2;
+        if (y1 < 0) { y1 = 0; y2 = mh; }
+        if (y2 > 1) { y2 = 1; y1 = 1 - mh; }
+    }
+    return { x1, y1, x2, y2 };
+}
+function _blBoxFromPad(cuts, tp, W, H, k, minW, minH) {
+    if (!cuts || !W || !H) return null;
+    const kk = Number(k) > 0 ? Number(k) : (_BL_BASE_H / H);
+    const p = tp || {};
+    const x1 = (cuts.x1 + (Number(p.l) || 0) / kk) / W;
+    const x2 = (cuts.x2 - (Number(p.r) || 0) / kk) / W;
+    const y1 = (cuts.y1 + (Number(p.t) || 0) / kk) / H;
+    const y2 = (cuts.y2 - (Number(p.b) || 0) / kk) / H;
+    return _blNormalizeTextBox({ x1, y1, x2, y2 }, minW, minH);
+}
+function _blBoxToPad(box, cuts, W, H, k) {
+    if (!box || !cuts || !W || !H) return { t: 0, r: 0, b: 0, l: 0 };
+    const kk = Number(k) > 0 ? Number(k) : (_BL_BASE_H / H);
+    return {
+        t: _blRoundPad((box.y1 * H - cuts.y1) * kk),
+        r: _blRoundPad((cuts.x2 - box.x2 * W) * kk),
+        b: _blRoundPad((cuts.y2 - box.y2 * H) * kk),
+        l: _blRoundPad((box.x1 * W - cuts.x1) * kk)
+    };
+}
+function _blEnsureTextBox() {
+    if (!_blCreate.cuts || !_blCreate.srcW || !_blCreate.srcH) return null;
+    if (_blCreate.textBox) return _blCreate.textBox;
+    /* 新建/老主题没有内容框状态时：至少给一个方便拖动的可见框，不改预览文字位置 */
+    _blCreate.textBox = _blBoxFromPad(_blCreate.boxCuts || _blCreate.cuts, _blCreate.textPad, _blCreate.srcW, _blCreate.srcH, _blCreate.geoK, 0.12, 0.30);
+    return _blCreate.textBox;
+}
 
 /* 长按状态 */
 let _blLPFired = false;
@@ -484,9 +600,9 @@ function _ensureBubbleLibOverlay() {
             -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
             border-radius: 16px; padding: 10px 16px; font-size: calc(14px * var(--app-font-scale, 1));
             box-shadow: inset 0 1px 4px rgba(31,41,66,0.06); }
-        .blo-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
-            padding: 14px 16px calc(26px + env(safe-area-inset-bottom, 0px)); align-content: start; -webkit-overflow-scrolling: touch; }
-        .blo-card { position: relative; text-align: center; cursor: pointer; border-radius: 20px; padding: 14px 10px 10px;
+        .blo-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px 10px;
+            padding: 14px 14px calc(26px + env(safe-area-inset-bottom, 0px)); align-content: start; -webkit-overflow-scrolling: touch; }
+        .blo-card { position: relative; text-align: center; cursor: pointer; border-radius: 18px; padding: 10px 6px;
             background: rgba(255,255,255,0.72);
             -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
             border: 1.5px solid rgba(255,255,255,0.9);
@@ -495,10 +611,11 @@ function _ensureBubbleLibOverlay() {
         .blo-card:active { transform: scale(.97); }
         .blo-card.selected { border-color: rgba(255,107,157,0.7); background: rgba(255,255,255,0.92);
             box-shadow: 0 8px 26px rgba(255,107,157,0.20); }
-        .blo-preview { height: 104px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; overflow: hidden; }
-        .blo-preview.is-css { display: block; margin: 0 -10px 8px; }
+        .blo-preview { height: 92px; display: flex; align-items: center; justify-content: center; margin-bottom: 0; overflow: hidden; }
+        .blo-preview.is-css { display: block; margin: 0 -2px; }
         .blo-preview .bubble-lib-sample { font-size: calc(12px * var(--app-font-scale, 1)); }
-        .blo-name { font-size: calc(12.5px * var(--app-font-scale, 1)); color: #3c3c43; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .blo-name { position: absolute; top: 100%; left: 0; right: 0; margin-top: 8px; text-align: center; line-height: 1.3;
+            font-size: calc(12px * var(--app-font-scale, 1)); color: #3c3c43; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .blo-card.selected .blo-name { color: #ff5c95; font-weight: 700; }
         .blo-badge { position: absolute; top: 8px; left: 8px; font-size: calc(9px * var(--app-font-scale, 1)); background: rgba(255,107,157,0.14);
             color: #ff5c95; border-radius: 8px; padding: 2px 7px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
@@ -592,8 +709,8 @@ function _ensureBubbleLibOverlay() {
             color: #111113; background: #f2f2f4; background-image: none; }
         #bubble-creator-overlay.visible { display: flex; }
         .bcr-header { position: relative; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
-            padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 6px;
-            background: #ffffff; border-bottom: none; }
+            padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+            background: #ffffff; border-bottom: 1px solid transparent; }
         #bubble-creator-overlay .blo-back { width: 38px; height: 38px; border-radius: 50%; cursor: pointer;
             border: none; background: transparent; color: #111113;
             display: flex; align-items: center; justify-content: center; padding: 0 0 2px; box-shadow: none;
@@ -620,11 +737,11 @@ function _ensureBubbleLibOverlay() {
         .bcr-tab.on::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 20px; height: 3px;
             transform: translateX(-50%); border-radius: 2px; background: #111113; display: block; }
         /* 预览区固定夹在标签栏与滚动区之间，滚动内容时纹丝不动 */
-        .bcr-preview-dock { flex: none; position: relative; z-index: 2; margin: 0;
+        .bcr-preview-dock { flex: none; position: relative; z-index: 10; margin: 0;
             background: #ffffff; border: none; border-radius: 0; box-shadow: 0 1px 0 rgba(0,0,0,0.04); }
         .bcr-preview-dock .bcr-preview-card { margin: 0; border: none; border-radius: 0; padding: 0; background: transparent;
-            box-shadow: none; overflow: hidden; }
-        .bcr-preview-dock .bcr-preview { min-height: 0; padding: 4px 10px 10px; gap: 8px; background: transparent; }
+            box-shadow: none; overflow: visible; }
+        .bcr-preview-dock .bcr-preview { height: 272px; min-height: 0; padding: 4px 10px 6px; gap: 4px; background: transparent; overflow: visible; }
         /* 滚动内容区：浅灰底 + 白色圆角分组卡（对齐设置 App） */
         .bcr-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px calc(16px + env(safe-area-inset-bottom, 0px));
             display: flex; flex-direction: column; gap: 10px; background: transparent; -webkit-overflow-scrolling: touch; }
@@ -667,6 +784,13 @@ function _ensureBubbleLibOverlay() {
         .bcr-num { width: 100%; min-height: 46px; box-sizing: border-box; display: flex; flex-direction: row;
             align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px; flex: none; }
         .bcr-num-row .bcr-num + .bcr-num { border-top: 1px solid rgba(0,0,0,0.06); }
+        /* 气泡位置：左右 / 上下移动直接用滑杆（不再用数值输入框） */
+        .bcr-pos-row { width: 100%; min-height: 46px; box-sizing: border-box; display: flex; flex-direction: row;
+            align-items: center; justify-content: flex-start; gap: 14px; padding: 0 18px; flex: none; }
+        .bcr-pos-row + .bcr-pos-row { border-top: 1px solid rgba(0,0,0,0.06); }
+        .bcr-pos-row label { flex: none; width: 64px; font-size: calc(14px * var(--app-font-scale, 1)); font-weight: 500;
+            color: #111113; text-align: left; }
+        #bubble-creator-overlay .bcr-pos-row .bcr-size-slider { flex: 1; width: auto; min-width: 0; }
         .bcr-num.bcr-row-sep { border-top: 1px solid rgba(0,0,0,0.06); }
         .bcr-num label { flex: 1; min-width: 0; font-size: calc(14px * var(--app-font-scale, 1)); font-weight: 500;
             color: #111113; text-align: left; }
@@ -1296,6 +1420,9 @@ function _blBuildCreatorFields() {
         [['上', 't'], ['右', 'r'], ['下', 'b'], ['左', 'l']].forEach(([label, key]) => {
             const f = _blNumField(label, _blCreate.textPad[key], -60, 60, v => {
                 _blCreate.textPad[key] = v;
+                if (_blCreate.cuts && _blCreate.srcW && _blCreate.srcH) {
+                    _blCreate.textBox = _blBoxFromPad(_blCreate.boxCuts || _blCreate.cuts, _blCreate.textPad, _blCreate.srcW, _blCreate.srcH, _blCreate.geoK, 0.04, 0.04);
+                }
                 _blRenderCreatorPreview();
                 _blSyncSliceEditor();
             });
@@ -1305,13 +1432,26 @@ function _blBuildCreatorFields() {
     }
     const bpBox = document.getElementById('bcr-bubblepos');
     if (bpBox && !bpBox.childElementCount) {
-        [['左右移动', 'bubbleX', -40, 40], ['上下移动', 'bubbleY', -40, 40]].forEach(([label, key, min, max]) => {
-            const f = _blNumField(label, _blCreate[key], min, max, v => {
-                _blCreate[key] = v;
-                _blRenderCreatorPreview();
+        [['左右移动', 'bubbleX', 'bcr-bubblepos-x'], ['上下移动', 'bubbleY', 'bcr-bubblepos-y']].forEach(([label, key, id]) => {
+            const row = document.createElement('div');
+            row.className = 'bcr-pos-row';
+            row.dataset.key = key;
+            const lab = document.createElement('label');
+            lab.textContent = label;
+            lab.htmlFor = id;
+            const sl = document.createElement('input');
+            sl.type = 'range';
+            sl.className = 'bcr-size-slider lgr-skip';
+            sl.id = id;
+            sl.dataset.key = key;
+            sl.min = -100; sl.max = 100; sl.step = 1; sl.value = _blClampBubbleOffset(_blCreate[key]);
+            sl.addEventListener('input', e => {
+                _blCreate[key] = _blClampBubbleOffset(e.target.value);
+                _blApplyPreviewBubbleOffset();
             });
-            f.dataset.key = key;
-            bpBox.appendChild(f);
+            row.appendChild(lab);
+            row.appendChild(sl);
+            bpBox.appendChild(row);
         });
     }
     const skBox = document.getElementById('bcr-stkxy');
@@ -1347,9 +1487,76 @@ function _blSyncBubbleScaleSlider(v) {
     if (sl) sl.value = v;
 }
 
+/* 气泡位置：整页可用范围内动态限位（两个预览气泡都必须完整留在页面里，不被裁切） */
+function _blGetBubblePosBounds() {
+    const lim = _BL_BUBBLE_POS_LIMIT;
+    const fallback = { minX: -lim, maxX: lim, minY: -lim, maxY: lim };
+    const ov = document.getElementById('bubble-creator-overlay');
+    const pv = document.getElementById('bcr-preview');
+    if (!ov || !pv) return fallback;
+    const or = ov.getBoundingClientRect();
+    if (!or.width || !or.height) return fallback;
+    const bubbles = [...pv.querySelectorAll('.bcr-bubble, .bcr-default-bubble')];
+    if (!bubbles.length) return fallback;
+    const curX = _blClampBubbleOffset(_blCreate.bubbleX);
+    const curY = _blClampBubbleOffset(_blCreate.bubbleY);
+    let loX = -1e9, hiX = 1e9, loY = -1e9, hiY = 1e9, any = false;
+    bubbles.forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const baseL = r.left - curX, baseT = r.top - curY;
+        const baseR = baseL + r.width, baseB = baseT + r.height;
+        loX = Math.max(loX, or.left - baseL);
+        hiX = Math.min(hiX, or.right - baseR);
+        loY = Math.max(loY, or.top - baseT);
+        hiY = Math.min(hiY, or.bottom - baseB);
+        any = true;
+    });
+    if (!any) return fallback;
+    let minX = Math.max(-lim, Math.ceil(loX)), maxX = Math.min(lim, Math.floor(hiX));
+    let minY = Math.max(-lim, Math.ceil(loY)), maxY = Math.min(lim, Math.floor(hiY));
+    if (minX > maxX) { minX = 0; maxX = 0; }
+    if (minY > maxY) { minY = 0; maxY = 0; }
+    return { minX, maxX, minY, maxY };
+}
+function _blApplyPreviewBubbleOffset() {
+    const x = _blClampBubbleOffset(_blCreate.bubbleX);
+    const y = _blClampBubbleOffset(_blCreate.bubbleY);
+    document.querySelectorAll('#bcr-preview .bcr-bubble, #bcr-preview .bcr-default-bubble').forEach(el => {
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+    });
+}
+function _blSyncBubblePosSliders() {
+    const bx = document.getElementById('bcr-bubblepos-x');
+    const by = document.getElementById('bcr-bubblepos-y');
+    if (!bx && !by) return;
+    const b = _blGetBubblePosBounds();
+    let changed = false;
+    const sync = (el, key, min, max) => {
+        if (!el) return;
+        el.min = String(min);
+        el.max = String(max);
+        let v = _blClampBubbleOffset(_blCreate[key]);
+        if (v < min) v = min;
+        if (v > max) v = max;
+        if (Number(_blCreate[key]) !== v) { _blCreate[key] = v; changed = true; }
+        el.value = String(v);
+    };
+    sync(bx, 'bubbleX', b.minX, b.maxX);
+    sync(by, 'bubbleY', b.minY, b.maxY);
+    if (changed) _blApplyPreviewBubbleOffset();
+}
+function _blSyncBubblePosSliderValues() {
+    const bx = document.getElementById('bcr-bubblepos-x');
+    const by = document.getElementById('bcr-bubblepos-y');
+    if (bx) bx.value = String(_blClampBubbleOffset(_blCreate.bubbleX));
+    if (by) by.value = String(_blClampBubbleOffset(_blCreate.bubbleY));
+}
+
 /* 把状态同步回数值输入框 */
 function _blSyncCreatorNumFields() {
-    document.querySelectorAll('#bcr-bgadj input, #bcr-textpad input, #bcr-stkxy input, #bcr-bubblepos input').forEach(inp => {
+    document.querySelectorAll('#bcr-bgadj input, #bcr-textpad input, #bcr-stkxy input').forEach(inp => {
         const box = inp.closest('.bcr-num');
         const key = box && box.dataset.key;
         if (!key) return;
@@ -1362,6 +1569,7 @@ function _blSyncCreatorNumFields() {
     _blSyncBubbleScaleSlider(_blCreate.bubbleScale);
     const bsNum = document.getElementById('bcr-bubblesize-num');
     if (bsNum && document.activeElement !== bsNum) bsNum.value = _blCreate.bubbleScale;
+    _blSyncBubblePosSliders();
 }
 
 /* ══ 豹宝图标图库（本地图标：assets/baobao-icons） ══ */
@@ -1540,8 +1748,8 @@ async function _blPrefillCreator(theme) {
     _blCreate.editingId = theme.id;
     _blCreate.name = theme.name || '';
     _blCreate.customCss = theme.customCss || '';
-    if (Number.isFinite(Number(theme.bubbleX))) _blCreate.bubbleX = Math.max(-40, Math.min(40, Math.round(Number(theme.bubbleX))));
-    if (Number.isFinite(Number(theme.bubbleY))) _blCreate.bubbleY = Math.max(-40, Math.min(40, Math.round(Number(theme.bubbleY))));
+    if (Number.isFinite(Number(theme.bubbleX))) _blCreate.bubbleX = _blClampBubbleOffset(theme.bubbleX);
+    if (Number.isFinite(Number(theme.bubbleY))) _blCreate.bubbleY = _blClampBubbleOffset(theme.bubbleY);
     if (Number.isFinite(Number(theme.bubbleScale)) && Number(theme.bubbleScale) > 0) {
         _blCreate.bubbleScale = Math.max(50, Math.min(150, Math.round(Number(theme.bubbleScale))));
     }
@@ -1551,6 +1759,9 @@ async function _blPrefillCreator(theme) {
     const sharedLegacy = hasBoth && theme.send === theme.receive;
     const needDerive = !!base && (!hasBoth || sharedLegacy);
     _blCreate.sendRaw = base;
+    _blCreate.capSrc = theme.sendCap || '';
+    _blCreate.capW = Number(theme.capW) > 0 ? Number(theme.capW) : 0;
+    _blCreate.capH = Number(theme.capH) > 0 ? Number(theme.capH) : 0;
     if (base && hasBoth && !sharedLegacy) {
         _blCreate.sendSrc = theme.send;
         _blCreate.recvSrc = theme.receive;
@@ -1596,6 +1807,19 @@ async function _blPrefillCreator(theme) {
     if (theme.textPad && typeof theme.textPad === 'object') {
         _blCreate.textPad = { t: Number(theme.textPad.t) || 0, r: Number(theme.textPad.r) || 0, b: Number(theme.textPad.b) || 0, l: Number(theme.textPad.l) || 0 };
     }
+    if (theme.boxCuts && typeof theme.boxCuts === 'object'
+        && ['x1', 'x2', 'y1', 'y2'].every(k => Number.isFinite(Number(theme.boxCuts[k])))) {
+        const bc = theme.boxCuts;
+        _blCreate.boxCuts = { x1: Math.round(Number(bc.x1)), x2: Math.round(Number(bc.x2)), y1: Math.round(Number(bc.y1)), y2: Math.round(Number(bc.y2)) };
+    } else if (_blCreate.cuts) {
+        _blCreate.boxCuts = { ..._blCreate.cuts };
+    }
+    if (theme.textBox && typeof theme.textBox === 'object') {
+        const tb = theme.textBox;
+        if ([tb.x1, tb.y1, tb.x2, tb.y2].every(v => Number.isFinite(Number(v)))) {
+            _blCreate.textBox = _blNormalizeTextBox(tb, 0.04, 0.04);
+        }
+    }
     _blSyncNameInputs();
     const cssEl = document.getElementById('bcr-css');
     if (cssEl) cssEl.value = _blCreate.customCss;
@@ -1631,14 +1855,16 @@ function _blResetCreator() {
     _blCreate.tab = 'basic';
     _blCreate.sendRaw = '';
     _blCreate.sendSrc = ''; _blCreate.recvSrc = '';
+    _blCreate.capSrc = ''; _blCreate.capW = 0; _blCreate.capH = 0;
     _blCreate.sendGeo = null; _blCreate.recvGeo = null;
     _blCreate.recvAuto = true;
     _blCreate.srcW = 0; _blCreate.srcH = 0;
-    _blCreate.cuts = null; _blCreate.geoK = 0;
+    _blCreate.cuts = null; _blCreate.boxCuts = null; _blCreate.geoK = 0;
     _blCreate.sliceMode = 'stretch';
     _blCreate.bubbleX = 0; _blCreate.bubbleY = 0;
     _blCreate.bubbleScale = 100;
     _blCreate.textPad = { t: 4, r: 10, b: 4, l: 10 };
+    _blCreate.textBox = null;
     _blCreate.stickers = []; _blCreate.activeStickerId = '';
     _blStkManageMode = false; _blStkManagePick.clear();
     _blCreate.bgOX = 0; _blCreate.bgOY = 0; _blCreate.bgSX = 100; _blCreate.bgSY = 100;
@@ -1755,9 +1981,10 @@ function _blMirrorCuts(cuts, W, H) {
 
 /* 自动找拉伸区域：带透明装饰的异形底图（爱心/星星散在气泡外）用主连通块找气泡本体的直边，
    普通圆角气泡 / 不透明 JPG 用固定比例切线。返回源图像素切线 */
-function _blComputeCutsV2(img) {
+function _blComputeCutsV2(img, meta) {
     const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
     const dft = _BL_DEFAULT_CUTS(w, h);
+    if (meta) meta.bodyBox = null;
     try {
         if (!w || !h) return dft;
         const c = document.createElement('canvas');
@@ -1838,6 +2065,55 @@ function _blComputeCutsV2(img) {
         y1 = Math.max(minY, Math.min(maxY - 4, y1));
         y2 = Math.min(maxY, Math.max(y1 + 4, y2));
         if (x2 - x1 < w * 0.12 || y2 - y1 < h * 0.12) return dft;
+        if (meta) meta.bodyBox = { x1, x2, y1: bodyRows[0].y, y2: bodyRows[bodyRows.length - 1].y + 1 };
+        /* 侧边装饰（涂鸦/爱心/蘑菇等）不能跟着纵向拉伸：
+           在黑底白字这类四角装饰气泡里，找一段左右两侧只剩直线描边/纯填充的稳定行带，
+           把上下装饰完整留在四角；整个侧面都是造型的素材则只取最稳的一小条做纵向伸缩，
+           上下轮廓保持原图比例，避免装饰被拉长。 */
+        try {
+            const refY = bodyRows[Math.floor(bodyRows.length / 2)].y;
+            const refMask = new Uint8Array(w);
+            let refCount = 0;
+            for (let x = 0; x < w; x++) {
+                if (x >= x1 && x < x2) continue;
+                if (mask[refY * w + x]) { refMask[x] = 1; refCount++; }
+            }
+            if (refCount > 0) {
+                const thr = Math.max(3, Math.round(refCount * 0.12));
+                const startY = bodyRows[0].y, endY = bodyRows[bodyRows.length - 1].y;
+                let s = -1, bestS = -1, bestE = -1, bestLen = 0;
+                const flush = (e) => {
+                    if (s >= 0 && s <= refY && e >= refY && (e - s + 1) > bestLen) {
+                        bestLen = e - s + 1; bestS = s; bestE = e;
+                    }
+                    s = -1;
+                };
+                for (let y = startY; y <= endY; y++) {
+                    let diff = 0;
+                    const base = y * w;
+                    for (let x = 0; x < w; x++) {
+                        if (x >= x1 && x < x2) continue;
+                        if ((mask[base + x] ? 1 : 0) !== refMask[x]) { diff++; if (diff > thr) break; }
+                    }
+                    if (diff <= thr) { if (s < 0) s = y; }
+                    else flush(y - 1);
+                }
+                if (s >= 0) flush(endY);
+                if (bestS >= 0 && bestLen >= Math.max(6, Math.round(h * 0.015))) {
+                    if ((x2 - x1) < w * 0.42) {
+                        /* 四角装饰型：整段稳定带都可以纵向拉伸（只含直线描边/渐变填充） */
+                        y1 = bestS; y2 = bestE + 1;
+                    } else {
+                        /* 整侧造型型：只拉伸中间极窄一条，上下轮廓按原比例固定在四角 */
+                        const mid = Math.round((bestS + bestE) / 2);
+                        const half = Math.max(1, Math.round(h * 0.004));
+                        y1 = Math.max(bestS, mid - half);
+                        y2 = Math.min(bestE + 1, mid + half + 1);
+                        if (meta) meta.sideCap = true;
+                    }
+                }
+            }
+        } catch (e3) { /* 忽略，保留原切线 */ }
         return { x1, x2, y1, y2 };
     } catch (e) { return dft; }
 }
@@ -1904,6 +2180,86 @@ function _blTrimAlpha(img) {
     } catch (e) { return img; }
 }
 
+/* 整侧造型气泡（左边整块蘑菇等插画）：九宫格只能拉伸切片，没法把整块插画定比保留。
+   这里从原图裁出左侧列做定比浮层 cap；主体底图把左侧列换成「按原图描边颜色/填充渐变画出的圆角气泡左壁」，
+   竖线直段随高度伸缩，浮层始终按原比例贴在左上角，长文字也不会把蘑菇拉长 */
+function _blBuildSideCap(trimmed, cuts, bodyBox) {
+    try {
+        if (!trimmed || !cuts || !bodyBox) return null;
+        const W = trimmed.naturalWidth || trimmed.width, H = trimmed.naturalHeight || trimmed.height;
+        if (!W || !H) return null;
+        const x1 = Math.max(1, Math.round(cuts.x1));
+        const top = Math.max(0, Math.round(bodyBox.y1));
+        const bot = Math.min(H, Math.round(bodyBox.y2));
+        const bh = bot - top;
+        if (x1 < W * 0.1 || bh < H * 0.2 || x1 >= W - 2) return null;
+        const xL = Math.round(x1 * 0.24);
+        const R = Math.max(4, Math.round(bh * 0.33));
+        const SW = Math.max(3, Math.round(bh * 0.085));
+        const xR = Math.min(Math.round(cuts.x2) - 4, x1 + Math.max(30, Math.round((cuts.x2 - x1) * 0.18)));
+        if (xR <= xL + R + 4 || xR >= W - 1) return null;
+        const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+        /* 读原图像素，取接缝前一列作为模板：同一行的描边/渐变颜色沿水平方向铺到左侧 */
+        const readCv = mk(), readCtx = readCv.getContext('2d', { willReadFrequently: true });
+        readCtx.drawImage(trimmed, 0, 0);
+        const srcData = readCtx.getImageData(0, 0, W, H).data;
+        const tx = Math.max(0, xR - 1);
+        const strokePx = Math.round(SW / 2);
+        const sOff = ((top + Math.min(SW, Math.max(1, bh - 1)) - 1) * W + tx) * 4;
+        const stroke = [srcData[sOff], srcData[sOff + 1], srcData[sOff + 2], 253];
+        const leftPath = (ctx, inset) => {
+            const L = xL + inset, T = top + inset, B = bot - inset;
+            const r = Math.max(1, R - inset), right = W + 8;
+            ctx.beginPath();
+            ctx.moveTo(right, T);
+            ctx.lineTo(L + r, T);
+            ctx.arc(L + r, T + r, r, -Math.PI / 2, Math.PI, true);
+            ctx.lineTo(L, B - r);
+            ctx.arc(L + r, B - r, r, Math.PI, Math.PI / 2, true);
+            ctx.lineTo(right, B);
+            ctx.closePath();
+        };
+        /* 模板行自带原图上下描边和渐变，铺满外轮廓；左侧圆弧另外补描边，接缝处颜色与原图相邻列一致 */
+        const strokeColor = `rgba(${stroke[0]},${stroke[1]},${stroke[2]},${(stroke[3] / 255).toFixed(3)})`;
+        const fillCv = mk(), fctx = fillCv.getContext('2d');
+        const strip = fctx.createImageData(xR - xL, bh);
+        for (let yy = 0; yy < bh; yy++) {
+            const srow = ((top + yy) * W + tx) * 4;
+            const r = srcData[srow], g = srcData[srow + 1], b = srcData[srow + 2], al = srcData[srow + 3];
+            for (let xx = 0; xx < xR - xL; xx++) {
+                const o = (yy * (xR - xL) + xx) * 4;
+                strip.data[o] = r; strip.data[o + 1] = g; strip.data[o + 2] = b; strip.data[o + 3] = al;
+            }
+        }
+        fctx.putImageData(strip, xL, top);
+        fctx.globalCompositeOperation = 'destination-in';
+        fctx.fillStyle = '#fff';
+        leftPath(fctx, 0); fctx.fill();
+        fctx.globalCompositeOperation = 'source-over';
+        const arcCv = mk(), actx = arcCv.getContext('2d');
+        actx.fillStyle = strokeColor;
+        leftPath(actx, 0); actx.fill();
+        actx.globalCompositeOperation = 'destination-out';
+        leftPath(actx, SW); actx.fill();
+        actx.globalCompositeOperation = 'destination-in';
+        actx.fillRect(0, 0, xL + R + 2, H);
+        actx.globalCompositeOperation = 'source-over';
+        const synthCv = mk(), sctx = synthCv.getContext('2d');
+        sctx.drawImage(fillCv, 0, 0);
+        sctx.drawImage(arcCv, 0, 0);
+        /* 拼回底图：左列换成合成气泡左壁，右侧保持原素材 */
+        const baseCv = mk(), bctx = baseCv.getContext('2d');
+        bctx.drawImage(trimmed, 0, 0);
+        bctx.clearRect(0, 0, xR, H);
+        bctx.drawImage(synthCv, 0, 0, xR, H, 0, 0, xR, H);
+        /* 定比浮层：原图最左一列（蘑菇伞盖 + 左侧装饰） */
+        const capCv = document.createElement('canvas');
+        capCv.width = x1; capCv.height = H;
+        capCv.getContext('2d').drawImage(trimmed, 0, 0, x1, H, 0, 0, x1, H);
+        return { base: baseCv, capData: capCv.toDataURL('image/png'), capW: x1, capH: H };
+    } catch (e) { return null; }
+}
+
 /* 角色边底图：把用户底图水平翻转（文字/贴纸不跟着翻） */
 function _blMirrorCanvas(img) {
     const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
@@ -1941,15 +2297,24 @@ async function _blApplyBgAdjust() {
     }
     const trimmed = _blTrimAlpha(await _blLoadImage(src));
     const W = trimmed.naturalWidth || trimmed.width, H = trimmed.naturalHeight || trimmed.height;
-    const cuts = _blComputeCutsV2(trimmed);
+    const cutMeta = {};
+    const cuts = _blComputeCutsV2(trimmed, cutMeta);
     const k = _BL_BASE_H / H;
     const color = _blAutoTextColor(trimmed);
-    _blCreate.sendSrc = (trimmed.toDataURL ? trimmed.toDataURL('image/png') : src);
+    let visual = trimmed, capSrc = '', capW = 0, capH = 0;
+    if (cutMeta.sideCap && cutMeta.bodyBox) {
+        const built = _blBuildSideCap(trimmed, cuts, cutMeta.bodyBox);
+        if (built) { visual = built.base; capSrc = built.capData; capW = built.capW; capH = built.capH; }
+    }
+    _blCreate.capSrc = capSrc; _blCreate.capW = capW; _blCreate.capH = capH;
+    _blCreate.sendSrc = visual.toDataURL('image/png');
     _blCreate.srcW = W; _blCreate.srcH = H;
     _blCreate.cuts = cuts; _blCreate.geoK = k;
+    _blCreate.boxCuts = cutMeta.bodyBox || cuts;
+    _blCreate.textBox = null;
     _blCreate.sendGeo = _blGeoFromCuts(W, H, cuts, color, k);
     /* 角色边：同一张图自动水平翻转（左右切线跟着镜像） */
-    const mirrored = _blMirrorCanvas(trimmed);
+    const mirrored = _blMirrorCanvas(visual);
     _blCreate.recvSrc = mirrored.toDataURL('image/png');
     _blCreate.recvGeo = _blGeoFromCuts(W, H, _blMirrorCuts(cuts, W, H), color, k);
     _blCreate.recvAuto = true;
@@ -2092,19 +2457,11 @@ function _blSyncSliceEditor() {
     const y1p = cuts.y1 / H * 100, y2p = cuts.y2 / H * 100;
     setPos('x1', 'left', x1p); setPos('x2', 'left', x2p);
     setPos('y1', 'top', y1p); setPos('y2', 'top', y2p);
-    /* 内容区域：文字可落点的内缩框（由 文字位置 的 上/右/下/左 换算到源图比例） */
-    const k = _blCreate.geoK || (_BL_BASE_H / H);
-    const bscale = Math.max(0.5, Math.min(1.5, (Number(_blCreate.bubbleScale) || 100) / 100));
-    const tp = _blCreate.textPad || { t: 0, r: 0, b: 0, l: 0 };
-    const pad = v => Math.max(0, Number(v) || 0) * bscale;
-    let cx1 = (cuts.x1 + pad(tp.l) / k) / W * 100;
-    let cx2 = (cuts.x2 - pad(tp.r) / k) / W * 100;
-    let cy1 = (cuts.y1 + pad(tp.t) / k) / H * 100;
-    let cy2 = (cuts.y2 - pad(tp.b) / k) / H * 100;
-    if (cx2 - cx1 < 4) { const mid = (cx1 + cx2) / 2; cx1 = mid - 2; cx2 = mid + 2; }
-    if (cy2 - cy1 < 4) { const mid = (cy1 + cy2) / 2; cy1 = mid - 2; cy2 = mid + 2; }
-    cx1 = Math.max(0, Math.min(96, cx1)); cx2 = Math.max(cx1 + 4, Math.min(100, cx2));
-    cy1 = Math.max(0, Math.min(96, cy1)); cy2 = Math.max(cy1 + 4, Math.min(100, cy2));
+    /* 内容区域：独立的内容框（不跟拉伸切线绑定，切线再窄也不会被压成一条线） */
+    const tbox = _blEnsureTextBox();
+    if (!tbox) return;
+    const cx1 = tbox.x1 * 100, cx2 = tbox.x2 * 100;
+    const cy1 = tbox.y1 * 100, cy2 = tbox.y2 * 100;
     const box = document.getElementById('bcr-slice-box');
     if (box) {
         box.style.left = cx1 + '%'; box.style.top = cy1 + '%';
@@ -2114,14 +2471,30 @@ function _blSyncSliceEditor() {
     setPos('ct', 'top', cy1); setPos('cb', 'top', cy2);
 }
 
-/* 应用新的拉伸切线：重算用户边 / 角色边（镜像）的九宫格 */
+/* 应用新的拉伸切线：重算用户边 / 角色边（镜像）的九宫格。
+   文字位置按旧切线换算成源图锚点后保持不变，内容框与预览文字都不会被拉伸切线带着跑 */
 function _blApplyStretchCuts(c) {
-    if (!c || !_blCreate.srcW || !_blCreate.srcH) return;
+    if (!c || !_blCreate.srcW || !_blCreate.srcH || !_blCreate.cuts) return;
     const W = _blCreate.srcW, H = _blCreate.srcH;
+    const k = _blCreate.geoK || (_BL_BASE_H / H);
+    const oldCuts = _blCreate.cuts, tp = _blCreate.textPad || { t: 0, r: 0, b: 0, l: 0 };
+    _blEnsureTextBox();
+    const anchor = {
+        l: oldCuts.x1 + (Number(tp.l) || 0) / k,
+        r: oldCuts.x2 - (Number(tp.r) || 0) / k,
+        t: oldCuts.y1 + (Number(tp.t) || 0) / k,
+        b: oldCuts.y2 - (Number(tp.b) || 0) / k
+    };
     const color = (_blCreate.sendGeo && _blCreate.sendGeo.textColor) || '#333333';
     _blCreate.cuts = c;
-    _blCreate.sendGeo = _blGeoFromCuts(W, H, c, color, _blCreate.geoK);
-    _blCreate.recvGeo = _blGeoFromCuts(W, H, _blMirrorCuts(c, W, H), color, _blCreate.geoK);
+    _blCreate.textPad = {
+        t: _blRoundPad((anchor.t - c.y1) * k),
+        r: _blRoundPad((c.x2 - anchor.r) * k),
+        b: _blRoundPad((c.y2 - anchor.b) * k),
+        l: _blRoundPad((anchor.l - c.x1) * k)
+    };
+    _blCreate.sendGeo = _blGeoFromCuts(W, H, c, color, k);
+    _blCreate.recvGeo = _blGeoFromCuts(W, H, _blMirrorCuts(c, W, H), color, k);
     _blRenderCreatorPreview();
     _blSyncSliceEditor();
     _blSyncCreatorNumFields();
@@ -2161,7 +2534,7 @@ function _blSlicePointerDown(e) {
     const kind = hit.dataset.handle;
     const sx = e.clientX, sy = e.clientY;
     const origCuts = { ..._blCreate.cuts };
-    const origPad = { ..._blCreate.textPad };
+    const origBox = _blEnsureTextBox() ? { ..._blCreate.textBox } : null;
     const W = _blCreate.srcW, H = _blCreate.srcH;
     const k = _blCreate.geoK || (_BL_BASE_H / H);
     const onMove = ev => {
@@ -2181,17 +2554,18 @@ function _blSlicePointerDown(e) {
             }
             _blApplyStretchCuts(c);
         } else {
-            /* 拖动内容框：屏幕位移直接换算成 CSS px 的 textPad（反向除以气泡缩放） */
-            const bscale = Math.max(0.5, Math.min(1.5, (Number(_blCreate.bubbleScale) || 100) / 100));
-            const dpx = dx / bscale, dpy = dy / bscale;
-            const cl = v => Math.max(0, Math.min(60, Math.round(v)));
-            const p = { ...origPad };
-            if (kind === 'cl') p.l = cl(origPad.l + dpx);
-            else if (kind === 'cr') p.r = cl(origPad.r - dpx);
-            else if (kind === 'ct') p.t = cl(origPad.t + dpy);
-            else if (kind === 'cb') p.b = cl(origPad.b - dpy);
+            /* 拖动内容框：直接改独立的源图比例框，再按当前拉伸切线换算成文字位置（不反向限制内容框） */
+            if (!origBox) return;
+            const nb = { ...origBox };
+            const minGap = 0.04;
+            const fx = dx / rect.width, fy = dy / rect.height;
+            if (kind === 'cl') nb.x1 = Math.max(0, Math.min(origBox.x2 - minGap, origBox.x1 + fx));
+            else if (kind === 'cr') nb.x2 = Math.min(1, Math.max(origBox.x1 + minGap, origBox.x2 + fx));
+            else if (kind === 'ct') nb.y1 = Math.max(0, Math.min(origBox.y2 - minGap, origBox.y1 + fy));
+            else if (kind === 'cb') nb.y2 = Math.min(1, Math.max(origBox.y1 + minGap, origBox.y2 + fy));
             else return;
-            _blCreate.textPad = p;
+            _blCreate.textBox = _blNormalizeTextBox(nb, 0.04, 0.04);
+            _blCreate.textPad = _blBoxToPad(_blCreate.textBox, _blCreate.boxCuts || _blCreate.cuts, W, H, k);
             _blRenderCreatorPreview();
             _blSyncSliceEditor();
             _blSyncCreatorNumFields();
@@ -2344,15 +2718,17 @@ function _blBindPreviewBubbleDrag() {
         const bub = e.target && e.target.closest ? e.target.closest('.bcr-bubble, .bcr-default-bubble') : null;
         if (!bub || !pv.contains(bub)) return;
         const sx = e.clientX, sy = e.clientY;
-        const ox = Number(_blCreate.bubbleX) || 0, oy = Number(_blCreate.bubbleY) || 0;
-        const cl = v => Math.max(-40, Math.min(40, Math.round(v)));
+        const ox = _blClampBubbleOffset(_blCreate.bubbleX), oy = _blClampBubbleOffset(_blCreate.bubbleY);
+        const bounds = _blGetBubblePosBounds();
+        const clx = v => Math.max(bounds.minX, Math.min(bounds.maxX, Math.round(v)));
+        const cly = v => Math.max(bounds.minY, Math.min(bounds.maxY, Math.round(v)));
         e.preventDefault();
         const onMove = ev => {
             const dx = ev.clientX - sx, dy = ev.clientY - sy;
-            _blCreate.bubbleX = cl(ox + dx);
-            _blCreate.bubbleY = cl(oy + dy);
-            _blRenderCreatorPreview();
-            _blSyncCreatorNumFields();
+            _blCreate.bubbleX = clx(ox + dx);
+            _blCreate.bubbleY = cly(oy + dy);
+            _blApplyPreviewBubbleOffset();
+            _blSyncBubblePosSliderValues();
         };
         const onUp = () => {
             window.removeEventListener('pointermove', onMove);
@@ -2378,20 +2754,24 @@ function _blRenderCreatorPreview() {
     }
     const bscale = Math.max(0.5, Math.min(1.5, (Number(_blCreate.bubbleScale) || 100) / 100));
     const sc = v => Math.round(Math.max(0, Math.round(Number(v) || 0)) * bscale * 10) / 10;
-    const pad = `${sc(_blCreate.textPad.t)}px ${sc(_blCreate.textPad.r)}px ${sc(_blCreate.textPad.b)}px ${sc(_blCreate.textPad.l)}px`;
-    /* 负数文字位置：padding 钳到 0，超出部分用 translate 补（跟着气泡缩放） */
     const tp = _blCreate.textPad;
-    const sx = (((Number(tp.l) || 0) < 0 ? Number(tp.l) : 0) + ((Number(tp.r) || 0) < 0 ? -Number(tp.r) : 0)) * bscale;
-    const sy = (((Number(tp.t) || 0) < 0 ? Number(tp.t) : 0) + ((Number(tp.b) || 0) < 0 ? -Number(tp.b) : 0)) * bscale;
+    const pad = `${sc(tp.t)}px ${sc(tp.r)}px ${sc(tp.b)}px ${sc(tp.l)}px`;
+    /* 角色侧底图水平镜像：左右内边距互换，保证两边文字起点跟内容框一致 */
+    const recvPad = `${sc(tp.t)}px ${sc(tp.l)}px ${sc(tp.b)}px ${sc(tp.r)}px`;
+    /* 负数文字位置（左/上）：padding 钳到 0，超出部分用 translate 补（跟着气泡缩放） */
+    const sx = ((Number(tp.l) || 0) < 0 ? Number(tp.l) : 0) * bscale;
+    const sy = ((Number(tp.t) || 0) < 0 ? Number(tp.t) : 0) * bscale;
+    const rsx = ((Number(tp.r) || 0) < 0 ? Number(tp.r) : 0) * bscale;
     const r1 = v => Math.round(v * 10) / 10;
     const shiftSty = (sx || sy) ? `display:inline-block;transform:translate(${r1(sx)}px,${r1(sy)}px);` : '';
+    const recvShiftSty = (rsx || sy) ? `display:inline-block;transform:translate(${r1(rsx)}px,${r1(sy)}px);` : '';
     const stks = (_blCreate.stickers || []).filter(s => s && s.src)
         .map(s => `<img class="bcr-stk" data-sid="${_blEscHtml(s.id)}" src="${_blEscHtml(s.src)}" draggable="false" alt="" style="${_blStickerCss(s)}">`)
         .join('');
     const userAvatarUrl = _blEscHtml(_blGetUserAvatar());
     const roleAvatarUrl = _blEscHtml(_blGetRoleAvatar());
-    const bubbleX = Math.max(-40, Math.min(40, Math.round(Number(_blCreate.bubbleX) || 0)));
-    const bubbleY = Math.max(-40, Math.min(40, Math.round(Number(_blCreate.bubbleY) || 0)));
+    const bubbleX = _blClampBubbleOffset(_blCreate.bubbleX);
+    const bubbleY = _blClampBubbleOffset(_blCreate.bubbleY);
     const offsetSty = `position:relative;left:${bubbleX}px;top:${bubbleY}px;`;
     /* 头像固定不动，只作为移动气泡的参考；8px 间距与聊天页 .message-bubble 默认 margin 完全一致 */
     const userAvatar = `<div class="bcr-avatar-wrap"><img class="bcr-avatar" src="${userAvatarUrl}" alt=""></div>`;
@@ -2401,15 +2781,28 @@ function _blRenderCreatorPreview() {
     if (!_blCreate.sendSrc || !_blCreate.sendGeo) {
         pv.innerHTML = `<div class="bcr-row sent">${userAvatar}<span class="bcr-default-bubble sent" style="${offsetSty}">${_blEscHtml(shortText)}${stks}</span></div>`
             + `<div class="bcr-row received">${roleAvatar}<span class="bcr-default-bubble received" style="${offsetSty}">${_blEscHtml(longText)}${stks}</span></div>`;
+        _blSyncBubblePosSliders();
         return;
     }
     const sendGeo = _blCreate.sendGeo;
     const recvGeo = _blCreate.recvGeo || sendGeo;
-    const mkBubble = (cls, src, geo, text) => `<span class="bcr-bubble ${cls}" style="border-width:${_bubbleScaleWidthStr(geo.width, bscale)};border-image-source:url('${src}');border-image-slice:${geo.slice} fill;color:${geo.textColor || '#333'};padding:${pad};${offsetSty}"><span class="bubble-content" style="${shiftSty}">${_blEscHtml(text)}</span>${stks}</span>`;
-    const sentBubble = mkBubble('sent', _blCreate.sendSrc, sendGeo, shortText);
-    const recvBubble = mkBubble('received', _blCreate.recvSrc || _blCreate.sendSrc, recvGeo, longText);
+    const capTag = (cls, geo) => {
+        if (!_blCreate.capSrc || !(_blCreate.capW > 0) || !(_blCreate.capH > 0)) return '';
+        const p = String(_bubbleScaleWidthStr(geo.width, bscale)).trim().split(/\s+/).map(v => parseFloat(v) || 0);
+        if (p.length !== 4) return '';
+        const recv = cls === 'received';
+        const edge = recv ? p[1] : p[3], top = p[0];
+        const h = Math.round(edge * _blCreate.capH / _blCreate.capW * 10) / 10;
+        if (!(edge > 0) || !(h > 0)) return '';
+        const pos = recv ? `right:-${edge}px;transform:scaleX(-1);` : `left:-${edge}px;`;
+        return `<span class="bcr-cap" aria-hidden="true" style="position:absolute;${pos}top:-${top}px;width:${edge}px;height:${h}px;background-image:url('${_blCreate.capSrc}');background-repeat:no-repeat;background-size:100% 100%;pointer-events:none;z-index:2;"></span>`;
+    };
+    const mkBubble = (cls, src, geo, text, padCss, shiftCss) => `<span class="bcr-bubble ${cls}" style="border-width:${_bubbleScaleWidthStr(geo.width, bscale)};border-image-source:url('${src}');border-image-slice:${geo.slice} fill;color:${geo.textColor || '#333'};padding:${padCss};${offsetSty}"><span class="bubble-content" style="${shiftCss}">${_blEscHtml(text)}</span>${stks}${capTag(cls, geo)}</span>`;
+    const sentBubble = mkBubble('sent', _blCreate.sendSrc, sendGeo, shortText, pad, shiftSty);
+    const recvBubble = mkBubble('received', _blCreate.recvSrc || _blCreate.sendSrc, recvGeo, longText, recvPad, recvShiftSty);
     pv.innerHTML = `<div class="bcr-row sent">${userAvatar}${sentBubble}</div>`
         + `<div class="bcr-row received">${roleAvatar}${recvBubble}</div>`;
+    _blSyncBubblePosSliders();
 }
 
 /* CSS 模式预览：和「角色设置 → 自定义气泡样式」那个预览同一套做法
@@ -2512,18 +2905,28 @@ async function _blSaveCreated() {
         const payload = hasImg ? {
             name,
             send, receive: recv,
+            sendCap: _blCreate.capSrc || '', capW: _blCreate.capW || 0, capH: _blCreate.capH || 0,
             sendSlice: sendGeo.slice, sendWidth: sendGeo.width,
             receiveSlice: recvGeo.slice, receiveWidth: recvGeo.width,
             sendRatio: null, receiveRatio: null,
             sliceV2: true,
+            layoutV3: true,
+            boxCuts: _blCreate.boxCuts ? {
+                x1: Math.round(Number(_blCreate.boxCuts.x1) || 0), x2: Math.round(Number(_blCreate.boxCuts.x2) || 0),
+                y1: Math.round(Number(_blCreate.boxCuts.y1) || 0), y2: Math.round(Number(_blCreate.boxCuts.y2) || 0)
+            } : null,
             textColor: sendGeo.textColor || recvGeo.textColor || '#333333',
             sendTextColor: sendGeo.textColor || '#333333',
             receiveTextColor: recvGeo.textColor || '#333333',
             recvMirrored: _blCreate.recvAuto !== false,
             textPad: { ..._blCreate.textPad },
+            textBox: _blCreate.textBox ? {
+                x1: +Number(_blCreate.textBox.x1).toFixed(4), y1: +Number(_blCreate.textBox.y1).toFixed(4),
+                x2: +Number(_blCreate.textBox.x2).toFixed(4), y2: +Number(_blCreate.textBox.y2).toFixed(4)
+            } : null,
             bubbleScale: Math.max(50, Math.min(150, Math.round(Number(_blCreate.bubbleScale) || 100))),
-            bubbleX: Math.max(-40, Math.min(40, Math.round(Number(_blCreate.bubbleX) || 0))),
-            bubbleY: Math.max(-40, Math.min(40, Math.round(Number(_blCreate.bubbleY) || 0))),
+            bubbleX: _blClampBubbleOffset(_blCreate.bubbleX),
+            bubbleY: _blClampBubbleOffset(_blCreate.bubbleY),
             customCss: _blCreate.customCss || ''
         } : {
             name,
@@ -2617,13 +3020,13 @@ function _blCssCardFrame(css) {
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-same-origin');
     frame.setAttribute('scrolling', 'no');
-    frame.style.cssText = 'width:100%;height:104px;border:none;display:block;background:transparent;pointer-events:none;';
+    frame.style.cssText = 'width:100%;height:92px;border:none;display:block;background:transparent;pointer-events:none;';
     frame.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
         html,body{height:100%;margin:0;padding:0;background:transparent;overflow:hidden;
             font-family:-apple-system,'PingFang SC',sans-serif;}
-        .stage{height:100%;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;justify-content:center;}
+        .stage{height:100%;box-sizing:border-box;padding:0 6px;display:flex;align-items:center;justify-content:center;}
         /* 用户没写到的部分给一版中性底，保证任何 CSS 都能看出形状 */
-        .message-bubble{display:inline-block;max-width:88%;font-size:calc(12px * var(--app-font-scale, 1));line-height:1.4;padding:8px 12px;
+        .message-bubble{display:inline-block;max-width:88%;font-size:calc(12px * var(--app-font-scale, 1));line-height:1.4;padding:7px 10px;
             border-radius:14px;background:rgba(255,255,255,.94);color:#333;border:1px solid #e7e8ee;
             box-shadow:0 2px 8px rgba(31,41,66,.06);}
     </style><style>${safeCss}</style><style>
@@ -3117,3 +3520,71 @@ async function _handleBubbleImport(ev) {
         if (typeof showToast === 'function') showToast('导入失败：' + (err && err.message ? err.message : '文件解析出错'));
     }
 }
+
+/* 旧版已保存的用户气泡自动升级到新切线：四角/整侧造型不再随气泡高度或气泡大小被拉伸。
+   只处理旧单图上传生成、带用户底图且未升级过的主题，升级后写回数据库并刷新当前聊天 */
+let _blMigrateRunning = false;
+async function _blMigrateStoredThemes() {
+    if (_blMigrateRunning || typeof db === 'undefined' || !db) return false;
+    _blMigrateRunning = true;
+    let changed = 0;
+    try {
+        const arr = getUserBubbleThemes();
+        for (const t of arr) {
+            if (!t || t.cssOnly || t.layoutV3 || !t.sliceV2 || t.recvMirrored === false) continue;
+            if (!String(t.id || '').startsWith('user_') || !/^data:image\//.test(String(t.send || ''))) continue;
+            try {
+                const img = await _blLoadImage(t.send);
+                const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+                if (!W || !H) continue;
+                const meta = {};
+                const cuts = _blComputeCutsV2(img, meta);
+                const k = _BL_BASE_H / H;
+                const color = t.sendTextColor || t.receiveTextColor || t.textColor || _blAutoTextColor(img);
+                const imgCv = document.createElement('canvas');
+                imgCv.width = W; imgCv.height = H;
+                imgCv.getContext('2d').drawImage(img, 0, 0);
+                let visual = imgCv, capSrc = '', capW = 0, capH = 0;
+                if (meta.sideCap && meta.bodyBox) {
+                    const built = _blBuildSideCap(img, cuts, meta.bodyBox);
+                    if (built) { visual = built.base; capSrc = built.capData; capW = built.capW; capH = built.capH; }
+                }
+                t.send = visual.toDataURL('image/png');
+                t.receive = _blMirrorCanvas(visual).toDataURL('image/png');
+                const sg = _blGeoFromCuts(W, H, cuts, color, k);
+                const rg = _blGeoFromCuts(W, H, _blMirrorCuts(cuts, W, H), color, k);
+                t.sendSlice = sg.slice; t.sendWidth = sg.width;
+                t.receiveSlice = rg.slice; t.receiveWidth = rg.width;
+                t.sendCap = capSrc; t.capW = capW; t.capH = capH;
+                const box = meta.bodyBox || cuts;
+                t.boxCuts = { x1: Math.round(Number(box.x1) || 0), x2: Math.round(Number(box.x2) || 0), y1: Math.round(Number(box.y1) || 0), y2: Math.round(Number(box.y2) || 0) };
+                t.layoutV3 = true;
+                changed++;
+            } catch (e) { /* 单个主题升级失败不影响其它主题 */ }
+        }
+        if (changed && typeof saveData === 'function') await saveData();
+    } catch (e) { /* 忽略 */ }
+    _blMigrateRunning = false;
+    if (changed) {
+        try {
+            if (typeof currentChatId !== 'undefined' && currentChatId && typeof applyBubbleThemeForChat === 'function') applyBubbleThemeForChat(currentChatId);
+        } catch (e) { /* 忽略 */ }
+        try {
+            const box = document.getElementById('blo-grid');
+            if (box && typeof _renderBubbleLibGrid === 'function') _renderBubbleLibGrid((document.getElementById('blo-search') || { value: '' }).value.trim());
+        } catch (e) { /* 忽略 */ }
+    }
+    return changed > 0;
+}
+(function _blScheduleStoredThemeMigration() {
+    let tries = 0, passes = 0;
+    const tick = () => {
+        if (typeof db === 'undefined' || !db) { if (tries++ < 30) setTimeout(tick, 400); return; }
+        Promise.resolve(_blMigrateStoredThemes()).catch(() => {}).then(() => {
+            /* 数据库可能稍后才写完：再多检查几轮，避免刚启动读到空列表就放弃 */
+            passes++;
+            if (passes < 4) setTimeout(tick, 1600);
+        });
+    };
+    setTimeout(tick, 600);
+})();

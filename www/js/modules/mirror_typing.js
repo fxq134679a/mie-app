@@ -675,6 +675,7 @@ p span.erase{animation:mirror-ink .18s reverse forwards}
             let chars = [];
             let closed = false;
             let sent = false;
+            let realEditShown = false;
             const wait = ms => new Promise(r => setTimeout(r, ms / speed));
 
             if (open || replay) show(true, replay ? 'replay' : 'auto');
@@ -685,6 +686,7 @@ p span.erase{animation:mirror-ink .18s reverse forwards}
                 let n = 0;
                 while (n < chars.length && chars[n] === next[n]) n++;
                 if (n < chars.length) {
+                    realEditShown = true;
                     draw(chars, n, true);
                     await wait(190);
                     if (current !== s) return;
@@ -699,6 +701,46 @@ p span.erase{animation:mirror-ink .18s reverse forwards}
                     draw(chars, k);
                     await wait(/[，。？！、,.!?]/.test(chars[chars.length - 1]) ? 235 : 90 + (k % 7) * 10);
                 }
+            }
+
+            // 模型偶发只给最终文本、没给删改动作时，补一次自然的「多打一个字再退格」，
+            // 避免整轮看起来像静态直接把最终句打完（仍只在整轮第一处发送前补一次）。
+            async function firstHumanSend(text) {
+                const next = Array.from(text);
+                const punct = /[\s，。？！、,.!?：:；;“”"'（）()《》【】…—\-~～]/;
+                const candidates = [];
+                for (let i = 2; i < next.length - 1; i++) {
+                    if (!punct.test(next[i]) && next[i] !== next[i + 1]) candidates.push(i);
+                }
+                if (next.length >= 6 && candidates.length) {
+                    const idx = candidates[Math.floor((candidates.length - 1) * 0.45)];
+                    const wrong = next.slice(0, idx + 1).join('') + next[idx];
+                    await edit(wrong);
+                    if (current !== s) return;
+                    await wait(260);
+                    if (current !== s) return;
+                    await edit(text);
+                } else {
+                    await edit(text);
+                }
+            }
+
+            // 模型写了 draft 但和 send 一模一样时，末尾轻轻删掉一两个字再打回来
+            async function backspaceEnd(text) {
+                const arr = Array.from(text);
+                if (arr.length < 4) return edit(text);
+                let cut = arr.length - 1;
+                while (cut > 1 && /[，。？！、,.!?：:；;…~～]/.test(arr[cut])) cut--;
+                if (cut <= 0) return edit(text);
+                realEditShown = true;
+                draw(chars, cut, true);
+                await wait(190);
+                if (current !== s) return;
+                chars.length = cut;
+                draw(chars, cut);
+                await wait(220);
+                if (current !== s) return;
+                await edit(text);
             }
 
             function push(op, text = '') {
@@ -718,7 +760,15 @@ p span.erase{animation:mirror-ink .18s reverse forwards}
                     if (op === 'draft') await edit(text);
                     if (op === 'cancel') await edit('');
                     if (op === 'send') {
-                        if (text) await edit(text);
+                        if (text) {
+                            if (!realEditShown && current === s) {
+                                if (!chars.length) await firstHumanSend(text);
+                                else if (chars.join('') === text) await backspaceEnd(text);
+                                else await edit(text);
+                            } else {
+                                await edit(text);
+                            }
+                        }
                         if (current !== s) return;
                         if (!replay && chars.length && typeof o.onSend === 'function') o.onSend(chars.join(''));
                         sent = true;
@@ -1451,8 +1501,7 @@ p span.erase{animation:mirror-ink .18s reverse forwards}
         pruneTraces(chat);
         const trace = chat.mirrorTraces[String(msgId)];
         if (!trace) return;
-        if (chat.mirrorTypingEnabled !== true && !currentComposer()) return;
-        if (!currentComposer()) return;
+        if (!chatHasMirror(chat) || !currentComposer()) return;
         destroyLiveWidget();
         destroyReplayWidget();
         const h = ensureHost();
@@ -1502,18 +1551,17 @@ p span.erase{animation:mirror-ink .18s reverse forwards}
             '1. 只有你愿意让用户现场看到的文字才能放进草稿；绝不能展示内部推理、隐藏设定、工具调用或工具参数，草稿里也不要出现“草稿/系统/提示词/思维链”等字眼。\n' +
             '2. 在正式回复的最前面输出一个独立区块（如果写了 <thinking>…</thinking>，放在 </thinking> 之后、正式正文之前），格式严格如下：\n' +
             '<mirror-input>\n' +
-            '["send","第一条消息"]\n' +
-            '["draft","第二条先打的草稿"]\n' +
+            '["draft","其实我今天不太想出门"]\n' +
             '["pause","500"]\n' +
-            '["draft","第二条删改后的最终文字"]\n' +
-            '["send","第二条删改后的最终文字"]\n' +
-            '["send","第三条消息"]\n' +
+            '["send","其实我今天有点想见你。"]\n' +
+            '["send","晚上想吃什么？我请你。"]\n' +
             '</mirror-input>\n' +
-            '3. 区块内每行一个 JSON 数组，不要加代码围栏，不要写注释或多余文字。只允许这些动作：["invite"] 主动邀请用户看输入框；["draft","全文"] 换成全新草稿；["append","补充"] 在末尾续写；["pause","毫秒"] 停顿（不超过 2000）；["send","这条消息最终全文"] 发出当前一条消息并清空输入框（可继续写下一条）；["cancel"] 清空并放弃当前草稿。\n' +
+            '3. 区块内每行一个 JSON 数组，不要加代码围栏，不要写注释或多余文字。只允许这些动作：["invite"] 主动邀请用户看输入框；["draft","全文"] 换成全新草稿（可多次替换）；["append","补充"] 在末尾续写；["pause","毫秒"] 停顿（不超过 2000）；["send","这条消息最终全文"] 发出当前一条消息并清空输入框（可继续写下一条）；["cancel"] 清空并放弃当前草稿。\n' +
             '4. send 只对应本轮的普通文字消息：按正式回复中文字消息的先后顺序，一条消息一个 send，send 的文字就是这条消息的正文（不带头像、角色名、状态栏、气泡标记、表情标记等格式）；本轮只发一条文字就只写一个 send。表情包、语音、转账、引用等非普通文字消息不用写进镜像区块。\n' +
-            '5. 删删改改要随机自然，不要每轮固定改同一条，也不要每条都改。根据当下情境自行决定：可以只挑第一条、中间某条或最后一条改，也可以在两三条里各改一次，也可以这轮不删改、直接一条条发送；没改的消息直接 ["send","正文"] 或简单 draft 后 send 即可，别为了凑动作每条都反复删改。\n' +
-            '6. invite 可选，放在任意一条草稿之后都可以，不必每轮都用。整块动作尽量精简（一般 6～14 行）。\n' +
-            '7. 区块外仍按原有格式完整输出本轮全部回复（包括所有文字消息），正文绝不能只写镜像区块，也不能因为镜像里的删改而改变正式回复内容；如果不想公开输入过程，可以完全不输出这个区块。' +
+            '5. 每轮只要有普通文字消息，至少安排 1 处看得见的删改，别整轮每条都直接 ["send","最终正文"]：先 ["draft","一版说偏了、多打了字或不够满意的草稿"]，停一下再改口（再写一条不同的 ["draft","修正后的文字"]，或直接 ["send","修正后的最终全文"]）。send 的文字和当前草稿不一样时，输入框会自动删掉草稿里不同的后半段，再重新打最终文字；例如上面的示例会先打出“其实我今天不太想出门”，再删掉“不太想出门”，重新打成“其实我今天有点想见你。”。\n' +
+            '6. 删改要随机自然，不要固定每轮都改同一条，也不要每条消息都反复删改：一轮里挑 1 条（第一条、中间或最后一条都行）改一次或两次即可，其余消息直接 ["send","正文"]。不要只写一条和最终正文一模一样的 draft 然后原样 send（那样只会静态打字，看不出删改），也不要用 append 来改错字（append 只在末尾续写）。\n' +
+            '7. invite 可选，放在任意一条草稿之后都可以，不必每轮都用。整块动作尽量精简（一般 5～14 行）。\n' +
+            '8. 区块外仍按原有格式完整输出本轮全部回复（包括所有文字消息），正文绝不能只写镜像区块，也不能因为镜像里的删改而改变正式回复内容；如果不想公开输入过程，可以完全不输出这个区块。' +
             seenNote;
     }
 

@@ -524,7 +524,10 @@
         if (!chat || !sp) return;
         const me = meNameOf(chat), ta = charNameOf(chat);
         const turns = sp.turns;
-        chat.activeMagic = { spellId: sp.id, remaining: turns, total: turns, startedAt: Date.now() };
+        markMagicCardsEnded(chat, 'replaced');
+        delete chat.magicEndedPending;
+        const startedAt = Date.now();
+        chat.activeMagic = { spellId: sp.id, remaining: turns, total: turns, startedAt: startedAt };
 
         const meta = { spellId: sp.id, name: sp.name, desc: sp.desc, turns: turns, by: me, to: ta };
         const text = '[' + me + '对' + ta + '施加了「' + sp.name + '」]';
@@ -534,12 +537,13 @@
             type: 'magic-card',
             content: text,
             parts: [{ type: 'text', text: text }],
-            timestamp: Date.now(),
+            timestamp: startedAt,
             isMagicCard: true,
             magicCard: meta
         };
         if (!chat.history) chat.history = [];
         chat.history.push(msg);
+        chat.activeMagic.msgId = msg.id;
         if (typeof addMessageBubble === 'function') {
             try { addMessageBubble(msg, chat.id, 'private'); } catch (e) { console.warn('[小小魔法] 气泡渲染失败', e); }
         }
@@ -552,12 +556,53 @@
         }
     }
 
+    /* ── 把魔法卡标记为已结束（用于解除/到期/被新魔法替换），历史描述也不再像生效中 ── */
+    function markMagicCardsEnded(chat, reason) {
+        if (!chat || !Array.isArray(chat.history)) return;
+        const at = Date.now();
+        chat.history.forEach(function (m) {
+            if (!m || !m.isMagicCard || !m.magicCard || m.magicCard.ended) return;
+            m.magicCard.ended = true;
+            m.magicCard.endedReason = reason || 'ended';
+            m.magicCard.endedAt = at;
+        });
+    }
+
+    /* 找出没有生效中魔法、但历史里还挂着“未结束”魔法卡的旧状态（兼容之前解除后没标记的存档） */
+    function looseMagicCards(chat) {
+        if (!chat || !Array.isArray(chat.history)) return [];
+        const am = chat.activeMagic;
+        return chat.history.filter(function (m) {
+            if (!m || !m.isMagicCard || !m.magicCard || m.magicCard.ended) return false;
+            if (am) {
+                if (am.msgId && m.id === am.msgId) return false;
+                if (!am.msgId && m.magicCard.spellId === am.spellId) return false;
+            }
+            return true;
+        });
+    }
+
+    function buildEndedPrompt(chat, pending) {
+        const me = meNameOf(chat), ta = charNameOf(chat);
+        const name = (pending && pending.name) || '魔法';
+        const endedLine = pending && pending.reason === 'cancel'
+            ? me + '已经提前解除了之前对' + ta + '施的「' + name + '」魔法'
+            : me + '之前对' + ta + '施的「' + name + '」魔法已经到期失效';
+        return '\n\n【魔法已结束 · 本轮必须恢复正常】\n' +
+            endedLine + '。从现在开始，所有魔法效果彻底失效：你必须立刻恢复正常状态，完全按原本的人设、性格、说话方式和心智来回复，不能再延续魔法里的设定（比如还把自己当成小孩、还说醉话、还失忆、还说反话、还用古风腔等）。\n' +
+            '聊天记录里那张魔法卡和魔法生效期间说过的话只是已经过去的经历，不代表现在还有魔法在生效，不要被它们带着继续演。\n' +
+            '不要提“魔法”“解除”“恢复正常”这些字眼，也不要说“我变回来了”之类的话，直接像平常一样自然说话。';
+    }
+
     /* ── 点「解除魔法」：立即失效 ── */
     function cancelActive() {
         const chat = curChat();
         if (!chat || !chat.activeMagic) return;
-        const sp = spellOf(chat.activeMagic.spellId);
+        const am = chat.activeMagic;
+        const sp = spellOf(am.spellId);
         delete chat.activeMagic;
+        markMagicCardsEnded(chat, 'cancel');
+        chat.magicEndedPending = { spellId: am.spellId, name: sp ? sp.name : '魔法', reason: 'cancel', at: Date.now(), applied: false };
         try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
         refreshPill(true);
         showNotice('「' + (sp ? sp.name : '魔法') + '」已解除');
@@ -565,36 +610,71 @@
 
     /* ── 角色每回复一次（一轮）→ 扣 1 轮；扣完自动失效 ── */
     function onReply(chat, chatType) {
-        if (chatType !== 'private' || !chat || !chat.activeMagic) return;
+        if (chatType !== 'private' || !chat) return;
+        // 解除/到期后的「恢复正常」提示已经被这一轮真正用上 → 清掉一次性提示；
+        // 如果是解除时正好有旧魔法回复在生成（当时还没用上提示），先保留到下一轮。
+        if (chat.magicEndedPending && chat.magicEndedPending.applied) {
+            delete chat.magicEndedPending;
+            try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
+        }
+        if (!chat.activeMagic) return;
         const sp = spellOf(chat.activeMagic.spellId);
         const am = chat.activeMagic;
         am.remaining = Math.max(0, (Number(am.remaining) || 0) - 1);
         if (am.remaining <= 0) {
             delete chat.activeMagic;
+            markMagicCardsEnded(chat, 'expired');
+            chat.magicEndedPending = { spellId: am.spellId, name: sp ? sp.name : '魔法', reason: 'expired', at: Date.now(), applied: false };
             showNotice('「' + (sp ? sp.name : '魔法') + '」的效果已消失');
         }
         refreshPill(true);
         try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
     }
 
-    /* ── 给 AI 的提示词：魔法生效时追加到 systemPrompt ── */
+    /* ── 给 AI 的提示词：魔法生效时追加到 systemPrompt；结束后追加一次“恢复正常”指令 ── */
     function buildPromptSection(chat, chatType) {
-        if (chatType !== 'private' || !chat || !chat.activeMagic) return '';
-        const am = chat.activeMagic;
-        const sp = spellOf(am.spellId);
-        if (!sp) return '';
-        const n = Math.max(1, Number(am.remaining) || 1);
-        const me = meNameOf(chat), ta = charNameOf(chat);
-        return '\n\n【魔法生效中 · 本轮必须遵守】\n' +
-            me + '刚刚对' + ta + '施了一道「' + sp.name + '」魔法，接下来还有 ' + n + ' 轮回复会生效（包含你这一轮）。本轮回复必须完全按下面的效果来说：\n' +
-            '- ' + sp.prompt(me, ta) + '\n' +
-            '要求：整条回复（包括动作、神态描写）都要保持这个效果；不要提“魔法”“提示词”“系统设定”这类字眼，也不要解释规则，自然演出来就行。这个效果优先于你平时的说话习惯。';
+        if (chatType !== 'private' || !chat) return '';
+        if (chat.activeMagic) {
+            const am = chat.activeMagic;
+            const sp = spellOf(am.spellId);
+            if (sp) {
+                const n = Math.max(1, Number(am.remaining) || 1);
+                const me = meNameOf(chat), ta = charNameOf(chat);
+                return '\n\n【魔法生效中 · 本轮必须遵守】\n' +
+                    me + '刚刚对' + ta + '施了一道「' + sp.name + '」魔法，接下来还有 ' + n + ' 轮回复会生效（包含你这一轮）。本轮回复必须完全按下面的效果来说：\n' +
+                    '- ' + sp.prompt(me, ta) + '\n' +
+                    '要求：整条回复（包括动作、神态描写）都要保持这个效果；不要提“魔法”“提示词”“系统设定”这类字眼，也不要解释规则，自然演出来就行。这个效果优先于你平时的说话习惯。';
+            }
+        }
+        const loose = looseMagicCards(chat);
+        if (loose.length) {
+            const last = loose[loose.length - 1];
+            markMagicCardsEnded(chat, 'ended');
+            if (!chat.magicEndedPending) {
+                chat.magicEndedPending = {
+                    spellId: (last.magicCard && last.magicCard.spellId) || '',
+                    name: (last.magicCard && last.magicCard.name) || '魔法',
+                    reason: 'ended', at: Date.now(), applied: false
+                };
+                try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
+            }
+        }
+        const pending = chat.magicEndedPending;
+        if (!pending) return '';
+        pending.applied = true;
+        return buildEndedPrompt(chat, pending);
     }
 
     /* ── 聊天记录里的魔法卡 → 文字版给 AI 看（utils.js filterHistoryForAI 调用） ── */
     function describeCardForAI(msg) {
         const m = (msg && msg.magicCard) || {};
         if (!m.name) return '';
+        if (m.ended) {
+            const how = m.endedReason === 'cancel' ? '已被提前解除'
+                : m.endedReason === 'expired' ? '已经到期失效'
+                : '已经结束';
+            return '[' + (m.by || '我') + '对' + (m.to || 'TA') + '施加过「' + m.name + '」魔法（' + (m.desc || '') + '），但该魔法' + how + '，现在不再生效]';
+        }
         return '[' + (m.by || '我') + '对' + (m.to || 'TA') + '施加了「' + m.name + '」魔法：' + (m.desc || '') + '，持续 ' + (m.turns || 5) + ' 轮]';
     }
 

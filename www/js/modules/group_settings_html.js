@@ -50,6 +50,34 @@ const groupSettingsHtml = `
                         </div>
                     </div>
 
+                    <!-- 成员头衔（仅 PHONE 模式） -->
+                    <div class="kkt-group" id="group-member-title-group" style="margin-top:15px;">
+                        <div class="kkt-item" id="group-member-title-entry" style="cursor:pointer;">
+                            <div class="kkt-item-label">成员头衔</div>
+                            <div class="kkt-item-control">
+                                <span id="group-member-title-count" style="color:#999; font-size:calc(13px * var(--app-font-scale, 1)); margin-right:6px;"></span>
+                                <span class="kkt-arrow">›</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 管理员设置（仅 PHONE 模式） -->
+                    <div class="kkt-group" id="group-admin-entry-group" style="margin-top:15px; display:none;">
+                        <div class="kkt-item" id="group-admin-entry" style="cursor:pointer; display:none;">
+                            <div class="kkt-item-label">管理员设置</div>
+                            <div class="kkt-item-control">
+                                <span class="kkt-arrow">›</span>
+                            </div>
+                        </div>
+                        <div class="kkt-item" id="group-mute-entry" style="cursor:pointer; display:none;">
+                            <div class="kkt-item-label">禁言设置</div>
+                            <div class="kkt-item-control">
+                                <span id="group-mute-count" style="color:#999; font-size:calc(13px * var(--app-font-scale, 1)); margin-right:6px;"></span>
+                                <span class="kkt-arrow">›</span>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- 群公告设置分组 -->
                     <div class="kkt-group" style="margin-top:15px;">
                         <div class="kkt-item">
@@ -64,6 +92,13 @@ const groupSettingsHtml = `
                         <div class="kkt-item" style="flex-direction:column; align-items:flex-start;">
                             <div class="kkt-item-label" style="margin-bottom:8px;">公告内容</div>
                             <textarea id="setting-group-notice" style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px; min-height:80px;" placeholder="输入群公告，将作为当前剧情背景..."></textarea>
+                        </div>
+                        <div class="kkt-item" id="group-notice-history-entry" style="cursor:pointer; display:none;">
+                            <div class="kkt-item-label">历史群公告</div>
+                            <div class="kkt-item-control">
+                                <span id="group-notice-history-count" style="color:#999; font-size:calc(13px * var(--app-font-scale, 1)); margin-right:6px;"></span>
+                                <span class="kkt-arrow">›</span>
+                            </div>
                         </div>
                     </div>
 
@@ -228,13 +263,6 @@ const groupSettingsHtml = `
                                 </select>
                                 <span class="kkt-arrow">›</span>
                             </div>
-                        </div>
-                        <div class="kkt-item" style="flex-direction: column; align-items: stretch; padding-bottom: 15px;">
-                            <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
-                                <div class="kkt-item-label">头像圆角</div>
-                                <span id="setting-group-avatar-radius-value" style="color: var(--primary-color); font-weight: bold;">50%</span>
-                            </div>
-                            <input type="range" id="setting-group-avatar-radius" min="0" max="50" step="1" value="50" style="width: 100%; accent-color: var(--primary-color);">
                         </div>
                     </div>
 

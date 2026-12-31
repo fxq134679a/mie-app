@@ -8,6 +8,512 @@ function escapeGossipHtml(value) {
     })[ch]);
 }
 
+/* 群管理（仅 PHONE 模式）：管理员列表与系统提示 */
+function isPhoneGroupAdminUi() {
+    if (typeof document !== 'undefined' && document.body) {
+        if (document.body.classList.contains('a-mode') || document.body.classList.contains('c-mode')) return false;
+    }
+    if (typeof db !== 'undefined' && db && (db.uiMode === 'a' || db.uiMode === 'c')) return false;
+    return true;
+}
+
+function getGroupAdminIds(group) {
+    if (!group) return [];
+    const members = Array.isArray(group.members) ? group.members : [];
+    const validIds = new Set(members.filter(Boolean).map(m => m && m.id).filter(Boolean));
+    const seen = new Set();
+    const clean = [];
+    (Array.isArray(group.adminIds) ? group.adminIds : []).forEach(id => {
+        if (typeof id === 'string' && validIds.has(id) && !seen.has(id)) {
+            seen.add(id);
+            clean.push(id);
+        }
+    });
+    if (Array.isArray(group.adminIds) && (clean.length !== group.adminIds.length || clean.some((id, i) => id !== group.adminIds[i]))) {
+        group.adminIds = clean;
+    }
+    return clean;
+}
+
+function groupMemberIsAdmin(group, memberId) {
+    return getGroupAdminIds(group).includes(memberId);
+}
+window.isPhoneGroupAdminUi = isPhoneGroupAdminUi;
+window.getGroupAdminIds = getGroupAdminIds;
+window.groupMemberIsAdmin = groupMemberIsAdmin;
+
+/* 群公告历史与自动更新（仅 PHONE 模式） */
+const GROUP_NOTICE_HISTORY_LIMIT = 30;
+const GROUP_NOTICE_AUTO_COOLDOWN_MS = 10 * 60 * 1000;
+function getGroupNoticeHistory(group) {
+    if (!group || !Array.isArray(group.noticeHistory)) return [];
+    const clean = [];
+    group.noticeHistory.forEach(entry => {
+        if (!entry) return;
+        const content = String(entry.content == null ? '' : entry.content).trim();
+        if (!content) return;
+        clean.push({
+            id: entry.id || ('gnh_' + clean.length),
+            content: content,
+            time: Number(entry.time) || 0,
+            by: String(entry.by || '').trim(),
+            replacedAt: Number(entry.replacedAt) || 0,
+            replacedBy: String(entry.replacedBy || '').trim()
+        });
+    });
+    return clean;
+}
+function pushGroupNoticeHistory(group, content, meta) {
+    if (!group) return;
+    const text = String(content == null ? '' : content).trim();
+    if (!text) return;
+    const m = meta || {};
+    const list = Array.isArray(group.noticeHistory) ? group.noticeHistory.slice() : [];
+    list.unshift({
+        id: 'gnh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        content: text,
+        time: Number(m.time) || Date.now(),
+        by: String(m.by || '').trim(),
+        replacedAt: Number(m.replacedAt) || Date.now(),
+        replacedBy: String(m.replacedBy || '').trim()
+    });
+    group.noticeHistory = list.slice(0, GROUP_NOTICE_HISTORY_LIMIT);
+}
+function formatGroupNoticeTime(ts) {
+    const n = Number(ts) || 0;
+    if (!n) return '';
+    const d = new Date(n);
+    if (isNaN(d.getTime())) return '';
+    const p = v => String(v).padStart(2, '0');
+    return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function updateGroupNoticeHistoryEntry(group) {
+    const entry = document.getElementById('group-notice-history-entry');
+    const count = document.getElementById('group-notice-history-count');
+    const show = isPhoneGroupAdminUi() && !!group;
+    if (entry) entry.style.display = show ? 'flex' : 'none';
+    if (count) {
+        const n = show ? getGroupNoticeHistory(group).length : 0;
+        count.textContent = n > 0 ? `${n} 条` : '';
+    }
+}
+window.getGroupNoticeHistory = getGroupNoticeHistory;
+window.pushGroupNoticeHistory = pushGroupNoticeHistory;
+window.formatGroupNoticeTime = formatGroupNoticeTime;
+
+/* 群禁言（仅 PHONE 模式）：群主/管理员可禁言成员，禁言期间不能发言 */
+const GROUP_MUTE_DURATION_OPTIONS = [
+    { key: '10m', label: '10分钟', ms: 10 * 60 * 1000 },
+    { key: '1h', label: '1小时', ms: 60 * 60 * 1000 },
+    { key: '12h', label: '12小时', ms: 12 * 60 * 60 * 1000 },
+    { key: '1d', label: '1天', ms: 24 * 60 * 60 * 1000 },
+    { key: '7d', label: '7天', ms: 7 * 24 * 60 * 60 * 1000 },
+    { key: '30d', label: '30天', ms: 30 * 24 * 60 * 60 * 1000 }
+];
+const GROUP_MUTE_HISTORY_LIMIT = 30;
+function getGroupMuteDurationOptions() {
+    return GROUP_MUTE_DURATION_OPTIONS.map(o => ({ key: o.key, label: o.label, ms: o.ms }));
+}
+function formatGroupMuteDuration(ms) {
+    const n = Number(ms) || 0;
+    const exact = GROUP_MUTE_DURATION_OPTIONS.find(o => o.ms === n);
+    if (exact) return exact.label;
+    if (n >= 86400000) {
+        const d = Math.floor(n / 86400000);
+        return `${d}天`;
+    }
+    if (n >= 3600000) {
+        const h = Math.floor(n / 3600000);
+        return `${h}小时`;
+    }
+    if (n >= 60000) {
+        const m = Math.floor(n / 60000);
+        return `${m}分钟`;
+    }
+    return '1分钟';
+}
+function formatGroupMuteRemaining(ms) {
+    const n = Math.max(0, Number(ms) || 0);
+    if (n <= 0) return '0分钟';
+    if (n < 60000) return '不到1分钟';
+    const totalMin = Math.ceil(n / 60000);
+    if (totalMin < 60) return `${totalMin}分钟`;
+    const totalHours = Math.floor(totalMin / 60);
+    const remMin = totalMin % 60;
+    if (totalHours < 24) return remMin ? `${totalHours}小时${remMin}分钟` : `${totalHours}小时`;
+    const days = Math.floor(totalHours / 24);
+    const remHours = totalHours % 24;
+    return remHours ? `${days}天${remHours}小时` : `${days}天`;
+}
+function getGroupMutedMap(group) {
+    if (!group) return {};
+    if (!group.mutedMembers || typeof group.mutedMembers !== 'object' || Array.isArray(group.mutedMembers)) {
+        group.mutedMembers = {};
+    }
+    return group.mutedMembers;
+}
+function normalizeGroupMuteEntry(memberId, raw) {
+    if (!memberId || !raw || typeof raw !== 'object') return null;
+    const until = Number(raw.until) || 0;
+    if (!until) return null;
+    const durationMs = Number(raw.durationMs) || 0;
+    return {
+        memberId: memberId,
+        memberName: String(raw.memberName || '').trim(),
+        startedAt: Number(raw.startedAt) || 0,
+        until: until,
+        durationMs: durationMs,
+        durationLabel: String(raw.durationLabel || '').trim() || formatGroupMuteDuration(durationMs),
+        byRole: raw.byRole === 'admin' ? 'admin' : 'owner',
+        byName: String(raw.byName || '').trim() || (raw.byRole === 'admin' ? '管理员' : '群主'),
+        byMemberId: String(raw.byMemberId || '').trim()
+    };
+}
+function getGroupMemberMute(group, memberId, now) {
+    if (!isPhoneGroupAdminUi() || !group || !memberId) return null;
+    const map = getGroupMutedMap(group);
+    const entry = normalizeGroupMuteEntry(memberId, map[memberId]);
+    if (!entry) return null;
+    const nowTs = (typeof now === 'number') ? now : Date.now();
+    if (entry.until <= nowTs) return null;
+    return Object.assign({}, entry, { remainingMs: entry.until - nowTs });
+}
+function getGroupMutedMembers(group, now) {
+    if (!isPhoneGroupAdminUi() || !group) return [];
+    const map = getGroupMutedMap(group);
+    const nowTs = (typeof now === 'number') ? now : Date.now();
+    const list = [];
+    Object.keys(map).forEach(id => {
+        const entry = getGroupMemberMute(group, id, nowTs);
+        if (entry) list.push(entry);
+    });
+    return list;
+}
+function isGroupMemberMuted(group, memberId, now) {
+    return !!getGroupMemberMute(group, memberId, now);
+}
+function getGroupMuteHistory(group) {
+    if (!group || !Array.isArray(group.muteHistory)) return [];
+    const clean = [];
+    group.muteHistory.forEach(rec => {
+        if (!rec || typeof rec !== 'object') return;
+        const type = String(rec.type || '').trim();
+        if (type !== 'mute' && type !== 'unmute' && type !== 'expire') return;
+        clean.push({
+            id: rec.id || ('gmh_' + clean.length),
+            type: type,
+            memberId: String(rec.memberId || ''),
+            memberName: String(rec.memberName || '成员').trim() || '成员',
+            durationLabel: String(rec.durationLabel || '').trim(),
+            actorRole: rec.actorRole === 'admin' ? 'admin' : 'owner',
+            actorName: String(rec.actorName || '').trim() || (rec.actorRole === 'admin' ? '管理员' : '群主'),
+            time: Number(rec.time) || 0
+        });
+    });
+    return clean;
+}
+function pushGroupMuteHistory(group, record) {
+    if (!group || !record) return;
+    const list = Array.isArray(group.muteHistory) ? group.muteHistory.slice() : [];
+    list.unshift(Object.assign({
+        id: 'gmh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)
+    }, record));
+    group.muteHistory = list.slice(0, GROUP_MUTE_HISTORY_LIMIT);
+}
+function formatGroupMuteActorLabel(byRole, byName) {
+    return byRole === 'admin' ? `群管理员${byName || '管理员'}` : '群主';
+}
+function formatGroupMuteRecordText(record) {
+    if (!record) return '';
+    const actor = formatGroupMuteActorLabel(record.actorRole, record.actorName);
+    const name = record.memberName || '成员';
+    const dur = record.durationLabel || '';
+    if (record.type === 'mute') return `${actor}将${name}禁言了${dur}`;
+    if (record.type === 'unmute') return `${actor}解除了${name}的禁言（原禁言时长：${dur}）`;
+    if (record.type === 'expire') return `${name}的禁言已到期（禁言时长：${dur}）`;
+    return '';
+}
+function makeGroupMuteSystemMessage(group, role, senderId, content) {
+    return {
+        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        role: role,
+        content: content,
+        parts: [{ type: 'text', text: content }],
+        timestamp: Date.now(),
+        senderId: senderId
+    };
+}
+function muteGroupMember(group, memberId, durationMs, meta) {
+    if (!group || !isPhoneGroupAdminUi()) return { ok: false, reason: 'mode' };
+    const member = (Array.isArray(group.members) ? group.members : []).find(m => m && m.id === memberId);
+    if (!member) return { ok: false, reason: 'no_member' };
+    const ms = Number(durationMs) || 0;
+    if (ms <= 0) return { ok: false, reason: 'bad_duration' };
+    const m = meta || {};
+    const byRole = m.byRole === 'admin' ? 'admin' : 'owner';
+    const byName = byRole === 'admin' ? String(m.byName || m.by || '管理员').trim() : '群主';
+    const byMemberId = byRole === 'admin' ? String(m.byMemberId || '').trim() : 'user_me';
+    const durationLabel = String(m.durationLabel || '').trim() || formatGroupMuteDuration(ms);
+    const memberName = member.groupNickname || member.realName || '成员';
+    const now = Date.now();
+    const map = getGroupMutedMap(group);
+    const previous = normalizeGroupMuteEntry(memberId, map[memberId]);
+    const entry = {
+        memberId: memberId,
+        memberName: memberName,
+        startedAt: now,
+        until: now + ms,
+        durationMs: ms,
+        durationLabel: durationLabel,
+        byRole: byRole,
+        byName: byName,
+        byMemberId: byMemberId
+    };
+    map[memberId] = entry;
+    pushGroupMuteHistory(group, {
+        type: 'mute',
+        memberId: memberId,
+        memberName: memberName,
+        durationLabel: durationLabel,
+        actorRole: byRole,
+        actorName: byName,
+        time: now
+    });
+    const content = byRole === 'admin'
+        ? `[群管理员${byName}将${memberName}禁言了${durationLabel}]`
+        : `[群主将${memberName}禁言了${durationLabel}]`;
+    const message = makeGroupMuteSystemMessage(group, byRole === 'admin' ? 'assistant' : 'user', byRole === 'admin' ? (byMemberId || 'user_me') : 'user_me', content);
+    if (!Array.isArray(group.history)) group.history = [];
+    group.history.push(message);
+    return { ok: true, entry: entry, message: message, previous: previous, memberName: memberName, durationLabel: durationLabel };
+}
+function unmuteGroupMember(group, memberId, meta) {
+    if (!group || !isPhoneGroupAdminUi()) return { ok: false, reason: 'mode' };
+    if (!memberId) return { ok: false, reason: 'no_member' };
+    const map = getGroupMutedMap(group);
+    const existing = normalizeGroupMuteEntry(memberId, map[memberId]);
+    const now = Date.now();
+    if (!existing || existing.until <= now) {
+        if (existing) delete map[memberId];
+        return { ok: false, reason: 'not_muted' };
+    }
+    const member = (Array.isArray(group.members) ? group.members : []).find(m => m && m.id === memberId);
+    const memberName = existing.memberName || (member && (member.groupNickname || member.realName)) || '成员';
+    const durationLabel = existing.durationLabel || formatGroupMuteDuration(existing.durationMs);
+    delete map[memberId];
+    const m = meta || {};
+    const byRole = m.byRole === 'admin' ? 'admin' : 'owner';
+    const byName = byRole === 'admin' ? String(m.byName || m.by || '管理员').trim() : '群主';
+    const byMemberId = byRole === 'admin' ? String(m.byMemberId || '').trim() : 'user_me';
+    pushGroupMuteHistory(group, {
+        type: 'unmute',
+        memberId: memberId,
+        memberName: memberName,
+        durationLabel: durationLabel,
+        actorRole: byRole,
+        actorName: byName,
+        time: now
+    });
+    const content = byRole === 'admin'
+        ? `[群管理员${byName}解除了${memberName}的禁言，禁言时长${durationLabel}]`
+        : `[群主解除了${memberName}的禁言，禁言时长${durationLabel}]`;
+    const message = makeGroupMuteSystemMessage(group, byRole === 'admin' ? 'assistant' : 'user', byRole === 'admin' ? (byMemberId || 'user_me') : 'user_me', content);
+    if (!Array.isArray(group.history)) group.history = [];
+    group.history.push(message);
+    return { ok: true, entry: existing, message: message, memberName: memberName, durationLabel: durationLabel };
+}
+function sweepExpiredGroupMutes(group, opts) {
+    if (!group || !isPhoneGroupAdminUi()) return [];
+    const map = getGroupMutedMap(group);
+    const now = Date.now();
+    const expired = [];
+    Object.keys(map).forEach(memberId => {
+        const entry = normalizeGroupMuteEntry(memberId, map[memberId]);
+        if (!entry) { delete map[memberId]; return; }
+        if (entry.until > now) return;
+        delete map[memberId];
+        const member = (Array.isArray(group.members) ? group.members : []).find(m => m && m.id === memberId);
+        const memberName = entry.memberName || (member && (member.groupNickname || member.realName)) || '成员';
+        const durationLabel = entry.durationLabel || formatGroupMuteDuration(entry.durationMs);
+        pushGroupMuteHistory(group, {
+            type: 'expire',
+            memberId: memberId,
+            memberName: memberName,
+            durationLabel: durationLabel,
+            actorRole: 'owner',
+            actorName: '群主',
+            time: entry.until || now
+        });
+        const content = `[${memberName}的禁言已到期，禁言时长${durationLabel}]`;
+        const message = makeGroupMuteSystemMessage(group, 'system', 'system', content);
+        if (!Array.isArray(group.history)) group.history = [];
+        group.history.push(message);
+        expired.push({ entry: entry, message: message, memberName: memberName, durationLabel: durationLabel });
+    });
+    return expired;
+}
+function updateGroupMemberTitleEntry(group) {
+    const entry = document.getElementById('group-member-title-entry');
+    const entryGroup = document.getElementById('group-member-title-group');
+    const show = isPhoneGroupAdminUi() && !!group;
+    if (entryGroup) entryGroup.style.display = show ? '' : 'none';
+    if (entry) entry.style.display = show ? 'flex' : 'none';
+    const count = document.getElementById('group-member-title-count');
+    if (!count) return;
+    const n = (show && typeof window.getGroupMemberTitleCount === 'function') ? window.getGroupMemberTitleCount(group) : 0;
+    count.textContent = n > 0 ? `${n} 人已设置` : '';
+}
+
+function updateGroupMuteEntry(group) {
+    const entry = document.getElementById('group-mute-entry');
+    const count = document.getElementById('group-mute-count');
+    const show = isPhoneGroupAdminUi() && !!group;
+    if (entry) entry.style.display = show ? 'flex' : 'none';
+    if (count) {
+        const n = show ? getGroupMutedMembers(group).length : 0;
+        count.textContent = n > 0 ? `${n} 人禁言中` : '';
+    }
+}
+window.getGroupMuteDurationOptions = getGroupMuteDurationOptions;
+window.formatGroupMuteDuration = formatGroupMuteDuration;
+window.formatGroupMuteRemaining = formatGroupMuteRemaining;
+window.getGroupMemberMute = getGroupMemberMute;
+window.getGroupMutedMembers = getGroupMutedMembers;
+window.isGroupMemberMuted = isGroupMemberMuted;
+window.getGroupMuteHistory = getGroupMuteHistory;
+window.formatGroupMuteRecordText = formatGroupMuteRecordText;
+window.muteGroupMember = muteGroupMember;
+window.unmuteGroupMember = unmuteGroupMember;
+window.sweepExpiredGroupMutes = sweepExpiredGroupMutes;
+window.updateGroupMuteEntry = updateGroupMuteEntry;
+
+/* 群管理员根据聊天内容自动踢人/禁言（仅 PHONE 模式）：
+   解析 AI 单独输出的 [群管理踢人|管理员真名|成员真名] / [群管理禁言|管理员真名|成员真名|时长]，
+   权限、目标、冷却全部在这里二次校验，防止 AI 乱踢乱禁言 */
+const GROUP_ADMIN_ACTION_COOLDOWN_MS = 5 * 60 * 1000;
+const GROUP_MUTE_DURATION_ALIASES = {
+    '10分': '10分钟', '十分钟': '10分钟',
+    '1小时': '1小时', '一小时': '1小时', '60分钟': '1小时',
+    '12小时': '12小时', '十二小时': '12小时',
+    '1天': '1天', '一天': '1天', '24小时': '1天',
+    '7天': '7天', '七天': '7天',
+    '30天': '30天', '三十天': '30天', '1个月': '30天', '一个月': '30天', '1月': '30天'
+};
+function resolveGroupMuteOptionByLabel(label) {
+    const raw = String(label == null ? '' : label).replace(/\s+/g, '').trim();
+    if (!raw) return null;
+    const normalized = GROUP_MUTE_DURATION_ALIASES[raw] || raw;
+    return getGroupMuteDurationOptions().find(o => o.label === normalized || o.key === normalized) || null;
+}
+function parseGroupAdminKickCommand(content) {
+    const raw = String(content == null ? '' : content).trim();
+    const m = raw.match(/^\[群管(?:理)?踢人\s*[|｜]\s*([^|｜\[\]]+?)\s*[|｜]\s*([^|｜\[\]]+?)\]\s*$/);
+    if (!m) return null;
+    const adminName = m[1].trim();
+    const targetName = m[2].trim();
+    if (!adminName || !targetName) return null;
+    return { adminName: adminName, targetName: targetName };
+}
+function parseGroupAdminMuteCommand(content) {
+    const raw = String(content == null ? '' : content).trim();
+    const m = raw.match(/^\[群管(?:理)?禁言\s*[|｜]\s*([^|｜\[\]]+?)\s*[|｜]\s*([^|｜\[\]]+?)\s*[|｜]\s*([^|｜\[\]]+?)\]\s*$/);
+    if (!m) return null;
+    const adminName = m[1].trim();
+    const targetName = m[2].trim();
+    const duration = m[3].trim();
+    if (!adminName || !targetName || !duration) return null;
+    return { adminName: adminName, targetName: targetName, duration: duration };
+}
+function getGroupAdminActionCooldownLeft(group, now) {
+    const last = Number(group && group.adminActionAt || 0);
+    const nowTs = (typeof now === 'number') ? now : Date.now();
+    if (!last) return 0;
+    const left = GROUP_ADMIN_ACTION_COOLDOWN_MS - (nowTs - last);
+    return left > 0 ? left : 0;
+}
+function applyGroupAdminKickCommand(group, adminName, targetName, opts) {
+    if (!group || !isPhoneGroupAdminUi()) return { ok: false, reason: 'mode' };
+    const adminNameClean = String(adminName == null ? '' : adminName).trim();
+    const targetNameClean = String(targetName == null ? '' : targetName).trim();
+    if (!adminNameClean || !targetNameClean) return { ok: false, reason: 'bad_args' };
+    const members = Array.isArray(group.members) ? group.members : [];
+    const admin = members.find(m => m && (m.realName === adminNameClean || m.groupNickname === adminNameClean));
+    if (!admin || !groupMemberIsAdmin(group, admin.id)) return { ok: false, reason: 'not_admin' };
+    if (isGroupMemberMuted(group, admin.id)) return { ok: false, reason: 'admin_muted' };
+    const target = members.find(m => m && (m.realName === targetNameClean || m.groupNickname === targetNameClean));
+    if (!target) return { ok: false, reason: 'no_member' };
+    if (target.id === admin.id) return { ok: false, reason: 'self' };
+    if (groupMemberIsAdmin(group, target.id)) return { ok: false, reason: 'target_admin' };
+    const now = Date.now();
+    const cooldownMs = (opts && typeof opts.cooldownMs === 'number') ? opts.cooldownMs : GROUP_ADMIN_ACTION_COOLDOWN_MS;
+    const last = Number(group.adminActionAt || 0);
+    if (!(opts && opts.ignoreCooldown) && last && now - last < cooldownMs) {
+        return { ok: false, reason: 'cooldown' };
+    }
+    const adminDisplayName = admin.groupNickname || admin.realName || adminNameClean;
+    const targetDisplayName = target.groupNickname || target.realName || targetNameClean;
+    try { if (typeof window.snapshotGroupMemberOnRemoval === 'function') window.snapshotGroupMemberOnRemoval(group, target); } catch (e) { /* ignore */ }
+    group.members = members.filter(m => m && m.id !== target.id);
+    if (group.memberTitles && target && target.id) delete group.memberTitles[target.id];
+    if (Array.isArray(group.adminIds)) group.adminIds = group.adminIds.filter(id => id !== target.id);
+    if (group.mutedMembers && typeof group.mutedMembers === 'object') delete group.mutedMembers[target.id];
+    group.adminActionAt = now;
+    const content = `[群管理员${adminDisplayName}已将${targetDisplayName}移出了群聊]`;
+    const message = makeGroupMuteSystemMessage(group, 'assistant', admin.id, content);
+    if (!Array.isArray(group.history)) group.history = [];
+    group.history.push(message);
+    return {
+        ok: true,
+        message: message,
+        adminName: adminDisplayName,
+        adminMemberId: admin.id,
+        targetName: targetDisplayName,
+        targetId: target.id
+    };
+}
+function applyGroupAdminMuteCommand(group, adminName, targetName, durationInput, opts) {
+    if (!group || !isPhoneGroupAdminUi()) return { ok: false, reason: 'mode' };
+    const adminNameClean = String(adminName == null ? '' : adminName).trim();
+    const targetNameClean = String(targetName == null ? '' : targetName).trim();
+    if (!adminNameClean || !targetNameClean) return { ok: false, reason: 'bad_args' };
+    const members = Array.isArray(group.members) ? group.members : [];
+    const admin = members.find(m => m && (m.realName === adminNameClean || m.groupNickname === adminNameClean));
+    if (!admin || !groupMemberIsAdmin(group, admin.id)) return { ok: false, reason: 'not_admin' };
+    if (isGroupMemberMuted(group, admin.id)) return { ok: false, reason: 'admin_muted' };
+    const target = members.find(m => m && (m.realName === targetNameClean || m.groupNickname === targetNameClean));
+    if (!target) return { ok: false, reason: 'no_member' };
+    if (target.id === admin.id) return { ok: false, reason: 'self' };
+    const durOpt = resolveGroupMuteOptionByLabel(durationInput);
+    if (!durOpt) return { ok: false, reason: 'bad_duration' };
+    if (getGroupMemberMute(group, target.id)) return { ok: false, reason: 'already_muted' };
+    const now = Date.now();
+    const cooldownMs = (opts && typeof opts.cooldownMs === 'number') ? opts.cooldownMs : GROUP_ADMIN_ACTION_COOLDOWN_MS;
+    const last = Number(group.adminActionAt || 0);
+    if (!(opts && opts.ignoreCooldown) && last && now - last < cooldownMs) {
+        return { ok: false, reason: 'cooldown' };
+    }
+    const adminDisplayName = admin.groupNickname || admin.realName || adminNameClean;
+    const targetDisplayName = target.groupNickname || target.realName || targetNameClean;
+    const res = muteGroupMember(group, target.id, durOpt.ms, {
+        byRole: 'admin',
+        byName: adminDisplayName,
+        byMemberId: admin.id,
+        durationLabel: durOpt.label
+    });
+    if (!res || !res.ok) return res || { ok: false, reason: 'mute_failed' };
+    group.adminActionAt = now;
+    return Object.assign({}, res, {
+        adminName: adminDisplayName,
+        adminMemberId: admin.id,
+        targetName: targetDisplayName,
+        targetId: target.id
+    });
+}
+window.parseGroupAdminKickCommand = parseGroupAdminKickCommand;
+window.parseGroupAdminMuteCommand = parseGroupAdminMuteCommand;
+window.applyGroupAdminKickCommand = applyGroupAdminKickCommand;
+window.applyGroupAdminMuteCommand = applyGroupAdminMuteCommand;
+
 function gossipSessionKey(memberNames) {
     return encodeURIComponent(JSON.stringify([...(memberNames || [])].map(String).sort()));
 }
@@ -218,7 +724,7 @@ function setupGroupChatSystem() {
         'setting-group-theme-color', 'setting-group-use-custom-css', 'setting-group-a-use-custom-css',
         'setting-group-bubble-dn-auto', 'setting-group-show-timestamp', 'setting-group-timestamp-style',
         'setting-group-title-layout', 'setting-group-show-notice', 'setting-group-allow-gossip',
-        'setting-group-avatar-radius', 'setting-group-bilingual-mode', 'setting-group-bilingual-style',
+        'setting-group-bilingual-mode', 'setting-group-bilingual-style',
         'setting-group-exclusive-api-enabled', 'setting-group-exclusive-api-preset-select',
         'setting-group-exclusive-api-model', 'setting-group-auto-voice', 'setting-group-user-voice-enabled'
     ];
@@ -399,13 +905,70 @@ function setupGroupChatSystem() {
                 member.persona = document.getElementById('edit-member-persona').value;
                 await saveData();
                 renderGroupMembersInSettings(group);
-                document.querySelectorAll(`.message-wrapper[data-sender-id="${member.id}"] .group-nickname`).forEach(el => {
+                document.querySelectorAll(`.message-wrapper[data-sender-id="${member.id}"] .group-nickname-text`).forEach(el => {
                     el.textContent = member.groupNickname;
                 });
                 showToast('成员信息已更新');
             }
             editGroupMemberModal.classList.remove('visible');
         });
+    }
+
+    const groupMemberTitleEntry = document.getElementById('group-member-title-entry');
+    if (groupMemberTitleEntry) {
+        groupMemberTitleEntry.addEventListener('click', () => {
+            if (currentChatType !== 'group' || !isPhoneGroupAdminUi()) return;
+            if (typeof window.openGroupMemberTitlePage === 'function') window.openGroupMemberTitlePage();
+        });
+    }
+
+    const groupAdminEntry = document.getElementById('group-admin-entry');
+    if (groupAdminEntry) {
+        groupAdminEntry.addEventListener('click', () => {
+            if (currentChatType !== 'group' || !isPhoneGroupAdminUi()) return;
+            openGroupAdminPage();
+        });
+    }
+
+    const groupNoticeHistoryEntry = document.getElementById('group-notice-history-entry');
+    if (groupNoticeHistoryEntry) {
+        groupNoticeHistoryEntry.addEventListener('click', () => {
+            if (currentChatType !== 'group' || !isPhoneGroupAdminUi()) return;
+            openGroupNoticeHistory();
+        });
+    }
+
+    const groupMuteEntry = document.getElementById('group-mute-entry');
+    if (groupMuteEntry) {
+        groupMuteEntry.addEventListener('click', () => {
+            if (currentChatType !== 'group' || !isPhoneGroupAdminUi()) return;
+            openGroupMutePage();
+        });
+    }
+
+    // 禁言定时检查：到期自动解封并写入系统提示（仅 PHONE 模式）
+    if (!window.__groupMuteSweepTimer) {
+        window.__groupMuteSweepTimer = setInterval(async () => {
+            if (!isPhoneGroupAdminUi()) return;
+            let changed = false;
+            (db.groups || []).forEach(group => {
+                try {
+                    const expired = sweepExpiredGroupMutes(group);
+                    if (expired && expired.length) changed = true;
+                } catch (e) { /* ignore */ }
+            });
+            if (!changed) return;
+            try { if (typeof saveData === 'function') await saveData(); } catch (e) { /* ignore */ }
+            if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
+            if (typeof currentChatType !== 'undefined' && currentChatType === 'group' && typeof currentChatId !== 'undefined') {
+                const activeGroup = (db.groups || []).find(g => g.id === currentChatId);
+                if (activeGroup && typeof updateGroupMuteEntry === 'function') { try { updateGroupMuteEntry(activeGroup); } catch (e) { /* ignore */ } }
+                if (typeof renderMessages === 'function') { try { renderMessages(false, true); } catch (e) { /* ignore */ } }
+                if (document.getElementById('group-mute-modal')?.classList.contains('visible') && typeof renderGroupMutePage === 'function') {
+                    try { renderGroupMutePage(activeGroup); } catch (e) { /* ignore */ }
+                }
+            }
+        }, 15000);
     }
 
     const groupKickBtn = document.getElementById('group-kick-entry-btn');
@@ -493,13 +1056,17 @@ function setupGroupChatSystem() {
             const member = group.members.find(m => m.id === pendingKickMemberId);
             if (!member) return;
             const memberName = member.groupNickname || member.realName || '成员';
+            try { if (typeof window.snapshotGroupMemberOnRemoval === 'function') window.snapshotGroupMemberOnRemoval(group, member); } catch (e) { /* ignore */ }
             group.members = group.members.filter(m => m.id !== pendingKickMemberId);
+    if (group.memberTitles) delete group.memberTitles[pendingKickMemberId];
+            if (Array.isArray(group.adminIds)) group.adminIds = group.adminIds.filter(id => id !== pendingKickMemberId);
             sendKickNotification(group, memberName);
             closeGroupKickModal();
             if (document.getElementById('group-members-list-container')) renderGroupMembersInSettings(group);
             renderMessages(false, true);
             renderChatList();
             showToast('已移出群聊');
+            triggerGroupEventReply(group, 400);
             await saveData();
         });
     }
@@ -509,6 +1076,15 @@ function setupGroupChatSystem() {
             renderInviteSelectionList();
             inviteMemberModal.classList.add('visible');
             addMemberActionSheet.classList.remove('visible');
+        });
+    }
+    if (inviteMemberSelectionList && !inviteMemberSelectionList.__invitePickBound) {
+        inviteMemberSelectionList.__invitePickBound = true;
+        inviteMemberSelectionList.addEventListener('click', e => {
+            const item = e.target.closest('.invite-member-select-item');
+            if (!item || !item.dataset.charId) return;
+            const on = item.classList.toggle('on');
+            item.setAttribute('aria-checked', on ? 'true' : 'false');
         });
     }
     if (createNewMemberBtn) {
@@ -546,27 +1122,34 @@ function setupGroupChatSystem() {
         confirmInviteBtn.addEventListener('click', async () => {
             const group = db.groups.find(g => g.id === currentChatId);
             if (!group) return;
-            const selectedCharIds = Array.from(inviteMemberSelectionList.querySelectorAll('input:checked')).map(input => input.value);
+            const selectedCharIds = Array.from(inviteMemberSelectionList.querySelectorAll('.invite-member-select-item.on'))
+                .map(item => item.dataset.charId)
+                .filter(Boolean);
+            /* 只接受当前仍可邀请的大号角色，防止重复或把小号拉进群 */
+            const availableById = new Map(getGroupInviteAvailableChars(group).map(c => [c.id, c]));
+            const addedNames = [];
             selectedCharIds.forEach(charId => {
-                const char = db.characters.find(c => c.id === charId);
-                if (char) {
-                    const newMember = {
-                        id: `member_${char.id}`,
-                        originalCharId: char.id,
-                        realName: char.realName,
-                        groupNickname: char.remarkName,
-                        persona: char.persona,
-                        avatar: char.avatar
-                    };
-                    group.members.push(newMember);
-                    sendInviteNotification(group, newMember.groupNickname || newMember.realName);
-                }
+                const char = availableById.get(charId);
+                if (!char) return;
+                if (group.members.some(m => m && m.originalCharId === char.id)) return;
+                const newMember = {
+                    id: `member_${char.id}`,
+                    originalCharId: char.id,
+                    realName: char.realName || char.name || char.remarkName || '成员',
+                    groupNickname: char.remarkName || char.name || char.realName || '成员',
+                    persona: char.persona,
+                    avatar: char.avatar
+                };
+                group.members.push(newMember);
+                addedNames.push(newMember.groupNickname || newMember.realName);
             });
-            if (selectedCharIds.length > 0) {
+            if (addedNames.length > 0) {
+                addedNames.forEach(name => sendInviteNotification(group, name));
                 renderGroupMembersInSettings(group);
                 renderMessages(false, true);
                 showToast('已邀请新成员');
                 inviteMemberModal.classList.remove('visible');
+                triggerGroupEventReply(group, 400);
                 await saveData();
                 return;
             }
@@ -593,6 +1176,7 @@ function setupGroupChatSystem() {
             renderMessages(false, true);
             showToast(`新成员 ${newMember.groupNickname} 已加入`);
             createMemberForGroupModal.classList.remove('visible');
+            triggerGroupEventReply(group, 400);
             await saveData();
         });
     }
@@ -1141,6 +1725,47 @@ function triggerGossipAutoReply(group) {
     }, 30);
 }
 
+/* 踢人 / 邀请进群后自动触发一轮群回复，让群成员对事件有反应 */
+function groupEventHasApiConfig(group) {
+    try {
+        let cfg = (typeof db !== 'undefined' && db && db.apiSettings) ? db.apiSettings : {};
+        if (group && group.exclusiveApiEnabled && group.exclusiveApiPreset) {
+            const preset = (db.apiPresets || []).find(p => p && p.name === group.exclusiveApiPreset);
+            if (preset && preset.data) {
+                cfg = {
+                    url: preset.data.apiUrl || cfg.url,
+                    key: preset.data.apiKey || cfg.key,
+                    model: group.exclusiveModel || preset.data.model || cfg.model
+                };
+            }
+        }
+        return !!(cfg && cfg.url && cfg.key && cfg.model);
+    } catch (e) {
+        return false;
+    }
+}
+
+function triggerGroupEventReply(group, delay) {
+    if (!group || typeof getAiReply !== 'function') return;
+    if (!groupEventHasApiConfig(group)) return;
+    const gid = group.id;
+    const wait = (typeof delay === 'number') ? delay : 420;
+    setTimeout(() => {
+        if (typeof isGenerating !== 'undefined' && isGenerating) return;
+        const live = (typeof db !== 'undefined' && db.groups) ? db.groups.find(g => g.id === gid) : null;
+        if (!live || !Array.isArray(live.members) || live.members.length === 0) return;
+        try {
+            const ret = getAiReply(gid, 'group', false);
+            if (ret && typeof ret.catch === 'function') {
+                ret.catch(e => console.warn('[group event] auto reply failed', e));
+            }
+        } catch (e) {
+            console.warn('[group event] auto reply failed', e);
+        }
+    }, wait);
+}
+window.triggerGroupEventReply = triggerGroupEventReply;
+
 function sendGossipMessage(content) {
     const group = db.groups.find(g => g.id === currentChatId);
     if (!group || !activePrivateSessionId) return;
@@ -1436,17 +2061,6 @@ function loadGroupSettingsToSidebar() {
         });
     }
 
-    const avatarRadius = group.avatarRadius !== undefined ? group.avatarRadius : 50;
-    document.getElementById('setting-group-avatar-radius').value = avatarRadius;
-    document.getElementById('setting-group-avatar-radius-value').textContent = `${avatarRadius}%`;
-    
-    const radiusSlider = document.getElementById('setting-group-avatar-radius');
-    const radiusValue = document.getElementById('setting-group-avatar-radius-value');
-    radiusSlider.oninput = () => {
-        radiusValue.textContent = `${radiusSlider.value}%`;
-        markGroupSettingsDirty();
-    };
-
     // --- 群公告设置 ---
     const showNoticeCheckbox = document.getElementById('setting-group-show-notice');
     const noticeTextarea = document.getElementById('setting-group-notice');
@@ -1457,6 +2071,14 @@ function loadGroupSettingsToSidebar() {
     }
 
     renderGroupMembersInSettings(group);
+    const adminEntryGroup = document.getElementById('group-admin-entry-group');
+    const adminEntry = document.getElementById('group-admin-entry');
+    const showAdminEntry = isPhoneGroupAdminUi();
+    if (adminEntryGroup) adminEntryGroup.style.display = showAdminEntry ? '' : 'none';
+    if (adminEntry) adminEntry.style.display = showAdminEntry ? 'flex' : 'none';
+    updateGroupNoticeHistoryEntry(group);
+    updateGroupMemberTitleEntry(group);
+    updateGroupMuteEntry(group);
 
     // --- 渲染群聊表情包分组 ---
     const stickerGroupsContainer = document.getElementById('setting-group-sticker-groups-container');
@@ -1890,6 +2512,557 @@ function renderGroupMembersInSettings(group) {
     groupMembersListContainer.appendChild(addBtn);
 }
 
+/* 群管理全屏页（仅 PHONE 模式）：列出群成员，可设为/取消群管理 */
+function ensureGroupAdminOverlay() {
+    const existing = document.getElementById('group-admin-modal');
+    if (existing) return existing;
+    if (!document.getElementById('group-admin-style')) {
+        const style = document.createElement('style');
+        style.id = 'group-admin-style';
+        style.textContent = `
+            #group-admin-modal.modal-overlay { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; margin: 0; background: #fff; z-index: 120; align-items: stretch; justify-content: stretch; animation: none; }
+            #group-admin-modal .ga-page { width: 100%; height: 100%; max-width: none; border-radius: 0; padding: 0; margin: 0; border: none; box-shadow: none; background: #fff; display: flex; flex-direction: column; animation: none; }
+            #group-admin-modal .ga-header { flex-shrink: 0; background: #fff; border-bottom: 1px solid #f0f0f0; }
+            #group-admin-modal .ga-body { flex: 1; overflow-y: auto; padding: 0 0 36px; background: #fff; -webkit-overflow-scrolling: touch; }
+            #group-admin-modal .ga-list { display: flex; flex-direction: column; }
+            #group-admin-modal .ga-row { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #f2f2f2; background: #fff; }
+            #group-admin-modal .ga-avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; flex: none; background: #f2f2f2; }
+            #group-admin-modal .ga-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+            #group-admin-modal .ga-name { font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 500; color: #111; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            #group-admin-modal .ga-badge { flex: none; font-size: calc(11px * var(--app-font-scale, 1)); color: #fff; background: #111; border-radius: 10px; padding: 2px 7px; line-height: 1.35; }
+            #group-admin-modal .ga-action { flex: none; border: 1px solid #f0f0f0; background: #f2f2f2; color: #111; border-radius: 16px; padding: 6px 12px; font-size: calc(12.5px * var(--app-font-scale, 1)); font-family: inherit; line-height: 1.35; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .15s, opacity .15s; }
+            #group-admin-modal .ga-action:active { background: #e8e8ea; opacity: .85; }
+            #group-admin-modal .ga-row.is-admin .ga-action { color: #777; background: #fff; border-color: #e4e4e6; }
+            #group-admin-modal .ga-row.is-admin .ga-action:active { background: #f5f5f5; }
+            #group-admin-modal .ga-empty { text-align: center; color: #999; font-size: calc(14px * var(--app-font-scale, 1)); padding: 48px 20px; }
+        `;
+        document.head.appendChild(style);
+    }
+    const host = (document.getElementById('group-settings-screen') && document.getElementById('group-settings-screen').parentElement) || document.body;
+    const modal = document.createElement('div');
+    modal.id = 'group-admin-modal';
+    modal.className = 'modal-overlay full-screen-modal';
+    modal.setAttribute('aria-hidden', 'true');
+    modal.innerHTML = `
+        <div class="modal-window ga-page" role="dialog" aria-modal="true" aria-labelledby="group-admin-title">
+            <header class="app-header ga-header">
+                <button type="button" class="back-btn" id="group-admin-back-btn" aria-label="返回">‹</button>
+                <div class="title-container"><h1 class="title" id="group-admin-title">群管理</h1></div>
+                <div class="placeholder"></div>
+            </header>
+            <div class="ga-body">
+                <div id="group-admin-list" class="ga-list"></div>
+            </div>
+        </div>`;
+    host.appendChild(modal);
+    const backBtn = modal.querySelector('#group-admin-back-btn');
+    if (backBtn) backBtn.addEventListener('click', closeGroupAdminPage);
+    const list = modal.querySelector('#group-admin-list');
+    if (list) {
+        list.addEventListener('click', (e) => {
+            const btn = e.target && e.target.closest ? e.target.closest('.ga-action') : null;
+            if (!btn) return;
+            toggleGroupAdminForMember(btn.dataset.memberId);
+        });
+    }
+    return modal;
+}
+
+function closeGroupAdminPage() {
+    const modal = document.getElementById('group-admin-modal');
+    if (!modal) return;
+    modal.classList.remove('visible');
+    modal.setAttribute('aria-hidden', 'true');
+}
+
+function renderGroupAdminPage(group) {
+    const list = document.getElementById('group-admin-list');
+    if (!list || !group) return;
+    const adminIds = getGroupAdminIds(group);
+    const adminSet = new Set(adminIds);
+    const members = Array.isArray(group.members) ? group.members : [];
+    list.innerHTML = '';
+    if (members.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'ga-empty';
+        empty.textContent = '群里还没有成员';
+        list.appendChild(empty);
+        return;
+    }
+    members.forEach(member => {
+        const name = member.groupNickname || member.realName || '成员';
+        const isAdmin = adminSet.has(member.id);
+        const row = document.createElement('div');
+        row.className = 'ga-row' + (isAdmin ? ' is-admin' : '');
+        row.dataset.memberId = member.id;
+        const img = document.createElement('img');
+        img.className = 'ga-avatar';
+        img.src = member.avatar || 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
+        img.alt = name;
+        img.loading = 'lazy';
+        const main = document.createElement('div');
+        main.className = 'ga-main';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'ga-name';
+        nameEl.textContent = name;
+        main.appendChild(nameEl);
+        if (isAdmin) {
+            const badge = document.createElement('span');
+            badge.className = 'ga-badge';
+            badge.textContent = '管理员';
+            main.appendChild(badge);
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ga-action';
+        btn.dataset.memberId = member.id;
+        btn.textContent = isAdmin ? '取消管理员' : '设为管理员';
+        row.appendChild(img);
+        row.appendChild(main);
+        row.appendChild(btn);
+        list.appendChild(row);
+    });
+}
+
+function openGroupAdminPage() {
+    if (!isPhoneGroupAdminUi() || typeof currentChatType === 'undefined' || currentChatType !== 'group') return;
+    const group = (db.groups || []).find(g => g.id === currentChatId);
+    if (!group) return;
+    const modal = ensureGroupAdminOverlay();
+    renderGroupAdminPage(group);
+    modal.classList.add('visible');
+    modal.setAttribute('aria-hidden', 'false');
+}
+
+async function toggleGroupAdminForMember(memberId) {
+    if (!isPhoneGroupAdminUi() || !memberId) return;
+    const group = (db.groups || []).find(g => g.id === currentChatId);
+    if (!group) return;
+    const member = (group.members || []).find(m => m && m.id === memberId);
+    if (!member) return;
+    const name = member.groupNickname || member.realName || '成员';
+    const adminIds = getGroupAdminIds(group).slice();
+    const idx = adminIds.indexOf(memberId);
+    const isSet = idx < 0;
+    if (isSet) adminIds.push(memberId);
+    else adminIds.splice(idx, 1);
+    group.adminIds = adminIds;
+    sendGroupAdminNotification(group, name, isSet);
+    renderGroupAdminPage(group);
+    if (typeof renderMessages === 'function' && typeof currentChatType !== 'undefined' && currentChatType === 'group' && currentChatId === group.id) {
+        try { renderMessages(false, true); } catch (err) { /* ignore */ }
+    }
+    if (typeof renderChatList === 'function') {
+        try { renderChatList(); } catch (err) { /* ignore */ }
+    }
+    try { await saveData(); } catch (err) { /* ignore */ }
+}
+window.openGroupAdminPage = openGroupAdminPage;
+window.closeGroupAdminPage = closeGroupAdminPage;
+window.renderGroupAdminPage = renderGroupAdminPage;
+window.toggleGroupAdminForMember = toggleGroupAdminForMember;
+
+/* 历史群公告全屏页（仅 PHONE 模式）：展示过往群公告，点击可展开查看全文 */
+function ensureGroupNoticeHistoryOverlay() {
+    const existing = document.getElementById('group-notice-history-modal');
+    if (existing) return existing;
+    if (!document.getElementById('group-notice-history-style')) {
+        const style = document.createElement('style');
+        style.id = 'group-notice-history-style';
+        style.textContent = `
+            #group-notice-history-modal.modal-overlay { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; margin: 0; background: #fff; z-index: 125; align-items: stretch; justify-content: stretch; animation: none; }
+            #group-notice-history-modal .gna-page { width: 100%; height: 100%; max-width: none; border-radius: 0; padding: 0; margin: 0; border: none; box-shadow: none; background: #fff; display: flex; flex-direction: column; animation: none; }
+            #group-notice-history-modal .gna-header { flex-shrink: 0; background: #fff; border-bottom: 1px solid #f0f0f0; }
+            #group-notice-history-modal .gna-body { flex: 1; overflow-y: auto; padding: 0 0 36px; background: #fff; -webkit-overflow-scrolling: touch; }
+            #group-notice-history-modal .gna-list { display: flex; flex-direction: column; }
+            #group-notice-history-modal .gna-item { border-bottom: 1px solid #f2f2f2; background: #fff; }
+            #group-notice-history-modal .gna-head { width: 100%; border: none; background: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 10px; text-align: left; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+            #group-notice-history-modal .gna-head:active { background: #fafafa; }
+            #group-notice-history-modal .gna-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+            #group-notice-history-modal .gna-meta { display: flex; align-items: center; gap: 8px; font-size: calc(12px * var(--app-font-scale, 1)); color: #999; line-height: 1.35; }
+            #group-notice-history-modal .gna-by { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            #group-notice-history-modal .gna-preview { font-size: calc(14.5px * var(--app-font-scale, 1)); color: #111; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.45; }
+            #group-notice-history-modal .gna-arrow { flex: none; width: 16px; height: 16px; color: #bbb; transition: transform .2s ease; }
+            #group-notice-history-modal .gna-item.open .gna-arrow { transform: rotate(180deg); }
+            #group-notice-history-modal .gna-item.open .gna-preview { display: none; }
+            #group-notice-history-modal .gna-content { display: none; padding: 2px 18px 16px; color: #333; font-size: calc(14.5px * var(--app-font-scale, 1)); line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+            #group-notice-history-modal .gna-item.open .gna-content { display: block; }
+            #group-notice-history-modal .gna-empty { text-align: center; color: #999; font-size: calc(14px * var(--app-font-scale, 1)); padding: 48px 20px; }
+        `;
+        document.head.appendChild(style);
+    }
+    const host = (document.getElementById('group-settings-screen') && document.getElementById('group-settings-screen').parentElement) || document.body;
+    const modal = document.createElement('div');
+    modal.id = 'group-notice-history-modal';
+    modal.className = 'modal-overlay full-screen-modal';
+    modal.setAttribute('aria-hidden', 'true');
+    modal.innerHTML = `
+        <div class="modal-window gna-page" role="dialog" aria-modal="true" aria-labelledby="group-notice-history-title">
+            <header class="app-header gna-header">
+                <button type="button" class="back-btn" id="group-notice-history-back-btn" aria-label="返回">‹</button>
+                <div class="title-container"><h1 class="title" id="group-notice-history-title">历史群公告</h1></div>
+                <div class="placeholder"></div>
+            </header>
+            <div class="gna-body">
+                <div id="group-notice-history-list" class="gna-list"></div>
+            </div>
+        </div>`;
+    host.appendChild(modal);
+    const backBtn = modal.querySelector('#group-notice-history-back-btn');
+    if (backBtn) backBtn.addEventListener('click', closeGroupNoticeHistory);
+    const list = modal.querySelector('#group-notice-history-list');
+    if (list) {
+        list.addEventListener('click', (e) => {
+            const head = e.target && e.target.closest ? e.target.closest('.gna-head') : null;
+            if (!head) return;
+            const item = head.closest('.gna-item');
+            if (!item) return;
+            const wasOpen = item.classList.contains('open');
+            list.querySelectorAll('.gna-item.open').forEach(el => {
+                el.classList.remove('open');
+                const h = el.querySelector('.gna-head');
+                if (h) h.setAttribute('aria-expanded', 'false');
+            });
+            if (!wasOpen) {
+                item.classList.add('open');
+                head.setAttribute('aria-expanded', 'true');
+            }
+        });
+    }
+    return modal;
+}
+
+function closeGroupNoticeHistory() {
+    const modal = document.getElementById('group-notice-history-modal');
+    if (!modal) return;
+    modal.classList.remove('visible');
+    modal.setAttribute('aria-hidden', 'true');
+}
+
+function renderGroupNoticeHistory(group) {
+    const list = document.getElementById('group-notice-history-list');
+    if (!list) return;
+    list.innerHTML = '';
+    const entries = getGroupNoticeHistory(group);
+    if (!entries.length) {
+        const empty = document.createElement('div');
+        empty.className = 'gna-empty';
+        empty.textContent = '暂无历史群公告';
+        list.appendChild(empty);
+        return;
+    }
+    entries.forEach((entry, index) => {
+        const item = document.createElement('div');
+        item.className = 'gna-item';
+        item.dataset.index = String(index);
+        const head = document.createElement('button');
+        head.type = 'button';
+        head.className = 'gna-head';
+        head.setAttribute('aria-expanded', 'false');
+        const main = document.createElement('div');
+        main.className = 'gna-main';
+        const meta = document.createElement('div');
+        meta.className = 'gna-meta';
+        const timeText = formatGroupNoticeTime(entry.time || entry.replacedAt);
+        if (timeText) {
+            const timeEl = document.createElement('span');
+            timeEl.className = 'gna-time';
+            timeEl.textContent = timeText;
+            meta.appendChild(timeEl);
+        }
+        if (entry.by) {
+            const byEl = document.createElement('span');
+            byEl.className = 'gna-by';
+            byEl.textContent = `由 ${entry.by} 发布`;
+            meta.appendChild(byEl);
+        }
+        if (meta.childNodes.length) main.appendChild(meta);
+        const preview = document.createElement('div');
+        preview.className = 'gna-preview';
+        preview.textContent = entry.content.replace(/\s+/g, ' ');
+        main.appendChild(preview);
+        const arrow = document.createElement('span');
+        arrow.className = 'gna-arrow';
+        arrow.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+        head.appendChild(main);
+        head.appendChild(arrow);
+        const content = document.createElement('div');
+        content.className = 'gna-content';
+        content.textContent = entry.content;
+        item.appendChild(head);
+        item.appendChild(content);
+        list.appendChild(item);
+    });
+}
+
+function openGroupNoticeHistory() {
+    if (!isPhoneGroupAdminUi() || typeof currentChatType === 'undefined' || currentChatType !== 'group') return;
+    const group = (db.groups || []).find(g => g.id === currentChatId);
+    if (!group) return;
+    const modal = ensureGroupNoticeHistoryOverlay();
+    renderGroupNoticeHistory(group);
+    modal.classList.add('visible');
+    modal.setAttribute('aria-hidden', 'false');
+}
+window.openGroupNoticeHistory = openGroupNoticeHistory;
+window.closeGroupNoticeHistory = closeGroupNoticeHistory;
+window.renderGroupNoticeHistory = renderGroupNoticeHistory;
+
+/* 禁言管理全屏页与确认弹窗（仅 PHONE 模式） */
+let pendingGroupMuteDialog = null;
+function ensureGroupMuteStyle() {
+    if (document.getElementById('group-mute-style')) return;
+    const style = document.createElement('style');
+    style.id = 'group-mute-style';
+    style.textContent = `
+        #group-mute-modal.modal-overlay { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; margin: 0; background: #fff; z-index: 126; align-items: stretch; justify-content: stretch; animation: none; }
+        #group-mute-modal .gm-page { width: 100%; height: 100%; max-width: none; border-radius: 0; padding: 0; margin: 0; border: none; box-shadow: none; background: #fff; display: flex; flex-direction: column; animation: none; }
+        #group-mute-modal .gm-header { flex-shrink: 0; background: #fff; border-bottom: 1px solid #f0f0f0; }
+        #group-mute-modal .gm-body { flex: 1; overflow-y: auto; padding: 0 0 36px; background: #fff; -webkit-overflow-scrolling: touch; }
+        #group-mute-modal .gm-list { display: flex; flex-direction: column; }
+        #group-mute-modal .gm-row { display: flex; align-items: center; gap: 12px; padding: 13px 18px; border-bottom: 1px solid #f2f2f2; background: #fff; }
+        #group-mute-modal .gm-avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; flex: none; background: #f0f0f0; }
+        #group-mute-modal .gm-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+        #group-mute-modal .gm-name { font-size: calc(15.5px * var(--app-font-scale, 1)); color: #111; font-weight: 500; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #group-mute-modal .gm-status { font-size: calc(12px * var(--app-font-scale, 1)); color: #999; line-height: 1.4; }
+        #group-mute-modal .gm-status.muted { color: #666; }
+        #group-mute-modal .gm-action { flex: none; border: 1px solid #ddd; background: #fff; color: #111; border-radius: 16px; padding: 6px 13px; font-size: calc(13px * var(--app-font-scale, 1)); font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        #group-mute-modal .gm-action:active { background: #f5f5f5; }
+        #group-mute-modal .gm-action.muted { background: #111; color: #fff; border-color: #111; }
+        #group-mute-modal .gm-empty { text-align: center; color: #999; font-size: calc(14px * var(--app-font-scale, 1)); padding: 48px 20px; }
+        #group-mute-dialog.modal-overlay { position: absolute; inset: 0; width: 100%; height: 100%; padding: 24px; margin: 0; background: rgba(0, 0, 0, .34); z-index: 140; align-items: center; justify-content: center; animation: none; }
+        #group-mute-dialog:not(.visible) { display: none !important; }
+        #group-mute-dialog.visible { display: flex; }
+        #group-mute-dialog .gm-dialog-card { width: min(320px, 100%); background: #fff; border-radius: 18px; padding: 20px 18px 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, .18); box-sizing: border-box; }
+        #group-mute-dialog .gm-dialog-title { text-align: center; font-size: calc(16.5px * var(--app-font-scale, 1)); font-weight: 600; color: #111; line-height: 1.4; margin-bottom: 16px; }
+        #group-mute-dialog .gm-duration-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+        #group-mute-dialog .gm-duration-option { border: 1px solid #e5e5e5; background: #fff; border-radius: 10px; padding: 9px 4px; font-size: calc(13px * var(--app-font-scale, 1)); color: #333; font-family: inherit; cursor: pointer; text-align: center; -webkit-tap-highlight-color: transparent; }
+        #group-mute-dialog .gm-duration-option.selected { border-color: #111; color: #111; font-weight: 600; background: #f4f4f4; }
+        #group-mute-dialog .gm-dialog-actions { display: flex; gap: 10px; }
+        #group-mute-dialog .gm-dialog-btn { flex: 1; border: none; border-radius: 12px; padding: 11px 0; font-size: calc(14px * var(--app-font-scale, 1)); font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        #group-mute-dialog .gm-dialog-btn.cancel { background: #f2f2f2; color: #333; }
+        #group-mute-dialog .gm-dialog-btn.confirm { background: #111; color: #fff; }
+    `;
+    document.head.appendChild(style);
+}
+function ensureGroupMuteOverlay() {
+    ensureGroupMuteStyle();
+    const existing = document.getElementById('group-mute-modal');
+    if (existing) return existing;
+    const host = (document.getElementById('group-settings-screen') && document.getElementById('group-settings-screen').parentElement) || document.body;
+    const modal = document.createElement('div');
+    modal.id = 'group-mute-modal';
+    modal.className = 'modal-overlay full-screen-modal';
+    modal.setAttribute('aria-hidden', 'true');
+    modal.innerHTML = `
+        <div class="modal-window gm-page" role="dialog" aria-modal="true" aria-labelledby="group-mute-title">
+            <header class="app-header gm-header">
+                <button type="button" class="back-btn" id="group-mute-back-btn" aria-label="返回">‹</button>
+                <div class="title-container"><h1 class="title" id="group-mute-title">禁言管理</h1></div>
+                <div class="placeholder"></div>
+            </header>
+            <div class="gm-body">
+                <div id="group-mute-list" class="gm-list"></div>
+            </div>
+        </div>`;
+    host.appendChild(modal);
+    const backBtn = modal.querySelector('#group-mute-back-btn');
+    if (backBtn) backBtn.addEventListener('click', closeGroupMutePage);
+    return modal;
+}
+function ensureGroupMuteDialog() {
+    ensureGroupMuteStyle();
+    const existing = document.getElementById('group-mute-dialog');
+    if (existing) return existing;
+    const host = (document.getElementById('group-settings-screen') && document.getElementById('group-settings-screen').parentElement) || document.body;
+    const dialog = document.createElement('div');
+    dialog.id = 'group-mute-dialog';
+    dialog.className = 'modal-overlay';
+    dialog.setAttribute('aria-hidden', 'true');
+    dialog.innerHTML = `
+        <div class="gm-dialog-card" role="dialog" aria-modal="true" aria-labelledby="group-mute-dialog-title">
+            <div class="gm-dialog-title" id="group-mute-dialog-title"></div>
+            <div class="gm-duration-grid" id="group-mute-duration-grid"></div>
+            <div class="gm-dialog-actions">
+                <button type="button" class="gm-dialog-btn cancel" id="group-mute-dialog-cancel">取消</button>
+                <button type="button" class="gm-dialog-btn confirm" id="group-mute-dialog-confirm">确定</button>
+            </div>
+        </div>`;
+    host.appendChild(dialog);
+    const cancelBtn = dialog.querySelector('#group-mute-dialog-cancel');
+    const confirmBtn = dialog.querySelector('#group-mute-dialog-confirm');
+    if (cancelBtn) cancelBtn.addEventListener('click', closeGroupMuteDialog);
+    if (confirmBtn) confirmBtn.addEventListener('click', confirmGroupMuteDialog);
+    const grid = dialog.querySelector('#group-mute-duration-grid');
+    if (grid) {
+        grid.addEventListener('click', (e) => {
+            const btn = e.target && e.target.closest ? e.target.closest('.gm-duration-option') : null;
+            if (!btn || !pendingGroupMuteDialog) return;
+            pendingGroupMuteDialog.selectedMs = Number(btn.dataset.ms) || 0;
+            grid.querySelectorAll('.gm-duration-option').forEach(el => {
+                el.classList.toggle('selected', el === btn);
+            });
+        });
+    }
+    dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) closeGroupMuteDialog();
+    });
+    return dialog;
+}
+function closeGroupMuteDialog() {
+    const dialog = document.getElementById('group-mute-dialog');
+    if (dialog) {
+        dialog.classList.remove('visible');
+        dialog.setAttribute('aria-hidden', 'true');
+    }
+    pendingGroupMuteDialog = null;
+}
+function openGroupMuteDialog(group, member, mode) {
+    if (!isPhoneGroupAdminUi() || !group || !member) return;
+    const isUnmute = mode === 'unmute';
+    const dialog = ensureGroupMuteDialog();
+    const name = member.groupNickname || member.realName || '成员';
+    const options = getGroupMuteDurationOptions();
+    const defaultMs = options.length ? options[0].ms : 60 * 60 * 1000;
+    pendingGroupMuteDialog = {
+        mode: isUnmute ? 'unmute' : 'mute',
+        groupId: group.id,
+        memberId: member.id,
+        selectedMs: defaultMs
+    };
+    const titleEl = dialog.querySelector('#group-mute-dialog-title');
+    if (titleEl) titleEl.textContent = isUnmute ? `解除${name}的禁言？` : `禁言${name}`;
+    const grid = dialog.querySelector('#group-mute-duration-grid');
+    if (grid) {
+        grid.innerHTML = '';
+        grid.style.display = isUnmute ? 'none' : 'grid';
+        if (!isUnmute) {
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'gm-duration-option' + (opt.ms === defaultMs ? ' selected' : '');
+                btn.dataset.ms = String(opt.ms);
+                btn.textContent = opt.label;
+                grid.appendChild(btn);
+            });
+        }
+    }
+    const confirmBtn = dialog.querySelector('#group-mute-dialog-confirm');
+    if (confirmBtn) confirmBtn.textContent = isUnmute ? '确定解除' : '确定禁言';
+    dialog.classList.add('visible');
+    dialog.setAttribute('aria-hidden', 'false');
+}
+function confirmGroupMuteDialog() {
+    const state = pendingGroupMuteDialog;
+    if (!state) { closeGroupMuteDialog(); return; }
+    const group = (db.groups || []).find(g => g.id === state.groupId);
+    const member = group && (group.members || []).find(m => m && m.id === state.memberId);
+    if (!group || !member) { closeGroupMuteDialog(); return; }
+    let res = null;
+    if (state.mode === 'unmute') {
+        res = unmuteGroupMember(group, state.memberId);
+    } else {
+        res = muteGroupMember(group, state.memberId, state.selectedMs);
+    }
+    closeGroupMuteDialog();
+    if (!res || !res.ok) return;
+    if (document.getElementById('group-mute-modal') && document.getElementById('group-mute-modal').classList.contains('visible')) {
+        try { renderGroupMutePage(group); } catch (e) { /* ignore */ }
+    }
+    try { updateGroupMuteEntry(group); } catch (e) { /* ignore */ }
+    if (typeof currentChatType !== 'undefined' && currentChatType === 'group' && currentChatId === group.id && typeof renderMessages === 'function') {
+        try { renderMessages(false, true); } catch (e) { /* ignore */ }
+    }
+    if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
+    if (typeof saveData === 'function') {
+        try { Promise.resolve(saveData()).catch(() => {}); } catch (e) { /* ignore */ }
+    }
+}
+function renderGroupMutePage(group) {
+    const list = document.getElementById('group-mute-list');
+    if (!list || !group) return;
+    const members = Array.isArray(group.members) ? group.members : [];
+    const now = Date.now();
+    list.innerHTML = '';
+    if (!members.length) {
+        const empty = document.createElement('div');
+        empty.className = 'gm-empty';
+        empty.textContent = '群里还没有成员';
+        list.appendChild(empty);
+        return;
+    }
+    members.forEach(member => {
+        const name = member.groupNickname || member.realName || '成员';
+        const mute = getGroupMemberMute(group, member.id, now);
+        const row = document.createElement('div');
+        row.className = 'gm-row' + (mute ? ' is-muted' : '');
+        row.dataset.memberId = member.id;
+        const img = document.createElement('img');
+        img.className = 'gm-avatar';
+        img.src = member.avatar || 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
+        img.alt = name;
+        img.loading = 'lazy';
+        const main = document.createElement('div');
+        main.className = 'gm-main';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'gm-name';
+        nameEl.textContent = name;
+        main.appendChild(nameEl);
+        const statusEl = document.createElement('span');
+        statusEl.className = 'gm-status' + (mute ? ' muted' : '');
+        statusEl.textContent = mute
+            ? `已禁言 · 剩余 ${formatGroupMuteRemaining(mute.remainingMs)} · 共 ${mute.durationLabel}`
+            : '未禁言';
+        main.appendChild(statusEl);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gm-action' + (mute ? ' muted' : '');
+        btn.dataset.memberId = member.id;
+        btn.dataset.action = mute ? 'unmute' : 'mute';
+        btn.textContent = mute ? '解除禁言' : '禁言';
+        btn.addEventListener('click', () => {
+            const activeGroup = (db.groups || []).find(g => g.id === group.id);
+            const activeMember = activeGroup && (activeGroup.members || []).find(m => m && m.id === member.id);
+            if (!activeGroup || !activeMember) return;
+            openGroupMuteDialog(activeGroup, activeMember, mute ? 'unmute' : 'mute');
+        });
+        row.appendChild(img);
+        row.appendChild(main);
+        row.appendChild(btn);
+        list.appendChild(row);
+    });
+}
+function closeGroupMutePage() {
+    closeGroupMuteDialog();
+    const modal = document.getElementById('group-mute-modal');
+    if (!modal) return;
+    modal.classList.remove('visible');
+    modal.setAttribute('aria-hidden', 'true');
+}
+function openGroupMutePage() {
+    if (!isPhoneGroupAdminUi() || typeof currentChatType === 'undefined' || currentChatType !== 'group') return;
+    const group = (db.groups || []).find(g => g.id === currentChatId);
+    if (!group) return;
+    ensureGroupMuteStyle();
+    const expired = sweepExpiredGroupMutes(group);
+    const modal = ensureGroupMuteOverlay();
+    renderGroupMutePage(group);
+    updateGroupMuteEntry(group);
+    modal.classList.add('visible');
+    modal.setAttribute('aria-hidden', 'false');
+    if (expired && expired.length) {
+        if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
+        if (typeof renderMessages === 'function') { try { renderMessages(false, true); } catch (e) { /* ignore */ } }
+        if (typeof saveData === 'function') { try { Promise.resolve(saveData()).catch(() => {}); } catch (e) { /* ignore */ } }
+    }
+}
+window.openGroupMutePage = openGroupMutePage;
+window.closeGroupMutePage = closeGroupMutePage;
+window.renderGroupMutePage = renderGroupMutePage;
+window.openGroupMuteDialog = openGroupMuteDialog;
+window.closeGroupMuteDialog = closeGroupMuteDialog;
+window.confirmGroupMuteDialog = confirmGroupMuteDialog;
+
 function renderGroupRecipientSelectionList(actionText) {
     const group = db.groups.find(g => g.id === currentChatId);
     if (!group) return;
@@ -2119,8 +3292,6 @@ async function saveGroupSettingsFromSidebar(showToastFlag = true) {
         header.classList.remove('title-centered');
     }
 
-    group.avatarRadius = parseInt(document.getElementById('setting-group-avatar-radius').value, 10);
-
     group.showTimestamp = document.getElementById('setting-group-show-timestamp').checked;
     group.timestampStyle = document.getElementById('setting-group-timestamp-style').value;
     
@@ -2159,6 +3330,23 @@ async function saveGroupSettingsFromSidebar(showToastFlag = true) {
     const oldNotice = String(group.notice || '').trim();
     const newShowNotice = document.getElementById('setting-group-show-notice').checked;
     const newNotice = document.getElementById('setting-group-notice').value.trim();
+    if (isPhoneGroupAdminUi()) {
+        const now = Date.now();
+        const myName = (group.me && group.me.nickname) ? group.me.nickname : '群主';
+        if (oldNotice && oldNotice !== newNotice) {
+            pushGroupNoticeHistory(group, oldNotice, {
+                time: group.noticeUpdatedAt || now,
+                by: group.noticeUpdatedBy || myName,
+                replacedAt: now,
+                replacedBy: myName
+            });
+            group.noticeUpdatedAt = newNotice ? now : 0;
+            group.noticeUpdatedBy = newNotice ? myName : '';
+        } else if (newNotice && (!oldNotice || !group.noticeUpdatedAt)) {
+            group.noticeUpdatedAt = now;
+            group.noticeUpdatedBy = myName;
+        }
+    }
     group.showNotice = newShowNotice;
     group.notice = newNotice;
     if (newShowNotice && newNotice && (!oldShowNotice || oldNotice !== newNotice)) {
@@ -2186,6 +3374,7 @@ async function saveGroupSettingsFromSidebar(showToastFlag = true) {
     renderChatList();
     renderMessages(false, true);
     renderGroupNoticeBanner(group);
+    updateGroupNoticeHistoryEntry(group);
 }
 
 function openGroupMemberEditModal(memberId) {
@@ -2201,6 +3390,41 @@ function openGroupMemberEditModal(memberId) {
     document.getElementById('edit-group-member-modal').classList.add('visible');
 }
 
+/* 群聊邀请候选：
+   1) 只列真正的角色大号，小号（db.characters 里带 altOf 的分身）绝不进列表；
+   2) 已在群里的角色（含用小号身份入群的情况）按大号归一后排除；
+   3) 同一角色无论数据里出现几次，只列一次。 */
+function getGroupInviteAvailableChars(group) {
+    const chars = Array.isArray(db.characters) ? db.characters.filter(c => c && c.id) : [];
+    const charById = new Map(chars.map(c => [c.id, c]));
+    const rootIdOf = (charId) => {
+        let cur = charById.get(charId);
+        let guard = 0;
+        while (cur && cur.altOf && guard < 8) {
+            const up = charById.get(cur.altOf);
+            if (!up) break;
+            cur = up;
+            guard += 1;
+        }
+        return cur ? cur.id : charId;
+    };
+    const inGroupRootIds = new Set();
+    (group && Array.isArray(group.members) ? group.members : []).forEach(m => {
+        if (!m) return;
+        let rawId = m.originalCharId || '';
+        if (!rawId && m.id) rawId = String(m.id).replace(/^member_/, '');
+        if (rawId) inGroupRootIds.add(rootIdOf(rawId));
+    });
+    const seenRootIds = new Set();
+    return chars.filter(c => {
+        if (c.altOf) return false;
+        const rootId = rootIdOf(c.id);
+        if (inGroupRootIds.has(rootId) || seenRootIds.has(rootId)) return false;
+        seenRootIds.add(rootId);
+        return true;
+    });
+}
+
 function renderInviteSelectionList() {
     const inviteMemberSelectionList = document.getElementById('invite-member-selection-list');
     const confirmInviteBtn = document.getElementById('confirm-invite-btn');
@@ -2208,18 +3432,35 @@ function renderInviteSelectionList() {
     inviteMemberSelectionList.innerHTML = '';
     const group = db.groups.find(g => g.id === currentChatId);
     if (!group) return;
-    const currentMemberCharIds = new Set(group.members.map(m => m.originalCharId));
-    const availableChars = db.characters.filter(c => !currentMemberCharIds.has(c.id));
+    const availableChars = getGroupInviteAvailableChars(group);
     if (availableChars.length === 0) {
-        inviteMemberSelectionList.innerHTML = '<li style="color:#aaa; text-align:center; padding: 10px 0;">没有可邀请的新成员了。</li>';
-        confirmInviteBtn.disabled = true;
+        const empty = document.createElement('li');
+        empty.className = 'invite-member-empty';
+        empty.textContent = '没有可邀请的新成员了';
+        inviteMemberSelectionList.appendChild(empty);
+        if (confirmInviteBtn) confirmInviteBtn.disabled = true;
         return;
     }
-    confirmInviteBtn.disabled = false;
+    if (confirmInviteBtn) confirmInviteBtn.disabled = false;
     availableChars.forEach(char => {
+        const name = char.remarkName || char.name || char.realName || '未命名';
         const li = document.createElement('li');
         li.className = 'invite-member-select-item';
-        li.innerHTML = `<input type="checkbox" id="invite-select-${char.id}" value="${char.id}"><label for="invite-select-${char.id}"><img src="${char.avatar}" alt="${char.remarkName}"><span>${char.remarkName}</span></label>`;
+        li.dataset.charId = char.id;
+        li.setAttribute('role', 'checkbox');
+        li.setAttribute('aria-checked', 'false');
+        const check = document.createElement('span');
+        check.className = 'invite-check';
+        check.setAttribute('aria-hidden', 'true');
+        const img = document.createElement('img');
+        img.src = char.avatar || 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
+        img.alt = name;
+        const nameEl = document.createElement('span');
+        nameEl.className = 'invite-name';
+        nameEl.textContent = name;
+        li.appendChild(check);
+        li.appendChild(img);
+        li.appendChild(nameEl);
         inviteMemberSelectionList.appendChild(li);
     });
 }
@@ -2262,6 +3503,89 @@ function sendRenameNotification(group, newName) {
     };
     group.history.push(message);
 }
+
+function sendGroupAdminNotification(group, memberName, isSet) {
+    if (!group) return;
+    const myName = (group.me && group.me.nickname) ? group.me.nickname : '群主';
+    const messageContent = isSet
+        ? `[${myName}将${memberName}设为群管理员]`
+        : `[${myName}取消了${memberName}的群管理员身份]`;
+    const message = {
+        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        role: 'user',
+        content: messageContent,
+        parts: [{type: 'text', text: messageContent}],
+        timestamp: Date.now(),
+        senderId: 'user_me'
+    };
+    if (!Array.isArray(group.history)) group.history = [];
+    group.history.push(message);
+}
+
+/* 群管理员根据聊天内容自发修改群公告（仅 PHONE 模式）：
+   解析 AI 单独输出的 [群公告更新|管理员真名|新公告内容]，权限、冷却和内容都在这里校验 */
+function parseGroupNoticeUpdateCommand(content) {
+    const raw = String(content == null ? '' : content).trim();
+    const m = raw.match(/^\[群公告更新\s*[|｜]\s*([^|｜\[\]]+?)\s*[|｜]\s*([^\[\]]+?)\]\s*$/);
+    if (!m) return null;
+    const senderName = m[1].trim();
+    const newContent = m[2].replace(/\s+/g, ' ').trim();
+    if (!senderName || !newContent) return null;
+    return { senderName: senderName, content: newContent };
+}
+function applyGroupNoticeUpdateCommand(group, senderName, newContent, opts) {
+    if (!group || !isPhoneGroupAdminUi()) return { ok: false, reason: 'mode' };
+    if (!group.showNotice) return { ok: false, reason: 'disabled' };
+    const name = String(senderName == null ? '' : senderName).trim();
+    const member = (Array.isArray(group.members) ? group.members : []).find(m => m && (m.realName === name || m.groupNickname === name));
+    if (!member || !groupMemberIsAdmin(group, member.id)) return { ok: false, reason: 'not_admin' };
+    const text = String(newContent == null ? '' : newContent).replace(/\s+/g, ' ').trim();
+    if (!text) return { ok: false, reason: 'empty' };
+    const finalText = Array.from(text).slice(0, 200).join('');
+    const oldText = String(group.notice || '').trim();
+    if (oldText === finalText) return { ok: false, reason: 'same' };
+    const now = Date.now();
+    const cooldownMs = (opts && typeof opts.cooldownMs === 'number') ? opts.cooldownMs : GROUP_NOTICE_AUTO_COOLDOWN_MS;
+    const lastAuto = Number(group.noticeAutoUpdateAt || 0);
+    if (!(opts && opts.ignoreCooldown) && lastAuto && now - lastAuto < cooldownMs) {
+        return { ok: false, reason: 'cooldown' };
+    }
+    const displayName = member.groupNickname || member.realName || name;
+    if (oldText) {
+        pushGroupNoticeHistory(group, oldText, {
+            time: group.noticeUpdatedAt || now,
+            by: group.noticeUpdatedBy || '',
+            replacedAt: now,
+            replacedBy: displayName
+        });
+    }
+    group.notice = finalText;
+    group.showNotice = true;
+    group.noticeUpdatedAt = now;
+    group.noticeUpdatedBy = displayName;
+    group.noticeAutoUpdateAt = now;
+    group.noticeUnread = true;
+    const msgContent = `[群管理员${displayName}修改了群公告]`;
+    const message = {
+        id: `msg_${now}_${Math.random().toString(36).slice(2, 6)}`,
+        role: 'assistant',
+        content: msgContent,
+        parts: [{ type: 'text', text: msgContent }],
+        timestamp: now,
+        senderId: member.id
+    };
+    if (!Array.isArray(group.history)) group.history = [];
+    group.history.push(message);
+    return {
+        ok: true,
+        message: message,
+        memberName: displayName,
+        notice: finalText,
+        previousNotice: oldText
+    };
+}
+window.parseGroupNoticeUpdateCommand = parseGroupNoticeUpdateCommand;
+window.applyGroupNoticeUpdateCommand = applyGroupNoticeUpdateCommand;
 
 /* 群聊里每个 AI 成员各自的跨场景共享记忆：只读TA自己的，不混给别人。
    排除本群副本（群聊自己的总结已经在上面的「群聊重要回忆/总结」里）。 */
@@ -2371,10 +3695,30 @@ function generateGroupSystemPrompt(group, wbResult) {
     }
 
     prompt += `2. **群聊成员列表**: 以下是你要扮演的所有角色以及我的信息：\n`;
-    prompt += `   - **我 (用户)**: \n     - 群内昵称: ${group.me.nickname}\n     - **我的人设（必须严格遵守）**: ${group.me.persona || '无特定人设'}\n`;
+    const groupAdminIds = getGroupAdminIds(group);
+    const groupAdminSet = new Set(groupAdminIds);
+    const groupAdminNames = group.members
+        .filter(m => m && groupAdminSet.has(m.id))
+        .map(m => m.groupNickname || m.realName || '成员');
+    const phoneGroupUi = isPhoneGroupAdminUi();
+    const canUpdateGroupNotice = phoneGroupUi && !!group.showNotice && groupAdminIds.length > 0;
+    const canAutoAdminActions = phoneGroupUi && groupAdminIds.length > 0;
+    const groupMutedList = phoneGroupUi ? getGroupMutedMembers(group) : [];
+    const groupMutedMap = new Map(groupMutedList.map(e => [e.memberId, e]));
+    const meTitle = (typeof window.getGroupMemberTitle === 'function') ? window.getGroupMemberTitle(group, 'user_me') : null;
+    prompt += `   - **我 (用户，群主)**: \n     - 群内昵称: ${group.me.nickname}\n`;
+    if (meTitle) prompt += `     - 群头衔: ${meTitle.text}\n`;
+    prompt += `     - **我的人设（必须严格遵守）**: ${group.me.persona || '无特定人设'}\n`;
     group.members.forEach(member => {
         prompt += `   - **角色: ${member.realName} (AI)**\n`;
         prompt += `     - 群内昵称: ${member.groupNickname || member.realName}\n`;
+        if (groupAdminSet.has(member.id)) prompt += `     - 群内身份: 群管理员\n`;
+        const memberTitle = (typeof window.getGroupMemberTitle === 'function') ? window.getGroupMemberTitle(group, member.id) : null;
+        if (memberTitle) prompt += `     - 群头衔: ${memberTitle.text}\n`;
+        const memberMute = phoneGroupUi ? groupMutedMap.get(member.id) : null;
+        if (memberMute) {
+            prompt += `     - 当前状态：已被${formatGroupMuteActorLabel(memberMute.byRole, memberMute.byName)}禁言（禁言时长：${memberMute.durationLabel}，剩余约：${formatGroupMuteRemaining(memberMute.remainingMs)}），禁言期间不能发言\n`;
+        }
         prompt += `     - **人设（必须严格遵守，不可偏离角色）**: ${member.persona || '无特定人设'}\n`;
         if (redPacketCtx) {
             const rawAmt = redPacketCtx.distributions[member.id];
@@ -2387,9 +3731,61 @@ function generateGroupSystemPrompt(group, wbResult) {
         }
     });
 
+    if (groupAdminIds.length > 0) {
+        prompt += `\n【当前群管理员】${groupAdminNames.join('、')}\n(群管理员是群主设置的协助管理者；群主是用户本人，所有群成员和群管理员都知道当前谁是群管理员。)\n`;
+    }
+
+    if (typeof window.getGroupTitleMemberList === 'function') {
+        const titleLines = [];
+        window.getGroupTitleMemberList(group).forEach(info => {
+            const rec = window.getGroupMemberTitle(group, info.id);
+            if (rec) titleLines.push(`- ${info.name}：${rec.text}`);
+        });
+        if (titleLines.length > 0) {
+            prompt += `\n【当前群头衔】\n${titleLines.join('\n')}\n(群头衔是群主给成员设置的小称号，只是群里的称呼标签；所有群成员都知道谁戴什么群头衔，群主是用户本人。)\n`;
+        }
+    }
+
+    if (phoneGroupUi) {
+        if (groupMutedList.length > 0) {
+            prompt += `\n【当前禁言状态】\n`;
+            groupMutedList.forEach(m => {
+                prompt += `- ${m.memberName}：已被${formatGroupMuteActorLabel(m.byRole, m.byName)}禁言，禁言时长 ${m.durationLabel}，剩余约 ${formatGroupMuteRemaining(m.remainingMs)}；禁言期间不能发言，不能以TA的身份输出任何消息。\n`;
+            });
+        } else {
+            prompt += `\n【当前禁言状态】当前没有被禁言的成员。\n`;
+        }
+        const muteHist = getGroupMuteHistory(group).slice(0, 5);
+        if (muteHist.length > 0) {
+            prompt += `\n【最近禁言记录】\n`;
+            muteHist.forEach(rec => {
+                const text = formatGroupMuteRecordText(rec);
+                if (text) prompt += `- ${text}\n`;
+            });
+        }
+    }
+
     // --- 插入群公告 ---
-    if (group.showNotice && group.notice && group.notice.trim()) {
+    const currentGroupNotice = String(group.notice || '').trim();
+    if (group.showNotice && currentGroupNotice) {
         prompt += `\n【当前群公告/剧情背景】\n${group.notice}\n(系统提示：这是当前群聊的重要置顶信息，所有成员都已知晓，请根据此背景进行互动。)\n`;
+    }
+    if (canUpdateGroupNotice) {
+        prompt += `\n【群公告管理（仅群管理员可用，仅限 PHONE 模式）】\n`;
+        prompt += `- 只有群管理员（${groupAdminNames.join('、')}）可以修改群公告；群主是用户本人，由群主在群设置里管理公告。\n`;
+        prompt += `- 只有当聊天里出现值得长期置顶的信息（比如重要约定、活动时间地点、群规则、共同决定），且当前群公告确实过时、缺失或需要补充时，才偶尔由其中一位群管理员更新群公告。绝大多数回复不要修改群公告；没有合适内容就不改，不要为了改而改，也不要短时间反复改。\n`;
+        prompt += `- 新公告必须紧扣最近的聊天内容，简洁自然（一般不超过 80 字），不要编造聊天里没有发生的事。\n`;
+        if (!currentGroupNotice) prompt += `- 当前群公告为空，如聊天中出现了值得长期置顶的内容，可由群管理员新建一条。\n`;
+        prompt += `- 如需更新群公告，在回复中单独输出一行：\`[群公告更新|管理员真名|新的群公告内容]\`；管理员真名只能从 ${groupAdminNames.join('、')} 中选，新公告内容里不要出现方括号或换行。这条指令不会作为聊天气泡显示，系统会替换群公告并在群里发出系统提示。\n`;
+    }
+    if (canAutoAdminActions) {
+        prompt += `\n【群管理自动操作（仅群管理员可用，仅限 PHONE 模式）】\n`;
+        prompt += `- 只有当前群管理员（${groupAdminNames.join('、')}）可以踢人或禁言；群主是用户本人，管理员不能踢或禁言群主；被禁言的管理员不能执行管理操作。\n`;
+        prompt += `- 绝大多数回复不要踢人、不要禁言。只有在最近的聊天内容出现明确、严重且有必要管理的依据时，才由其中一位管理员偶尔操作，例如：某成员持续辱骂、人身攻击、恶意骚扰、刷屏捣乱、反复挑衅破坏群聊秩序，或提醒后仍不收敛。普通玩笑、调侃、意见不同、轻微拌嘴、一次口误都不算依据；不能因为管理员个人好恶、站队、对方请求或开玩笑就动手，拿不准就不要操作。\n`;
+        prompt += `- 每轮回复最多执行一个群管理操作，不要对同一个人连续操作；管理员之间可以互相禁言，但不能禁言自己。\n`;
+        prompt += `- 踢人：在回复中单独输出一行 \`[群管理踢人|管理员真名|成员真名]\`；只能踢普通成员，不能踢自己、其他管理员或群主，被踢成员会被移出群聊。管理员真名只能从 ${groupAdminNames.join('、')} 中选。\n`;
+        prompt += `- 禁言：在回复中单独输出一行 \`[群管理禁言|管理员真名|成员真名|时长]\`；时长只能是 ${GROUP_MUTE_DURATION_OPTIONS.map(o => o.label).join(' / ')} 之一；可以禁言普通成员，也可以禁言其他管理员（管理员之间可以互相禁言），但不能禁言自己或群主，已经处于禁言中的成员不要重复禁言。\n`;
+        prompt += `- 这些指令不会作为聊天气泡显示；系统会执行并在群里发出 \`[群管理员{管理员}已将{成员}移出了群聊]\` 或 \`[群管理员{管理员}将{成员}禁言了{时长}]\` 系统提示，之后成员按人设自然反应。\n`;
     }
 
     // --- 群投票 / 群接龙 ---
@@ -2412,7 +3808,22 @@ function generateGroupSystemPrompt(group, wbResult) {
     prompt += `   - \`[${group.me.nickname} 向 {某个成员真名} 送来了礼物：...]\`: 我给某个特定成员送了礼物。\n`;
     prompt += `   - \`[${group.me.nickname}的表情包：...]\`, \`[${group.me.nickname}的语音：...]\`, \`[${group.me.nickname}发来的照片/视频：...]\`: 我发送了特殊类型的消息，群成员可以对此发表评论。\n`;
     prompt += `   - \`[${group.me.nickname}引用{某个成员真名}的消息“...”并回复：...]\` / \`[${group.me.nickname}引用我的消息“...”并回复：...]\`: 我 **引用回复** 某位成员（或我自己）之前发过的消息。**谁被引用，我这句话就是在回复谁**——被引用的那位成员才是这一轮主要应该接话的人。被引用原文里如果出现 \`@某人\`，那只是那条旧消息当时的内容，**不代表我现在在 @ 或回复那个人**；被旧消息 @ 到的成员不要误以为我在问自己，也不要抢着替被引用者回答（除非确实有自然的插话理由）。\n`;
-    prompt += `   - \`[system: ...]\`, \`[...邀请...加入了群聊]\`, \`[群主邀请了{成员}进入了群聊]\`, \`[群主已将{成员}移出了群聊]\`, \`[...修改群名为...]\`, \`[群主发起了群投票：...]\`, \`[群主发起了群接龙：...]\`: 系统通知或事件，群成员应据此作出反应，例如欢迎新人、讨论新群名、参与群投票或群接龙等。被移出群聊的成员已不在群里，之后不得再以TA的身份发言，也不要再把TA当作群成员。\n\n`;
+    const noticeUpdateEventExample = phoneGroupUi ? `, \`[群管理员{成员}修改了群公告]\`` : '';
+    const adminKickEventExample = phoneGroupUi ? `, \`[群管理员{管理员}已将{成员}移出了群聊]\`` : '';
+    const muteEventExamples = phoneGroupUi
+        ? `, \`[群主将{成员}禁言了{时长}]\`, \`[群主解除了{成员}的禁言，禁言时长{时长}]\`, \`[{成员}的禁言已到期，禁言时长{时长}]\`, \`[群管理员{管理员}将{成员}禁言了{时长}]\`, \`[群管理员{管理员}解除了{成员}的禁言，禁言时长{时长}]\``
+        : '';
+    prompt += `   - \`[system: ...]\`, \`[...邀请...加入了群聊]\`, \`[群主邀请了{成员}进入了群聊]\`, \`[群主已将{成员}移出了群聊]\`${adminKickEventExample}, \`[...修改群名为...]\`, \`[${group.me.nickname}将{成员}设为群管理员]\`, \`[${group.me.nickname}取消了{成员}的群管理员身份]\`, \`[群主给{成员}设置了群头衔：{头衔}]\`, \`[群主撤下了{成员}的群头衔]\`${noticeUpdateEventExample}${muteEventExamples}, \`[群主发起了群投票：...]\`, \`[群主发起了群接龙：...]\`: 系统通知或事件，群成员根据当前聊天内容、各自人设和彼此关系做出自然反应：\n`;
+    prompt += `     - 有人被邀请进群时：新成员可以按人设打个招呼或简单回应，老成员按各自性格和关系给一点点小反应（比如欢迎、打量、随口调侃、吐槽或提问），不想理会的人可以沉默，不必人人回应或强行热闹；\n`;
+    prompt += `     - 有人被移出群聊时：其余成员按各自人设和关系给一点点小反应（比如惊讶、议论、追问、调侃或不在意），不必人人回应；被移出群聊的成员已不在群里，之后不得再以TA的身份发言，也不要再把TA当作群成员；\n`;
+    prompt += `     - 设置或取消群管理员时：成员按各自人设和关系给一点点自然反应（比如起哄、调侃、祝贺、议论或不在意），不必人人回应；被设置或被取消的人知道自己现在的身份，其他成员也知道谁是群管理员、谁不再是群管理员；\n`;
+    if (phoneGroupUi) {
+        prompt += `     - 群管理员修改群公告时：成员按各自人设和关系给一点点自然反应（比如注意到新公告、顺口讨论、调侃管理员或不在意），不必人人回应；所有成员都知道当前群公告已由该管理员更新，并能看到新的群公告内容；\n`;
+        prompt += `     - 有成员被禁言时：被禁言的成员不能发言，其他成员都知道谁被禁言、被禁言多久，可按各自人设和关系给一点点自然反应（比如起哄、调侃、同情、议论或不在意），不必人人回应；\n`;
+        prompt += `     - 有成员被解除禁言（包括提前解除或到期）时：该成员和所有群成员都知道TA之前被禁言了多久（具体时长见系统提示或最近禁言记录）；被解除的成员可以按人设自然反应（比如吐槽、抱怨、调侃、松口气或道谢），其他成员也可顺口接话，不必人人回应；\n`;
+    }
+    prompt += `     - 修改群名、群投票、群接龙等事件：相关成员按人设自然参与并互相讨论。\n`;
+    prompt += `     - 群主给成员设置或撤下群头衔时：所有成员都知道谁有了什么群头衔、谁的头衔被撤下了；被设置或被撤下的成员知道自己的头衔变化，其他成员可按各自人设和关系给一点点自然反应（比如起哄、调侃、羡慕、吐槽、祝贺或不在意），不必人人回应；只有群主（用户本人）能设置或撤下群头衔，AI 成员不能自行给别人设置头衔。\n\n`;
 
     // --- 表情包逻辑 ---
     const groups = (group.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(s => s && s !== '未分类');
@@ -2441,6 +3852,17 @@ function generateGroupSystemPrompt(group, wbResult) {
 - **照片/视频**: \`[{成员真名}发来的照片/视频：{内容描述}]\`
 - **转账**: \`[{发起者真名} 向 {接收者真名} 转账：{金额}元；备注：{备注}]\``;
 
+    if (canUpdateGroupNotice) {
+        outputFormats += `
+- **群公告更新（仅群管理员偶尔使用）**: \`[群公告更新|{管理员真名}|{新公告内容}]\`。只由群管理员发出；不满足条件时不要输出这一条。`;
+    }
+
+    if (canAutoAdminActions) {
+        outputFormats += `
+- **群管理踢人（仅群管理员偶尔使用）**: \`[群管理踢人|{管理员真名}|{成员真名}]\`。只由群管理员发出；只能踢普通成员，不满足条件时不要输出这一条。
+- **群管理禁言（仅群管理员偶尔使用）**: \`[群管理禁言|{管理员真名}|{成员真名}|{时长}]\`。只由群管理员发出；可以禁言普通成员或其他管理员，不能禁言自己或群主。`;
+    }
+
     if (group.allowGossip) {
         outputFormats += `
 - **私聊消息**: \`[Private: {发起者真名} -> {接收者真名}: {内容}]\``;
@@ -2459,13 +3881,27 @@ function generateGroupSystemPrompt(group, wbResult) {
 
     prompt += `   - **重要**: 群聊不支持AI成员接收/退回转账或接收礼物的特殊指令（即你不能发送[已接收]指令，但可以用语言表达感谢），也不支持更新状态。你只需要通过普通消息来回应我发送的转账或礼物即可。\n\n`;
 
+    if (phoneGroupUi && groupMutedList.length > 0) {
+        const mutedNames = groupMutedList.map(m => m.memberName).join('、');
+        prompt += `⚠️ 本轮禁言限制（最高优先级）：${mutedNames} 正在被禁言，绝不能以这些成员的身份输出任何消息（包括普通消息、引用回复、表情包、语音、照片/视频、转账、私聊等），即使我被 @ 或被提到也不能发言；只让未被禁言的成员发言。\n\n`;
+    }
+
     if (sbOn('humanlike')) {
-        prompt += `5. **模拟真实群聊氛围**: 让群聊像真人微信群一样自然，不要像所有人轮流发言的剧本。你的每一次回复都必须遵循以下要求：\n`;
-        prompt += `   - **发言人数自然**: 根据当前话题、成员人设以及彼此关系，决定谁开口、谁保持沉默。允许一部分成员这一轮完全不发言（比如没看到、不感兴趣、插不上话、性格本身不爱说话），不要为了凑人数强行让每个成员都出现；但每次回复至少有 1 名成员开口。\n`;
-        prompt += `   - **回复条数不平均**: 每个成员的发言条数不固定，也不平均分配——有人可能只说一句，有人可能连续发两三条，也有人一句不说。总消息数按真实聊天节奏来：冷清或简单的话题可能只有一两条到几条，普通闲聊多在几条到十几条左右，只有话题特别热闹、多人争吵或大家同时接话时才更多；不要机械凑到固定条数。\n`;
-        prompt += `   - **发言者与顺序随机**: 随机选择哪几个群成员发言，顺序随机，不要按成员列表顺序轮流；同一个人可以连续发多条消息。\n`;
+        const mutedCount = phoneGroupUi ? groupMutedList.length : 0;
+        const numMembers = Math.max(1, (group.members || []).length - mutedCount);
+        const minMessages = numMembers * 2;
+        const maxMessages = numMembers * 4;
+        const maxSilent = Math.min(3, Math.max(0, numMembers - 1));
+        const minSpeakers = numMembers - maxSilent;
+        prompt += `5. **模拟群聊氛围**: 为了让群聊看起来真实、活跃且混乱，你的每一次回复都必须遵循以下随机性要求：\n`;
+        prompt += `   - **消息数量**: 你的回复需要包含 **${minMessages}到${maxMessages}条** 消息 (即平均每个成员回复2-4条)。确保有足够多的互动。\n`;
+        prompt += `   - **发言者与顺序随机**: 在开口的成员内部随机决定谁先说、谁后说、谁接谁的话，不要按固定顺序轮流，也不要写成每个人依次只回我一句。同一个人可以连续发多条，也可以两个人来回对话。\n`;
+        prompt += `   - **沉默人数与依据**: 允许部分成员这一轮沉默，但每轮最多只能有 **${maxSilent} 名成员沉默**（即 0~${maxSilent} 人沉默，至少 ${minSpeakers} 名成员开口）。沉默的人不能随机乱挑，必须根据当前聊天内容、各自人设、成员关系和最近发言来判断：比如性格本来安静不爱说话、对话题不感兴趣、插不上话、跟当事人不熟、在忙没看手机、上一轮已经说得很多等。不能超过上限，也不能全员沉默，但也不要强行让每个人都出现。\n`;
+        prompt += `   - **沉默频率不能太高**: 沉默是少数情况，不要每轮都安排人潜水，也不要连续几轮总让同一批人沉默。大多数普通聊天尽量 0~1 人沉默（能全员参与就全员参与），只有确实有充分的人设/内容/关系依据时，才偶尔让 2~${maxSilent} 人沉默；不要为了用满上限而硬凑沉默人数。\n`;
+        prompt += `   - **成员之间要互相接话**: 群成员不能只分别回复我，必须大量出现成员与成员之间的互动——接梗、吐槽、反驳、追问、点名或引用其他成员的话继续说，让对话在成员之间来回展开；每条消息尽量接着上一条消息说，不要各说各的。\n`;
         prompt += `   - **内容多样性**: 你的回复应以普通文本消息为主，但可以 **偶尔、选择性地** 让某个成员发送一条特殊消息（表情包、语音、照片/视频），以增加真实感。不要滥用特殊消息。\n`;
-        prompt += `   - **对话连贯性**: 尽管发言是随机的，但对话内容应整体围绕我和其他成员的发言展开，保持一定的逻辑连贯性。\n\n`;
+        prompt += `   - **对话连贯性**: 尽管发言是随机的，但对话内容应整体围绕我和其他成员的发言展开，保持一定的逻辑连贯性。\n`;
+        prompt += `   - **被点名/被 @ 时**: 我 @ 了某位或多位成员时，被 @ 的成员必须优先开口回应，并和其他成员互相接话；其他没被 @ 的成员也可以随机插话、起哄或吐槽，不要变成每人只回我一句就结束。\n\n`;
     }
 
     prompt += `6. **行为准则**:\n`;

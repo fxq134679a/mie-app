@@ -38,7 +38,12 @@
         || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
     /* 真灵动岛可用 = 任一桥存在 */
-    const REAL_ISLAND = CAP_PLUGIN || OCTO_ISLAND;
+    const NATIVE_AVAILABLE = CAP_PLUGIN || OCTO_ISLAND;
+    /* IPA 里也统一走网页刘海胶囊：原生 Live Activity 受系统实时活动权限/机型影响，
+       经常出现“开关打开了但屏幕上完全没反应”，而且原生岛不认美化 App 里的
+       蟹位置 / 状态文字 / 长短 / 大小设置。网页胶囊在浏览器和 IPA 里表现完全一致。 */
+    const USE_NATIVE_ISLAND = false;
+    const REAL_ISLAND = USE_NATIVE_ISLAND && NATIVE_AVAILABLE;
 
     /* 真机 Live Activity 的键是状态表里的短名（fish/care/...），主题色跟岛上样机一致 */
     const NATIVE_KEY = { 'il:fish': 'fish', 'il:care': 'care', 'il:letter': 'letter', 'il:window': 'window', 'il:travel': 'travel', 'il:food': 'food' };
@@ -417,11 +422,10 @@
     }
     function syncCfgUI() {
         const cfg = getCfg();
-        /* 面板显隐：有真灵动岛时隐藏聊天设置里的刘海假岛设置；美化页的假岛面板只在非真岛时渲染，且由 AIslandUI 自己管显隐 */
+        /* 面板显隐：有原生真岛时隐藏聊天设置里的刘海假岛设置；美化页面板始终渲染，由 AIslandUI 管显隐 */
         document.querySelectorAll('#chat-settings-screen .island-settings-group .island-cfg').forEach((el) => {
             el.style.display = REAL_ISLAND ? 'none' : '';
         });
-        if (REAL_ISLAND) return;
         document.querySelectorAll('.island-cfg-seg').forEach((seg) => {
             const val = seg.dataset.kind === 'crab' ? cfg.crabSide : cfg.textSide;
             seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.side === val));
@@ -455,6 +459,8 @@
     const bootSync = () => { try { syncCfgUI(); } catch (e) { /* ignore */ } };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootSync);
     else bootSync();
+    /* 旧版 IPA 可能留下未结束的原生实时活动：统一改网页胶囊后顺手收掉 */
+    if (NATIVE_AVAILABLE) { try { nativeStop(); } catch (e) { /* ignore */ } }
     if (REAL_ISLAND) {
         /* 真机开机：开关是开着的就把上次的蟹重新放回灵动岛 */
         const bootNative = () => {

@@ -141,6 +141,9 @@
             return { who: 'sys', text: m[1] + '已将' + m[2] + '移出了群聊' };
         if ((m = raw.match(/\[(.*?)修改群名为[：:](.*?)\]/)))
             return { who: 'sys', text: m[1] + '修改群名为“' + m[2] + '”' };
+        // 群头衔仅 PHONE/普通模式使用，A 模式不展示这类历史事件
+        if (/^\[群主给[^\]]+?设置了群头衔[：:][^\]]+?\]\s*$/.test(raw) || /^\[群主撤下了[^\]]+?的群头衔\]\s*$/.test(raw))
+            return { who: 'hide', text: '' };
         if ((m = raw.match(/\[(.*?)\s*更新状态为\s*[：:]\s*(.*?)\]/))) {
             const stVal = (chat && typeof parseChatStatusUpdate === 'function') ? parseChatStatusUpdate(raw, chat) : '';
             if (chat && stVal) chat.status = stVal;

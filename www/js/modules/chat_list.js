@@ -503,8 +503,8 @@ window.MieChatWindow = {
 };
 
 // ===== 聊天列表增量渲染缓存（只更新有变化的行，历史摘要按新增消息增量计算）=====
-const _MIE_CHAT_INVISIBLE_RE_SHOW = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
-const _MIE_CHAT_INVISIBLE_RE_HIDE = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
+const _MIE_CHAT_INVISIBLE_RE_SHOW = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[.*?将.*?设为群管理员\]|\[.*?取消了.*?的群管理员身份\]|\[群管理员.*?修改了群公告\]|\[(?:群主|群管理员.*?)将.*?禁言了[^\]]+\]|\[(?:群主|群管理员.*?)解除了.*?的禁言，禁言时长[^\]]+\]|\[.*?的禁言已到期，禁言时长[^\]]+\]|\[system-display:.*?\]/;
+const _MIE_CHAT_INVISIBLE_RE_HIDE = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[.*?将.*?设为群管理员\]|\[.*?取消了.*?的群管理员身份\]|\[群管理员.*?修改了群公告\]|\[(?:群主|群管理员.*?)将.*?禁言了[^\]]+\]|\[(?:群主|群管理员.*?)解除了.*?的禁言，禁言时长[^\]]+\]|\[.*?的禁言已到期，禁言时长[^\]]+\]|\[system-display:.*?\]/;
 const _MIE_CHAT_URL_RE = /^(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg)|data:image\/[a-z]+;base64,)/i;
 const _MIE_CHAT_IMAGE_RECOG_RE = /\[.*?发来了一张图片：\]/;
 const _MIE_CHAT_VOICE_RE = /\[.*?的语音：.*?\]/;
@@ -692,6 +692,12 @@ function _mieBuildChatPreviewText(chat, summary) {
         const inviteEnterRegex = /\[.*?邀请了.*?进入了群聊\]/;
         const kickRegex = /\[.*?已将.*?移出了群聊\]/;
         const renameRegex = /\[.*?修改群名为：.*?\]/;
+        const adminSetRegex = /\[.*?将.*?设为群管理员\]/;
+        const adminCancelRegex = /\[.*?取消了.*?的群管理员身份\]/;
+        const noticeUpdateRegex = /\[群管理员.*?修改了群公告\]/;
+        const groupMuteRegex = /\[(?:群主|群管理员.*?)将.*?禁言了[^\]]+\]/;
+        const groupUnmuteRegex = /\[(?:群主|群管理员.*?)解除了.*?的禁言，禁言时长[^\]]+\]/;
+        const groupMuteExpireRegex = /\[.*?的禁言已到期，禁言时长[^\]]+\]/;
         const timeSkipRegex = /\[system-display:([\s\S]+?)\]/;
         const timeSkipMatch = lastEverMsg.content.match(timeSkipRegex);
         if (timeSkipMatch) {
@@ -699,7 +705,19 @@ function _mieBuildChatPreviewText(chat, summary) {
         } else if (inviteRegex.test(lastEverMsg.content) || inviteEnterRegex.test(lastEverMsg.content)) {
             lastMessageText = '新成员加入了群聊';
         } else if (kickRegex.test(lastEverMsg.content)) {
-            lastMessageText = '群主将成员移出了群聊';
+            lastMessageText = /^\[群管理员/.test(lastEverMsg.content) ? '群管理员将成员移出了群聊' : '群主将成员移出了群聊';
+        } else if (adminSetRegex.test(lastEverMsg.content)) {
+            lastMessageText = '成员已设为群管理员';
+        } else if (adminCancelRegex.test(lastEverMsg.content)) {
+            lastMessageText = '成员已取消群管理员';
+        } else if (noticeUpdateRegex.test(lastEverMsg.content)) {
+            lastMessageText = '群管理员修改了群公告';
+        } else if (groupMuteRegex.test(lastEverMsg.content)) {
+            lastMessageText = '成员已被禁言';
+        } else if (groupUnmuteRegex.test(lastEverMsg.content)) {
+            lastMessageText = '成员已解除禁言';
+        } else if (groupMuteExpireRegex.test(lastEverMsg.content)) {
+            lastMessageText = '成员禁言已到期';
         } else if (renameRegex.test(lastEverMsg.content)) {
             lastMessageText = '群聊名称已修改';
         } else {

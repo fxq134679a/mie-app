@@ -219,6 +219,14 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
         /\[.*?邀请了.*?进入了群聊\]/.source,
         /\[.*?已将.*?移出了群聊\]/.source,
         /\[.*?修改群名为：.*?\]/.source,
+        /\[.*?将.*?设为群管理员\]/.source,
+        /\[.*?取消了.*?的群管理员身份\]/.source,
+        /\[群主给.*?设置了群头衔[：:].*?\]/.source,
+        /\[群主撤下了.*?的群头衔\]/.source,
+        /\[群管理员.*?修改了群公告\]/.source,
+        /\[(?:群主|群管理员.*?)将.*?禁言了[^\]]+\]/.source,
+        /\[(?:群主|群管理员.*?)解除了.*?的禁言，禁言时长[^\]]+\]/.source,
+        /\[.*?的禁言已到期，禁言时长[^\]]+\]/.source,
         chat.showStatusUpdateMsg ? null : /\[system-display:.*?\]/.source,
         /\[.*?同意了.*?的代付请求\]/.source,
         /\[.*?拒绝了.*?的代付请求\]/.source,
@@ -231,7 +239,7 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
         foreignMomentRegex.source
     ].filter(Boolean);
     const invisibleRegex = new RegExp(_invisibleParts.join('|'));
-    const isSystemMsgRegex = /\[system:.*?\]|\[system-display:.*?\]/;
+    const isSystemMsgRegex = /\[system:.*?\]|\[system-display:.*?\]|\[群主给.*?设置了群头衔[：:].*?\]|\[群主撤下了.*?的群头衔\]/;
     let prevVisibleMsg = null;
 
     messagesToRender.forEach((msg, index) => {
@@ -746,7 +754,13 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             if (senderNickname) {
                 const nicknameDiv = document.createElement('div');
                 nicknameDiv.className = 'group-nickname';
-                nicknameDiv.textContent = senderNickname;
+                const titleBadge = (typeof window.createGroupTitleBadgeElement === 'function')
+                    ? window.createGroupTitleBadgeElement(chat, senderId, message) : null;
+                if (titleBadge) nicknameDiv.appendChild(titleBadge);
+                const nicknameText = document.createElement('span');
+                nicknameText.className = 'group-nickname-text';
+                nicknameText.textContent = senderNickname;
+                nicknameDiv.appendChild(nicknameText);
                 contentContainer.appendChild(nicknameDiv);
             }
             
@@ -805,6 +819,14 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     const inviteEnterRegex = /\[(.*?)邀请了(.*?)进入了群聊\]/;
     const kickRegex = /\[(.*?)已将(.*?)移出了群聊\]/;
     const renameRegex = /\[(.*?)修改群名为[：:](.*?)\]/;
+    const adminSetRegex = /\[(.*?)将(.*?)设为群管理员\]/;
+    const adminCancelRegex = /\[(.*?)取消了(.*?)的群管理员身份\]/;
+    const titleSetRegex = /^\[群主给(.+?)设置了群头衔[：:](.+?)\]$/;
+    const titleRevokeRegex = /^\[群主撤下了(.+?)的群头衔\]$/;
+    const noticeUpdateRegex = /^\[群管理员(.*?)修改了群公告\]$/;
+    const groupMuteRegex = /^\[(群主|群管理员.+?)将(.+?)禁言了([^\]]+)\]$/;
+    const groupUnmuteRegex = /^\[(群主|群管理员.+?)解除了(.+?)的禁言，禁言时长([^\]]+)\]$/;
+    const groupMuteExpireRegex = /^\[(.+?)的禁言已到期，禁言时长([^\]]+)\]$/;
     const updateStatusRegex = /\[(.*?)\s*更新状态为\s*[：:]\s*(.*?)\]/;
     const callInviteRegex = /\[(.*?)向(.*?)发起了(视频|语音)通话\]/;
     const callRejectRegex = /\[(.*?)拒绝了(.*?)的(视频|语音)通话\]/;
@@ -814,6 +836,14 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     const inviteEnterMatch = content.match(inviteEnterRegex);
     const kickMatch = content.match(kickRegex);
     const renameMatch = content.match(renameRegex);
+    const adminSetMatch = content.match(adminSetRegex);
+    const adminCancelMatch = content.match(adminCancelRegex);
+    const titleSetMatch = content.match(titleSetRegex);
+    const titleRevokeMatch = content.match(titleRevokeRegex);
+    const noticeUpdateMatch = content.match(noticeUpdateRegex);
+    const groupMuteMatch = content.match(groupMuteRegex);
+    const groupUnmuteMatch = content.match(groupUnmuteRegex);
+    const groupMuteExpireMatch = content.match(groupMuteExpireRegex);
     const updateStatusMatch = content.match(updateStatusRegex);
     const callInviteMatch = content.match(callInviteRegex);
     const callRejectMatch = content.match(callRejectRegex);
@@ -902,7 +932,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         return wrapper;
     }
     // 【新增】 && !isThinking —— 只有当不是思考过程时，才允许渲染成系统通知气泡
-    if ((timeSkipMatch || inviteMatch || inviteEnterMatch || kickMatch || renameMatch || (updateStatusMatch && chat.showStatusUpdateMsg) || callInviteMatch || callRejectMatch) && !isThinking) {
+    if ((timeSkipMatch || inviteMatch || inviteEnterMatch || kickMatch || renameMatch || adminSetMatch || adminCancelMatch || titleSetMatch || titleRevokeMatch || noticeUpdateMatch || groupMuteMatch || groupUnmuteMatch || groupMuteExpireMatch || (updateStatusMatch && chat.showStatusUpdateMsg) || callInviteMatch || callRejectMatch) && !isThinking) {
         wrapper.className = 'message-wrapper system-notification';
         if (message.isContextDisabled) wrapper.classList.add('context-disabled');
         let bubbleText = '';
@@ -911,10 +941,22 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         if (inviteEnterMatch) bubbleText = `${inviteEnterMatch[1]}邀请了${inviteEnterMatch[2]}进入了群聊`;
         if (kickMatch) bubbleText = `${kickMatch[1]}已将${kickMatch[2]}移出了群聊`;
         if (renameMatch) bubbleText = `${renameMatch[1]}修改群名为“${renameMatch[2]}”`;
+        if (adminSetMatch) bubbleText = `${adminSetMatch[1]}将${adminSetMatch[2]}设为群管理员`;
+        if (adminCancelMatch) bubbleText = `${adminCancelMatch[1]}取消了${adminCancelMatch[2]}的群管理员身份`;
+        if (titleSetMatch) bubbleText = `群主给${titleSetMatch[1]}设置了群头衔“${titleSetMatch[2]}”`;
+        if (titleRevokeMatch) bubbleText = `群主撤下了${titleRevokeMatch[1]}的群头衔`;
+        if (noticeUpdateMatch) bubbleText = `群管理员${noticeUpdateMatch[1]}修改了群公告`;
+        if (groupMuteMatch) bubbleText = `${groupMuteMatch[1]}将${groupMuteMatch[2]}禁言了${groupMuteMatch[3]}`;
+        if (groupUnmuteMatch) bubbleText = `${groupUnmuteMatch[1]}解除了${groupUnmuteMatch[2]}的禁言（禁言时长：${groupUnmuteMatch[3]}）`;
+        if (groupMuteExpireMatch) bubbleText = `${groupMuteExpireMatch[1]}的禁言已到期（禁言时长：${groupMuteExpireMatch[2]}）`;
         if (updateStatusMatch) bubbleText = `${String(updateStatusMatch[1]).trim()} 更新状态为：${String(updateStatusMatch[2]).trim()}`;
         if (callInviteMatch) bubbleText = `${callInviteMatch[1]}向${callInviteMatch[2]}发起了${callInviteMatch[3]}通话`;
         if (callRejectMatch) bubbleText = `${callRejectMatch[1]}拒绝了${callRejectMatch[2]}的${callRejectMatch[3]}通话`;
-        wrapper.innerHTML = `<div class="system-notification-bubble">${bubbleText}</div>`;
+        wrapper.innerHTML = '';
+        const bubbleEl = document.createElement('div');
+        bubbleEl.className = 'system-notification-bubble';
+        bubbleEl.textContent = bubbleText;
+        wrapper.appendChild(bubbleEl);
         return wrapper;
     }
 
@@ -1831,7 +1873,10 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             bubbleElement.style.color = bubbleTheme.text;
         }
     }
-    const nicknameHTML = (currentChatType === 'group' && !isSent && senderNickname) ? `<div class="group-nickname">${senderNickname}</div>` : '';
+    const groupNickBadge = (currentChatType === 'group' && !isSent && senderNickname && typeof window.getGroupTitleBadgeHtml === 'function')
+        ? window.getGroupTitleBadgeHtml(chat, senderId, message) : '';
+    const nicknameHTML = (currentChatType === 'group' && !isSent && senderNickname)
+        ? `<div class="group-nickname">${groupNickBadge}<span class="group-nickname-text">${senderNickname}</span></div>` : '';
 
     // Time Stamp Logic
     const timeSpan = document.createElement('span');
@@ -2313,6 +2358,10 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 invisibleRegex = new RegExp([
                     /\[system:.*?\]/.source,
                     /\[system-display:.*?\]/.source,
+                    /\[群管理员.*?修改了群公告\]/.source,
+        /\[(?:群主|群管理员.*?)将.*?禁言了[^\]]+\]/.source,
+        /\[(?:群主|群管理员.*?)解除了.*?的禁言，禁言时长[^\]]+\]/.source,
+        /\[.*?的禁言已到期，禁言时长[^\]]+\]/.source,
                     /\[.*?已接收礼物\]/.source,
                     /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
                     /\[.*?同意了.*?的代付请求\]/.source,
@@ -2329,6 +2378,10 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 invisibleRegex = new RegExp([
                     /\[system:.*?\]/.source,
                     /\[system-display:.*?\]/.source,
+                    /\[群管理员.*?修改了群公告\]/.source,
+        /\[(?:群主|群管理员.*?)将.*?禁言了[^\]]+\]/.source,
+        /\[(?:群主|群管理员.*?)解除了.*?的禁言，禁言时长[^\]]+\]/.source,
+        /\[.*?的禁言已到期，禁言时长[^\]]+\]/.source,
                     /\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]/.source,
                     /\[.*?已接收礼物\]/.source,
                     /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
@@ -2642,6 +2695,14 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     /\[.*?邀请了.*?进入了群聊\]/.source,
                     /\[.*?已将.*?移出了群聊\]/.source,
                     /\[.*?修改群名为：.*?\]/.source,
+        /\[.*?将.*?设为群管理员\]/.source,
+        /\[.*?取消了.*?的群管理员身份\]/.source,
+        /\[群主给.*?设置了群头衔[：:].*?\]/.source,
+        /\[群主撤下了.*?的群头衔\]/.source,
+        /\[群管理员.*?修改了群公告\]/.source,
+        /\[(?:群主|群管理员.*?)将.*?禁言了[^\]]+\]/.source,
+        /\[(?:群主|群管理员.*?)解除了.*?的禁言，禁言时长[^\]]+\]/.source,
+        /\[.*?的禁言已到期，禁言时长[^\]]+\]/.source,
                     /\[system-display:.*?\]/.source,
                     /\[.*?拒绝了.*?的(?:视频|语音)通话\]/.source,
                     /<thinking>[\s\S]*?<\/thinking>/.source,
@@ -2663,6 +2724,14 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     /\[.*?邀请了.*?进入了群聊\]/.source,
                     /\[.*?已将.*?移出了群聊\]/.source,
                     /\[.*?修改群名为：.*?\]/.source,
+        /\[.*?将.*?设为群管理员\]/.source,
+        /\[.*?取消了.*?的群管理员身份\]/.source,
+        /\[群主给.*?设置了群头衔[：:].*?\]/.source,
+        /\[群主撤下了.*?的群头衔\]/.source,
+        /\[群管理员.*?修改了群公告\]/.source,
+        /\[(?:群主|群管理员.*?)将.*?禁言了[^\]]+\]/.source,
+        /\[(?:群主|群管理员.*?)解除了.*?的禁言，禁言时长[^\]]+\]/.source,
+        /\[.*?的禁言已到期，禁言时长[^\]]+\]/.source,
                     /\[system-display:.*?\]/.source,
                     /\[.*?拒绝了.*?的(?:视频|语音)通话\]/.source,
                     /<thinking>[\s\S]*?<\/thinking>/.source,
@@ -2672,7 +2741,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     momentsRegexSource
                 ].join('|'));
             }
-            const isSystemMsg = /\[system:.*?\]|\[system-display:.*?\]/.test(message.content);
+            const isSystemMsg = /\[system:.*?\]|\[system-display:.*?\]|\[群主给.*?设置了群头衔[：:].*?\]|\[群主撤下了.*?的群头衔\]/.test(message.content);
 
             if (!isSystemMsg && character.history.length > 1) {
                 let prevMsg = null;
@@ -2758,6 +2827,14 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     /\[.*?邀请了.*?进入了群聊\]/.source,
                     /\[.*?已将.*?移出了群聊\]/.source,
                 /\[.*?修改群名为：.*?\]/.source,
+        /\[.*?将.*?设为群管理员\]/.source,
+        /\[.*?取消了.*?的群管理员身份\]/.source,
+        /\[群主给.*?设置了群头衔[：:].*?\]/.source,
+        /\[群主撤下了.*?的群头衔\]/.source,
+        /\[群管理员.*?修改了群公告\]/.source,
+        /\[(?:群主|群管理员.*?)将.*?禁言了[^\]]+\]/.source,
+        /\[(?:群主|群管理员.*?)解除了.*?的禁言，禁言时长[^\]]+\]/.source,
+        /\[.*?的禁言已到期，禁言时长[^\]]+\]/.source,
                 /\[system-display:.*?\]/.source,
                 /\[.*?拒绝了.*?的(?:视频|语音)通话\]/.source,
                 /<thinking>[\s\S]*?<\/thinking>/.source,
@@ -2777,6 +2854,14 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     /\[.*?邀请了.*?进入了群聊\]/.source,
                     /\[.*?已将.*?移出了群聊\]/.source,
                 /\[.*?修改群名为：.*?\]/.source,
+        /\[.*?将.*?设为群管理员\]/.source,
+        /\[.*?取消了.*?的群管理员身份\]/.source,
+        /\[群主给.*?设置了群头衔[：:].*?\]/.source,
+        /\[群主撤下了.*?的群头衔\]/.source,
+        /\[群管理员.*?修改了群公告\]/.source,
+        /\[(?:群主|群管理员.*?)将.*?禁言了[^\]]+\]/.source,
+        /\[(?:群主|群管理员.*?)解除了.*?的禁言，禁言时长[^\]]+\]/.source,
+        /\[.*?的禁言已到期，禁言时长[^\]]+\]/.source,
                 /\[system-display:.*?\]/.source,
                 /\[.*?拒绝了.*?的(?:视频|语音)通话\]/.source,
                 /<thinking>[\s\S]*?<\/thinking>/.source,
@@ -2786,7 +2871,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 momentsRegexSource
             ].join('|'));
         }
-        const isSystemMsg = /\[system:.*?\]|\[system-display:.*?\]/.test(message.content);
+        const isSystemMsg = /\[system:.*?\]|\[system-display:.*?\]|\[群主给.*?设置了群头衔[：:].*?\]|\[群主撤下了.*?的群头衔\]/.test(message.content);
 
         if (!isSystemMsg && group.history.length > 1) {
             let prevMsg = null;

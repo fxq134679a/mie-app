@@ -2008,8 +2008,8 @@ function renderCustomizeForm() {
             </label>
             <span class="kkt-arrow" id="island-expand-arrow" style="transition: transform 0.2s ease, color 0.2s ease; transform: rotate(0deg); color: #bbb;">›</span>
         </div>
-        ${(window.AIsland && !window.AIsland.realIsland) ? (function(){
-            const cfg = (window.AIsland && window.AIsland.getCfg) ? window.AIsland.getCfg() : { gapW: 126, crabSize: 38 };
+        ${(function(){
+            const cfg = (window.AIsland && window.AIsland.getCfg) ? window.AIsland.getCfg() : { crabSide: 'left', textOn: true, textSide: 'right', gapW: 126, crabSize: 38 };
             return `
         <!-- 刘海假岛设置（默认收起，开关打开后点击灵动岛栏展开） -->
         <div class="island-cfg" id="island-fake-cfg" style="display:none;">
@@ -2048,7 +2048,7 @@ function renderCustomizeForm() {
                 </div>
             </div>
         </div>`;
-        })() : ''}
+        })()}
 
         <!-- 通知栏美化 -->
         <div class="collapsible-section" id="notif-css-section">
