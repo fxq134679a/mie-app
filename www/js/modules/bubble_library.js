@@ -114,11 +114,28 @@ function renderBubbleLibraryPicker(containerId, selectedId, onPick) {
 
 /* 把选中主题的气泡样式注入页面（清掉旧注入，未选中时不注入）
    同时作用于 B 模式（.message-bubble）和 A 模式（#a-app .a-bubble / .a-gu） */
-/* 文字位置：优先数值 textPad {t,r,b,l}（创建页可调）；否则回退九宫格 textPos */
+/* 气泡整体缩放（% → 0.5~1.5 倍）：只缩放气泡边框/内边距，聊天文字字号不变 */
+function _bubbleScaleOf(theme) {
+    const s = Number(theme && theme.bubbleScale);
+    return Number.isFinite(s) && s > 0 ? Math.max(0.5, Math.min(1.5, s / 100)) : 1;
+}
+function _bubbleScaleWidthStr(str, k) {
+    return String(str || '').trim().split(/\s+/).map(v => {
+        const n = parseFloat(v);
+        return (Number.isFinite(n) ? +(n * k).toFixed(1) : 0) + 'px';
+    }).join(' ');
+}
+function _bubbleSendWidth(theme) { return _bubbleScaleWidthStr(theme && theme.sendWidth, _bubbleScaleOf(theme)); }
+function _bubbleRecvWidth(theme) { return _bubbleScaleWidthStr(theme && theme.receiveWidth, _bubbleScaleOf(theme)); }
+
+/* 文字位置：优先数值 textPad {t,r,b,l}（创建页可调）；否则回退九宫格 textPos；
+   跟着「气泡大小」一起等比缩放，保证放大/缩小时文字在气泡里的相对位置不变 */
 function _bubbleTextPosPad(theme) {
+    const k = _bubbleScaleOf(theme);
+    const sc = v => Math.round(v * k * 10) / 10;
     const p = theme && theme.textPad;
     if (p && typeof p === 'object') {
-        const n = v => Math.max(0, Math.round(Number(v) || 0));
+        const n = v => sc(Math.max(0, Math.round(Number(v) || 0)));
         return `${n(p.t)}px ${n(p.r)}px ${n(p.b)}px ${n(p.l)}px`;
     }
     const parts = String((theme && theme.textPos) || 'center-center').split('-');
@@ -127,18 +144,20 @@ function _bubbleTextPosPad(theme) {
     const bottom = v === 'top' ? 14 : 4;
     const left = h === 'right' ? 14 : 4;
     const right = h === 'left' ? 16 : 4;
-    return `${top}px ${right}px ${bottom}px ${left}px`;
+    return `${sc(top)}px ${sc(right)}px ${sc(bottom)}px ${sc(left)}px`;
 }
 
 /* 负数文字位置：padding 无法为负，钳到 0 后用 translate 把内容推出边界 */
 function _bubbleTextPosShift(theme) {
     const p = theme && theme.textPad;
     if (!p || typeof p !== 'object') return '';
+    const k = _bubbleScaleOf(theme);
     const num = v => Math.round(Number(v) || 0);
     const x = (num(p.l) < 0 ? num(p.l) : 0) + (num(p.r) < 0 ? -num(p.r) : 0);
     const y = (num(p.t) < 0 ? num(p.t) : 0) + (num(p.b) < 0 ? -num(p.b) : 0);
     if (!x && !y) return '';
-    return `translate(${x}px, ${y}px)`;
+    const rx = Math.round(x * k * 10) / 10, ry = Math.round(y * k * 10) / 10;
+    return `translate(${rx}px, ${ry}px)`;
 }
 
 /* 互斥规则：某个模式开了「自定义气泡样式」，该模式就不再套气泡库（关掉自定义气泡样式才能用气泡库） */
@@ -160,13 +179,15 @@ function applyBubbleThemeStyle(chatId, themeId, opts) {
     const _w = (s) => String(s || '').trim().split(/\s+/).map(v => parseFloat(v) || 0);
     const _lr = (arr) => (arr[1] || 0) + (arr[3] || 0);
     const pad = _bubbleTextPosPad(theme);
+    const sendW = _bubbleSendWidth(theme);
+    const recvW = _bubbleRecvWidth(theme);
     const _pv = _w(pad);
     const padLR = (_pv[1] || 0) + (_pv[3] || 0);
-    const sendBase = Math.ceil(_lr(_w(theme.sendWidth)) + padLR);
-    const recvBase = Math.ceil(_lr(_w(theme.receiveWidth)) + padLR);
-    /* 原比例约束：上传图自带宽高比时，气泡按原比例显示（长文本内容撑高时自然放宽） */
-    const sendAR = theme.sendRatio ? `aspect-ratio: ${theme.sendRatio};` : '';
-    const recvAR = theme.receiveRatio ? `aspect-ratio: ${theme.receiveRatio};` : '';
+    const sendBase = Math.ceil(_lr(_w(sendW)) + padLR);
+    const recvBase = Math.ceil(_lr(_w(recvW)) + padLR);
+    /* 拉伸区域模型：气泡宽度随文字长短变化，不再用 aspect-ratio 锁原图宽高比；头像始终按聊天页默认位置固定 */
+    const bubbleX = Number.isFinite(Number(theme.bubbleX)) ? Math.max(-40, Math.min(40, Math.round(Number(theme.bubbleX)))) : 0;
+    const bubbleY = Number.isFinite(Number(theme.bubbleY)) ? Math.max(-40, Math.min(40, Math.round(Number(theme.bubbleY)))) : 0;
     const shift = _bubbleTextPosShift(theme);
     const shiftCss = shift ? `display:inline-block; transform:${shift};` : '';
 
@@ -175,6 +196,9 @@ function applyBubbleThemeStyle(chatId, themeId, opts) {
     let css = '';
     /* 纯 CSS 气泡（没存图片）：不覆盖气泡外观，外观全靠下面的 customCss */
     const hasImg = !!(theme.send || theme.receive);
+    /* 左右两边可各自有文字色（旧气泡只有统一 textColor 时回退） */
+    const sendColor = theme.sendTextColor || theme.textColor || '#333333';
+    const recvColor = theme.receiveTextColor || theme.textColor || '#333333';
     /* B 模式（自定义气泡样式开着时跳过，互斥） */
     if (hasImg && !opts.skipB) {
         css += `
@@ -195,18 +219,18 @@ function applyBubbleThemeStyle(chatId, themeId, opts) {
 .message-bubble.sent {
     border-image-source: url("${theme.send}");
     border-image-slice: ${theme.sendSlice} fill;
-    border-width: ${theme.sendWidth};
-    color: ${theme.textColor} !important;
-    ${sendAR}
+    border-width: ${sendW};
+    color: ${sendColor} !important;
 }
 .message-bubble.received {
     border-image-source: url("${theme.receive}");
     border-image-slice: ${theme.receiveSlice} fill;
-    border-width: ${theme.receiveWidth};
-    color: ${theme.textColor} !important;
-    ${recvAR}
+    border-width: ${recvW};
+    color: ${recvColor} !important;
 }
-.message-bubble .bubble-content { color: ${theme.textColor} !important; text-shadow: none !important; ${shiftCss} }
+.message-bubble.sent, .message-bubble.received { left: ${bubbleX}px; top: ${bubbleY}px; }
+.message-bubble .bubble-content { color: ${recvColor} !important; text-shadow: none !important; ${shiftCss} }
+.message-bubble.sent .bubble-content { color: ${sendColor} !important; }
 `;
     }
     /* A 模式（自定义气泡样式开着时跳过，互斥） */
@@ -221,11 +245,10 @@ function applyBubbleThemeStyle(chatId, themeId, opts) {
     border-image-source: url("${theme.send}");
     border-image-slice: ${theme.sendSlice} fill;
     border-image-repeat: stretch;
-    border-width: ${theme.sendWidth};
+    border-width: ${sendW};
     min-width: calc(${sendBase}px + 3.4em);
-    ${sendAR}
     padding: ${pad} !important;
-    color: ${theme.textColor} !important;
+    color: ${sendColor} !important;
     /* 白底背景图气泡（如帕恰狗白狗）靠 drop-shadow 勾出轮廓 */
     filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.16));
 }
@@ -239,13 +262,13 @@ function applyBubbleThemeStyle(chatId, themeId, opts) {
     border-image-source: url("${theme.receive}");
     border-image-slice: ${theme.receiveSlice} fill;
     border-image-repeat: stretch;
-    border-width: ${theme.receiveWidth};
+    border-width: ${recvW};
     min-width: calc(${recvBase}px + 3.4em);
-    ${recvAR}
     padding: ${pad} !important;
-    color: ${theme.textColor} !important;
+    color: ${recvColor} !important;
     filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.16));
 }
+#a-app .a-bubble, #a-app .a-gu { position: relative; left: ${bubbleX}px; top: ${bubbleY}px; }
 `;
     }
     st.textContent = css;
@@ -286,12 +309,14 @@ function _bubbleThemeMetrics(theme) {
     const _w = (s) => String(s || '').trim().split(/\s+/).map(v => parseFloat(v) || 0);
     const _lr = (arr) => (arr[1] || 0) + (arr[3] || 0);
     const pad = _bubbleTextPosPad(theme);
+    const sendW = _bubbleSendWidth(theme);
+    const recvW = _bubbleRecvWidth(theme);
     const _pv = _w(pad);
     const padLR = (_pv[1] || 0) + (_pv[3] || 0);
     return {
-        pad,
-        sendBase: Math.ceil(_lr(_w(theme.sendWidth)) + padLR),
-        recvBase: Math.ceil(_lr(_w(theme.receiveWidth)) + padLR),
+        pad, sendW, recvW,
+        sendBase: Math.ceil(_lr(_w(sendW)) + padLR),
+        recvBase: Math.ceil(_lr(_w(recvW)) + padLR),
         shift: _bubbleTextPosShift(theme)
     };
 }
@@ -301,7 +326,9 @@ function _bubbleThemeMetrics(theme) {
 function _memberBubbleRule(mid, theme) {
     const m = _bubbleThemeMetrics(theme);
     const shiftCss = m.shift ? `display:inline-block; transform:${m.shift};` : '';
-    const recvAR = theme.receiveRatio ? `aspect-ratio: ${theme.receiveRatio};` : '';
+    const recvColor = theme.receiveTextColor || theme.textColor || '#333333';
+    const mBx = Number.isFinite(Number(theme.bubbleX)) ? Math.max(-40, Math.min(40, Math.round(Number(theme.bubbleX)))) : 0;
+    const mBy = Number.isFinite(Number(theme.bubbleY)) ? Math.max(-40, Math.min(40, Math.round(Number(theme.bubbleY)))) : 0;
     return `
 /* 成员专属气泡：${theme.name} */
 .message-bubble.received[data-mid="${mid}"] {
@@ -316,13 +343,14 @@ function _memberBubbleRule(mid, theme) {
     border-image-repeat: stretch;
     border-image-source: url("${theme.receive}");
     border-image-slice: ${theme.receiveSlice} fill;
-    border-width: ${theme.receiveWidth};
+    border-width: ${m.recvW};
     padding: ${m.pad} !important;
-    color: ${theme.textColor} !important;
-    ${recvAR}
+    left: ${mBx}px;
+    top: ${mBy}px;
+    color: ${recvColor} !important;
     filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.13));
 }
-.message-bubble.received[data-mid="${mid}"] .bubble-content { color: ${theme.textColor} !important; text-shadow: none !important; ${shiftCss} }
+.message-bubble.received[data-mid="${mid}"] .bubble-content { color: ${recvColor} !important; text-shadow: none !important; ${shiftCss} }
 #a-app .a-gu[data-mid="${mid}"] {
     background: transparent !important;
     box-shadow: none !important;
@@ -332,14 +360,15 @@ function _memberBubbleRule(mid, theme) {
     border-image-source: url("${theme.receive}") !important;
     border-image-slice: ${theme.receiveSlice} fill !important;
     border-image-repeat: stretch;
-    border-width: ${theme.receiveWidth} !important;
+    border-width: ${m.recvW} !important;
     min-width: calc(${m.recvBase}px + 3.4em);
-    ${recvAR}
     padding: ${m.pad} !important;
-    color: ${theme.textColor} !important;
+    left: ${mBx}px;
+    top: ${mBy}px;
+    color: ${recvColor} !important;
     filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.16));
 }
-#a-app .a-gu[data-mid="${mid}"] .a-txt, #a-app .a-gu[data-mid="${mid}"] { color: ${theme.textColor} !important; }
+#a-app .a-gu[data-mid="${mid}"] .a-txt, #a-app .a-gu[data-mid="${mid}"] { color: ${recvColor} !important; }
 `;
 }
 
@@ -385,17 +414,39 @@ let _bbpQuery = '';
 
 /* 创建页状态 */
 const _blCreate = {
-    mode: 'css',                       // 'css' = 只写自定义 CSS；'upload' = 上传背景图 + 贴纸
+    mode: 'upload',                    // 新建/普通气泡只走 upload；'css' 仅用于编辑旧版纯 CSS 气泡
+    tab: 'basic',                      // 当前分类标签：basic / shape / sticker / css
     editingId: null,                   // 非空 = 正在编辑已有气泡（保存时原地更新，id 不变）
     name: '',
-    sendRaw: '', recvRaw: '',          // 上传原图（原比例保留）
-    sendSrc: '', recvSrc: '',          // 背景调整后的图
+    sendRaw: '',                       // 唯一上传的底图（用户方向，原比例保留）
+    sendSrc: '', recvSrc: '',          // 用户边原图 / 角色边自动水平翻转图
     sendGeo: null, recvGeo: null,
-    textPad: { t: 2, r: 4, b: 4, l: 4 },   // 文字位置数值（px）
-    stickerSrc: '', stickerX: 82, stickerY: 18, stickerScale: 32,  // 贴纸 X/Y 百分比 + 大小
+    recvAuto: true,                    // 角色边是否由用户底图自动翻转生成
+    srcW: 0, srcH: 0,                  // 当前 sendSrc 的像素尺寸
+    cuts: null,                        // 用户方向图的九宫格切线（源图 px）：{x1,x2,y1,y2}
+    geoK: 0,                           // 源图 px → CSS px 的显示比例（边框宽度由它算）
+    sliceMode: 'stretch',              // 'stretch' = 修改拉伸区域；'content' = 修改内容区域
+    bubbleX: 0, bubbleY: 0,            // 气泡整体左右 / 上下移动（px，-40~40）；头像固定不动，只作参考
+    bubbleScale: 100,                  // 气泡大小（%），50~150，等比缩放气泡边框和文字内边距（字号不变）
+    textPad: { t: 4, r: 10, b: 4, l: 10 },   // 文字位置数值（px）
+    stickers: [], activeStickerId: '',  // 可同时贴多张：{ id, libId, src, x, y, scale }，x/y 为相对气泡的百分比
     bgOX: 0, bgOY: 0, bgSX: 100, bgSY: 100, // 背景移动/压缩（%）
     customCss: ''
 };
+/* 贴纸库管理模式：勾选若干已上传贴纸后删除 */
+let _blStkManageMode = false;
+let _blStkManagePick = new Set();
+
+/* 上传底图的基准显示高度（CSS px）：整张底图按这个高度等比缩放来算四边 slice 的边框宽度，
+   中间区随文字长短拉伸。以前用 aspect-ratio 锁原图比例 + 边框一律 40px，短句也被撑得巨大 */
+const _BL_BASE_H = 60;
+/* 创建页预览固定示例：一条单行短句 + 一条多行长句，同时展示用户/角色两个方向和两个头像 */
+const _BL_PREVIEW_SHORT = '你在干嘛我好想你';
+const _BL_PREVIEW_LONG = '刚刚伸手去接雪花，落在掌心的那朵最像小猫。拍给你看，好不好？';
+const _BL_DEFAULT_CUTS = (W, H) => ({
+    x1: Math.round(W * 0.24), x2: Math.round(W * 0.78),
+    y1: Math.round(H * 0.30), y2: Math.round(H * 0.72)
+});
 
 /* 长按状态 */
 let _blLPFired = false;
@@ -536,87 +587,233 @@ function _ensureBubbleLibOverlay() {
             cursor: pointer; box-shadow: 0 8px 20px rgba(255,107,157,0.3); }
         .bbp-preview-close:active { transform: scale(.97); }
 
-        /* ── 气泡创建页 ── */
+        /* ── 气泡创建页：设置 App 风格（白灰极简 / 横排设置行 / 可折叠分组 / 顶部纯文字标签） ── */
         #bubble-creator-overlay { position: fixed; inset: 0; z-index: 10010; display: none; flex-direction: column;
-            background: linear-gradient(165deg, #f8f9fc 0%, #eef1f7 48%, #f4f0f6 100%); }
+            color: #111113; background: #f2f2f4; background-image: none; }
         #bubble-creator-overlay.visible { display: flex; }
         .bcr-header { position: relative; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
-            padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
-            background: rgba(255,255,255,0.55);
-            -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7);
-            border-bottom: 1px solid rgba(255,255,255,0.7); }
-        .bcr-save-mini { border: none; cursor: pointer; border-radius: 14px; padding: 8px 18px; font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 700; color: #fff;
-            background: linear-gradient(135deg, #ff9cba, #ff6b9d); box-shadow: 0 6px 16px rgba(255,107,157,0.35); }
-        .bcr-save-mini:active { transform: scale(.95); }
-        /* 右上角：创建方式切换（CSS / 上传），iOS 小分段控件 */
-        .bcr-mode { flex: none; display: flex; padding: 3px; border-radius: 13px; background: rgba(120,120,128,0.14);
-            -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); z-index: 2; }
-        .bcr-mode-btn { border: none; background: transparent; color: #6b6e7a; font: inherit; font-size: calc(12px * var(--app-font-scale, 1)); font-weight: 600;
-            letter-spacing: .5px; padding: 6px 12px; border-radius: 10px; cursor: pointer; transition: background .18s, color .18s;
-            -webkit-tap-highlight-color: transparent; }
-        .bcr-mode-btn.on { background: #fff; color: #111; box-shadow: 0 2px 8px rgba(31,41,66,0.14); }
-        /* 两种创建方式各自的分区：靠 body 上的 class 切换显隐 */
+            padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 6px;
+            background: #ffffff; border-bottom: none; }
+        #bubble-creator-overlay .blo-back { width: 38px; height: 38px; border-radius: 50%; cursor: pointer;
+            border: none; background: transparent; color: #111113;
+            display: flex; align-items: center; justify-content: center; padding: 0 0 2px; box-shadow: none;
+            font-size: calc(26px * var(--app-font-scale, 1)); line-height: 1; }
+        #bubble-creator-overlay .blo-back:active { transform: scale(.94); background: #ececef; }
+        .bcr-title-text { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+            max-width: calc(100% - 190px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            font-size: calc(17px * var(--app-font-scale, 1)); font-weight: 600; color: #111113;
+            letter-spacing: .2px; pointer-events: none; }
+        .bcr-save-top { flex: none; height: 34px; padding: 0 15px; border: none; border-radius: 17px; cursor: pointer;
+            background: #f2f2f4; color: #111113; font-family: inherit; font-size: calc(14px * var(--app-font-scale, 1));
+            font-weight: 600; line-height: 1; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+        .bcr-save-top:active { transform: scale(.96); background: #e7e7ea; }
         #bubble-creator-overlay.mode-css .bcr-mode-up { display: none; }
         #bubble-creator-overlay.mode-upload .bcr-mode-css { display: none; }
-        .bcr-body { flex: 1; overflow-y: auto; padding: 14px 16px calc(28px + env(safe-area-inset-bottom, 0px));
-            display: flex; flex-direction: column; gap: 14px; -webkit-overflow-scrolling: touch; }
-        .bcr-card { background: rgba(255,255,255,0.66);
-            -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
-            border: 1px solid rgba(255,255,255,0.85); border-radius: 20px; padding: 14px;
-            box-shadow: 0 8px 24px rgba(31,41,66,0.07); }
-        .bcr-label { font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 700; color: #2f2f36; margin-bottom: 10px;
+        #bubble-creator-overlay.mode-css .bcr-tabs-wrap { display: none; }
+        /* 顶栏正下方、预览上方：纯文字标签，无胶囊无边框；选中项文字下方一条短横线 */
+        .bcr-tabs-wrap { flex: none; position: relative; z-index: 3; padding: 0 14px; background: #ffffff; border-bottom: none; }
+        .bcr-tabs { display: flex; align-items: center; gap: 0; padding: 0; border-radius: 0; background: transparent; }
+        .bcr-tab { position: relative; flex: 1; min-width: 0; border: none; background: transparent; color: #8e8e93; font: inherit;
+            font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; padding: 9px 4px 11px; border-radius: 0;
+            cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color .18s; }
+        .bcr-tab.on { color: #111113; font-weight: 700; background: transparent; box-shadow: none; }
+        .bcr-tab.on::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 20px; height: 3px;
+            transform: translateX(-50%); border-radius: 2px; background: #111113; display: block; }
+        /* 预览区固定夹在标签栏与滚动区之间，滚动内容时纹丝不动 */
+        .bcr-preview-dock { flex: none; position: relative; z-index: 2; margin: 0;
+            background: #ffffff; border: none; border-radius: 0; box-shadow: 0 1px 0 rgba(0,0,0,0.04); }
+        .bcr-preview-dock .bcr-preview-card { margin: 0; border: none; border-radius: 0; padding: 0; background: transparent;
+            box-shadow: none; overflow: hidden; }
+        .bcr-preview-dock .bcr-preview { min-height: 0; padding: 4px 10px 10px; gap: 8px; background: transparent; }
+        /* 滚动内容区：浅灰底 + 白色圆角分组卡（对齐设置 App） */
+        .bcr-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+            display: flex; flex-direction: column; gap: 10px; background: transparent; -webkit-overflow-scrolling: touch; }
+        .bcr-panel { display: none; flex-direction: column; gap: 10px; }
+        .bcr-panel.active { display: flex; }
+        .bcr-card { background: #ffffff; border: 1px solid rgba(0,0,0,0.03); border-radius: 22px; padding: 0; overflow: hidden;
+            box-shadow: 0 6px 18px rgba(33,28,32,0.06), inset 0 1.5px 1px rgba(255,255,255,0.95); }
+        .bcr-label { font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 700; color: #111113; margin-bottom: 10px;
             display: flex; justify-content: space-between; align-items: center; }
-        .bcr-head { font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 700; color: #2f2f36; display: flex;
-            justify-content: space-between; align-items: center; cursor: pointer; user-select: none;
-            -webkit-user-select: none; padding: 2px 0; }
-        .bcr-chev { color: #a2a5b2; font-size: calc(12px * var(--app-font-scale, 1)); transition: transform .18s; flex: none; margin-left: 8px; }
-        .bcr-card.open .bcr-chev { transform: rotate(180deg); }
-        .bcr-card-body { display: none; margin-top: 10px; }
-        .bcr-card.open .bcr-card-body { display: block; }
-        .bcr-name-input { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.9); outline: none;
-            background: rgba(255,255,255,0.8); border-radius: 14px; padding: 11px 14px; font-size: calc(14px * var(--app-font-scale, 1));
-            box-shadow: inset 0 1px 3px rgba(31,41,66,0.05); }
-        .bcr-uploads { display: flex; gap: 12px; }
-        .bcr-upload { flex: 1; min-height: 108px; border: 1.5px dashed rgba(31,41,66,0.18); border-radius: 16px;
-            background: rgba(255,255,255,0.5); display: flex; flex-direction: column; align-items: center; justify-content: center;
-            gap: 6px; cursor: pointer; overflow: hidden; position: relative; transition: border-color .15s; }
-        .bcr-upload:active { border-color: rgba(255,107,157,0.5); }
-        .bcr-upload.filled { border-style: solid; border-color: rgba(255,255,255,0.9); background: rgba(255,255,255,0.75); }
-        .bcr-upload img { max-width: 88%; max-height: 88%; object-fit: contain; filter: drop-shadow(0 3px 8px rgba(31,41,66,0.14)); }
-        .bcr-up-icon { font-size: calc(21px * var(--app-font-scale, 1)); color: #b9bcc8; line-height: 1; }
-        .bcr-up-text { font-size: calc(11px * var(--app-font-scale, 1)); color: #8b8e99; }
-        .bcr-preview { border-radius: 18px; padding: 16px 14px; background: linear-gradient(135deg, #e8edf5, #f5edf2);
-            display: flex; flex-direction: column; gap: 12px; min-height: 120px; }
-        .bcr-row { display: flex; }
-        .bcr-row.sent { justify-content: flex-end; }
-        .bcr-bubble { display: inline-block; border-style: solid; border-color: transparent; border-image-repeat: stretch;
-            font-size: calc(13px * var(--app-font-scale, 1)); line-height: 1.55; max-width: 80%; word-break: break-word; position: relative; }
-        .bcr-stk { position: absolute; pointer-events: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.16)); }
-        .bcr-mini-btn { border: none; background: rgba(31,41,66,0.07); color: #6b6e7a; border-radius: 10px; padding: 5px 12px; font-size: calc(12px * var(--app-font-scale, 1)); cursor: pointer; }
-        .bcr-size-slider { width: 100%; accent-color: #ff6b9d; margin: 0; }
-        .bcr-num-row { display: flex; gap: 8px; flex-wrap: wrap; }
-        .bcr-num { flex: 1; min-width: 64px; display: flex; flex-direction: column; gap: 4px; }
-        .bcr-num label { font-size: calc(11px * var(--app-font-scale, 1)); font-weight: 600; color: #8b8e99; text-align: center; }
-        .bcr-num input { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.9);
-            background: rgba(255,255,255,0.85); border-radius: 10px; padding: 8px 4px; font-size: calc(14px * var(--app-font-scale, 1));
-            text-align: center; outline: none; box-shadow: inset 0 1px 3px rgba(31,41,66,0.05); }
-        .bcr-num input:focus { border-color: rgba(255,107,157,0.55); }
-        .bcr-arrow-row { display: flex; gap: 8px; justify-content: center; }
-        .bcr-arrow { border: none; background: rgba(31,41,66,0.07); color: #555863; border-radius: 10px;
-            width: 40px; height: 32px; font-size: calc(14px * var(--app-font-scale, 1)); cursor: pointer; }
-        .bcr-arrow:active { transform: scale(.92); background: rgba(255,107,157,0.16); }
-        .bcr-css { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.9);
-            background: rgba(255,255,255,0.85); border-radius: 12px; padding: 10px 12px; font-size: calc(12px * var(--app-font-scale, 1));
-            font-family: Consolas, Menlo, monospace; line-height: 1.5; color: #333; outline: none;
-            resize: vertical; min-height: 92px; box-shadow: inset 0 1px 3px rgba(31,41,66,0.05); }
-        .bcr-css:focus { border-color: rgba(255,107,157,0.55); }
-        .bcr-sticker-tools { flex: 1; display: flex; flex-direction: column; gap: 12px; justify-content: center; align-items: center; }
-        .bcr-ktheme-btn { width: 100%; border: 1px solid rgba(31,41,66,0.1); background: rgba(255,255,255,0.75); color: #555863;
-            border-radius: 14px; padding: 11px; font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer; }
+        .bcr-head { font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 700; color: #111113; display: flex;
+            justify-content: space-between; align-items: center; gap: 10px; min-height: 50px; box-sizing: border-box;
+            padding: 10px 18px; user-select: none; -webkit-user-select: none; }
+        .bcr-collapsible > .bcr-head, .bcr-picker-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .bcr-collapsible > .bcr-head:active, .bcr-picker-row:active { background: rgba(0,0,0,0.025); }
+        .bcr-chev { display: block; flex: none; font-size: calc(20px * var(--app-font-scale, 1)); line-height: 1;
+            color: rgba(0,0,0,0.34); font-weight: 600; transform: rotate(90deg); transition: transform .2s ease; }
+        .bcr-collapsible.collapsed > .bcr-head .bcr-chev { transform: rotate(0deg); }
+        .bcr-collapsible.collapsed > .bcr-card-body { display: none; }
+        .bcr-card-body { display: block; margin-top: 0; border-top: 1px solid rgba(0,0,0,0.06); }
+        /* 同一标签页下所有设置项收进一张白色分组卡，组与组之间只用一条细分隔线 */
+        .bcr-group > * + * { border-top: 1px solid rgba(0,0,0,0.06); }
+        .bcr-subsection { display: block; }
+        .bcr-uploads { display: block; }
+        .bcr-picker-right { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+        .bcr-up-val { font-size: calc(14px * var(--app-font-scale, 1)); font-weight: 400; color: #8e8e93; }
+        .bcr-chev-static { transform: none; color: rgba(0,0,0,0.28); font-size: calc(19px * var(--app-font-scale, 1)); }
+        .bcr-up-label { font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 700; color: #111113; }
+        .bcr-up-icon, .bcr-up-text { display: none; }
+        /* 数值行：名称在左、数值在右（设置 App 列表行） */
+        .bcr-size-row { display: flex; align-items: center; gap: 0; padding: 0 18px 12px; }
+        .bcr-size-row .bcr-size-slider { flex: 1; width: auto; min-width: 0; }
+        .bcr-size-num { width: 44px; height: 30px; box-sizing: border-box; border: none; background: transparent; padding: 0;
+            font-family: inherit; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; text-align: right;
+            outline: none; color: #111113; -webkit-appearance: none; appearance: none; }
+        .bcr-size-num::-webkit-outer-spin-button, .bcr-size-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .bcr-size-num:focus { color: #111113; }
+        .bcr-head-value { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+        .bcr-size-unit { flex: none; font-size: calc(13px * var(--app-font-scale, 1)); color: #8e8e93; }
+        .bcr-num-row { display: flex; flex-direction: column; gap: 0; }
+        .bcr-num { width: 100%; min-height: 46px; box-sizing: border-box; display: flex; flex-direction: row;
+            align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px; flex: none; }
+        .bcr-num-row .bcr-num + .bcr-num { border-top: 1px solid rgba(0,0,0,0.06); }
+        .bcr-num.bcr-row-sep { border-top: 1px solid rgba(0,0,0,0.06); }
+        .bcr-num label { flex: 1; min-width: 0; font-size: calc(14px * var(--app-font-scale, 1)); font-weight: 500;
+            color: #111113; text-align: left; }
+        .bcr-num input { flex: none; width: 76px; height: 36px; box-sizing: border-box; border: none; background: transparent;
+            border-radius: 10px; padding: 0; font-family: inherit; font-size: calc(15px * var(--app-font-scale, 1));
+            font-weight: 600; text-align: right; outline: none; color: #111113; -webkit-appearance: none; appearance: none; }
+        .bcr-num input::-webkit-outer-spin-button, .bcr-num input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .bcr-num input:focus { background: #f5f5f7; }
+        /* 基础页第一项：气泡名称 */
+        .bcr-name-row { min-height: 50px; }
+        .bcr-name-row label { flex: none; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 700; }
+        .bcr-name-row input { flex: 1 1 auto; width: auto; min-width: 0; margin-left: 10px; padding: 0 8px; margin-right: -8px;
+            text-align: right; font-weight: 500; }
+        .bcr-name-row input::placeholder { color: #c7c7cc; font-weight: 400; opacity: 1; }
+        .bcr-arrow-row { display: flex; gap: 8px; justify-content: center; padding: 10px 18px 4px; }
+        .bcr-arrow { border: none; background: #f2f2f4; color: #111113; border-radius: 12px;
+            width: 42px; height: 36px; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer; }
+        .bcr-arrow:active { transform: scale(.92); background: #e8e8eb; }
+        .bcr-sticker-tools { display: flex; flex-direction: column; gap: 0; border-top: 1px solid rgba(0,0,0,0.06); }
+        .bcr-sticker-tools #bcr-stkxy { width: 100%; }
+        .bcr-stk-size { display: flex; align-items: center; padding: 8px 18px 14px; }
+        .bcr-stk-size .bcr-size-slider { flex: 1; width: auto; min-width: 0; }
+        .bcr-css { display: block; width: calc(100% - 36px); box-sizing: border-box; margin: 10px 18px 14px; border: none;
+            background: #f5f5f7; border-radius: 14px; padding: 12px; font-size: calc(12px * var(--app-font-scale, 1));
+            font-family: Consolas, Menlo, monospace; line-height: 1.5; color: #111113; outline: none;
+            resize: vertical; min-height: 120px; }
+        .bcr-css:focus { box-shadow: 0 0 0 2px rgba(17,17,19,0.14); }
+        .bcr-ktheme-btn { width: 100%; border: none; background: #f2f2f4; color: #111113;
+            border-radius: 18px; padding: 11px; font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer; }
         .bcr-ktheme-btn:active { transform: scale(.98); }
-        .bcr-save-big { width: 100%; border: none; border-radius: 18px; padding: 13px; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 700; color: #fff;
-            background: linear-gradient(135deg, #ff9cba, #ff6b9d); box-shadow: 0 10px 26px rgba(255,107,157,0.35); cursor: pointer; }
-        .bcr-save-big:active { transform: scale(.98); }
+        /* 预览区：复用聊天页消息区宽度（左右各 10px）、头像大小和 15px 字号；气泡可在预览里直接拖动 */
+        .bcr-preview-card { flex: none; margin: 0; padding: 0; background: transparent; box-shadow: none; border-radius: 0; }
+        .bcr-preview { padding: 8px 10px 12px; background: transparent;
+            display: flex; flex-direction: column; justify-content: center; gap: 10px; min-height: 0; }
+        .bcr-row { display: flex; align-items: flex-start; width: 100%; }
+        .bcr-row.sent { flex-direction: row-reverse; }
+        .bcr-avatar-wrap { position: relative; flex-shrink: 0; }
+        .bcr-avatar { display: block; width: var(--chat-avatar-size, 36px); height: var(--chat-avatar-size, 36px);
+            border-radius: var(--chat-avatar-radius, 50%); object-fit: cover; background: #f5f5f7; }
+        .bcr-bubble { display: block; box-sizing: border-box; border-style: solid; border-color: transparent; border-image-repeat: stretch;
+            margin: 0 8px; max-width: 75%; font-size: calc(15px * var(--app-font-scale, 1)); line-height: 1.4; word-break: break-word;
+            white-space: pre-wrap; position: relative; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.11)); touch-action: none; }
+        .bcr-bubble .bubble-content { display: inline-block; }
+        .bcr-default-bubble { display: block; box-sizing: border-box; max-width: 75%; margin: 0 8px; padding: 9px 13px; border-radius: 18px;
+            background: #f1f1f4; color: #111113; border: none; box-shadow: none; position: relative;
+            font-size: calc(15px * var(--app-font-scale, 1)); line-height: 1.4;
+            word-break: break-word; white-space: pre-wrap; touch-action: none; }
+        .bcr-default-bubble.sent { background: #111113; color: #ffffff; border-radius: 18px 18px 5px 18px; }
+        .bcr-default-bubble.received { border-radius: 18px 18px 18px 5px; }
+        .bcr-stk { position: absolute; z-index: 5; pointer-events: auto; cursor: grab; touch-action: none;
+            user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.16)); }
+        .bcr-stk:active { cursor: grabbing; }
+        /* 贴纸库：跟设置 App 一致的白色圆角方格 + 右上角管理 */
+        .bcr-stk-lib-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 0; min-height: 26px; }
+        .bcr-stk-lib-head > span { font-size: calc(14px * var(--app-font-scale, 1)); font-weight: 600; color: #111113; }
+        .bcr-stk-lib-manage { border: none; background: transparent; color: #8e8e93; padding: 4px 2px; cursor: pointer;
+            font-family: inherit; font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 500; }
+        .bcr-stk-lib-manage.on { color: #111113; font-weight: 600; }
+        .bcr-stk-lib { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+        .bcr-stk-lib-empty { grid-column: 1 / -1; min-height: 72px; border-radius: 16px; background: rgba(17,17,19,0.04);
+            color: #8e8e93; font-size: calc(12px * var(--app-font-scale, 1)); display: flex; align-items: center; justify-content: center; }
+        .bcr-stk-tile { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+            box-sizing: border-box; padding: 8px; border-radius: 16px; border: none; background: #fff;
+            box-shadow: 0 4px 12px rgba(33,28,32,0.05); overflow: hidden; cursor: pointer;
+            -webkit-tap-highlight-color: transparent; }
+        .bcr-stk-tile img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
+        .bcr-stk-check { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; box-sizing: border-box;
+            border-radius: 50%; border: 1.5px solid #c7c7cc; background: #fff; display: none;
+            align-items: center; justify-content: center; font-size: 12px; font-weight: 700; line-height: 1; color: #fff; }
+        .bcr-stk-lib.managing .bcr-stk-tile .bcr-stk-check { display: flex; }
+        .bcr-stk-tile.picked .bcr-stk-check { background: #111113; border-color: #111113; }
+        .bcr-stk-tile.picked .bcr-stk-check::after { content: '✓'; }
+        .bcr-stk-lib-bar { display: none; gap: 10px; }
+        .bcr-stk-lib-del { flex: 1; height: 44px; border: none; border-radius: 22px; background: #111113; color: #fff;
+            font-family: inherit; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer; }
+        .bcr-stk-lib-del:disabled { background: #e5e5ea; color: #a1a1a6; cursor: default; }
+        /* 删除确认：只有标题 + 取消/删除两个按钮 */
+        .bcr-confirm-mask { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,0.35);
+            display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }
+        .bcr-confirm-card { width: 100%; max-width: 280px; background: #fff; border-radius: 22px; padding: 22px 16px 14px;
+            box-sizing: border-box; box-shadow: 0 16px 40px rgba(0,0,0,0.18); }
+        .bcr-confirm-title { text-align: center; font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 600; color: #111113; margin-bottom: 18px; }
+        .bcr-confirm-btns { display: flex; gap: 10px; }
+        .bcr-confirm-btns button { flex: 1; height: 42px; border: none; border-radius: 21px; cursor: pointer;
+            font-family: inherit; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; }
+        .bcr-confirm-btns #bcr-stk-confirm-cancel { background: #f2f2f4; color: #111113; }
+        .bcr-confirm-btns #bcr-stk-confirm-ok { background: #111113; color: #fff; }
+        /* 拉伸区域 / 内容区域 编辑器：纯文字子标签 + 浅灰画布 */
+        .bcr-slice-tabs { display: flex; gap: 0; margin: 0 18px 10px; padding: 0; border-radius: 0; background: transparent;
+            border-bottom: 1px solid rgba(0,0,0,0.06); }
+        .bcr-slice-tab { position: relative; flex: 1; border: none; border-radius: 0; padding: 6px 4px 10px; cursor: pointer;
+            font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 600; color: #8e8e93; background: transparent; }
+        .bcr-slice-tab.on { color: #111113; font-weight: 700; background: transparent; box-shadow: none; }
+        .bcr-slice-tab.on::after { content: ''; position: absolute; left: 50%; bottom: -1px; width: 24px; height: 2px; transform: translateX(-50%);
+            border-radius: 2px; background: #111113; }
+        .bcr-slice-stage { position: relative; background: #f5f5f7; border-radius: 16px; border: none; padding: 10px; margin: 0 14px 14px; text-align: center; overflow: hidden; }
+        .bcr-slice-empty { padding: 28px 0; color: #8e8e93; font-size: calc(12px * var(--app-font-scale, 1)); }
+        .bcr-slice-wrap { position: relative; display: inline-block; max-width: 100%; vertical-align: top; user-select: none;
+            -webkit-user-select: none; touch-action: none; }
+        .bcr-slice-wrap > img { display: block; max-width: 100%; max-height: 240px; pointer-events: none; -webkit-user-drag: none; }
+        .bcr-slice-overlay { position: absolute; inset: 0; overflow: visible; }
+        .bcr-slice-box { position: absolute; border: 2px dashed #111113; background: rgba(17,17,19,0.05); border-radius: 4px;
+            box-sizing: border-box; pointer-events: none; }
+        .bcr-slice-hit { position: absolute; z-index: 2; touch-action: none; }
+        .bcr-slice-hit.v { top: 0; bottom: 0; width: 26px; margin-left: -13px; cursor: ew-resize; }
+        .bcr-slice-hit.h { left: 0; right: 0; height: 26px; margin-top: -13px; cursor: ns-resize; }
+        .bcr-slice-hit.v::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 0;
+            transform: translateX(-1px); border-left: 2px dashed #111113; }
+        .bcr-slice-hit.h::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 0;
+            transform: translateY(-1px); border-top: 2px dashed #111113; }
+        .bcr-slice-hit::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+            margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; border: 2px solid #111113;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.18); }
+        .bcr-slice-overlay.mode-stretch .bcr-slice-box,
+        .bcr-slice-overlay.mode-stretch .bcr-slice-hit[data-mode="content"] { display: none; }
+        .bcr-slice-overlay.mode-content .bcr-slice-hit[data-mode="stretch"] { display: none; }
+        .bcr-mini-btn { border: none; background: #f2f2f4; color: #111113; border-radius: 999px; padding: 6px 12px;
+            font-size: calc(12px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer; }
+        /* 气泡大小滑杆：普通细轨道 + 黑色圆点，纯 CSS 无液态玻璃 / 无动画，滚动和拖动更省 */
+        .bcr-size-slider { width: 100%; margin: 0; accent-color: #111113; }
+        #bubble-creator-overlay .bcr-size-slider {
+            -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 24px;
+            margin: 0; padding: 0; border: 0; outline: none; background: transparent; cursor: pointer;
+            --lg-fill: 0%; --lg-accent: #111113; --lg-track: #e2e2e7;
+        }
+        #bubble-creator-overlay .bcr-size-slider::-webkit-slider-runnable-track {
+            height: 4px; border-radius: 2px; background: #e2e2e7; box-shadow: none;
+        }
+        #bubble-creator-overlay .bcr-size-slider::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin-top: -7px;
+            border: none; border-radius: 50%; background: #111113; box-shadow: none;
+            transition: none; transform: none;
+        }
+        #bubble-creator-overlay .bcr-size-slider:active::-webkit-slider-thumb {
+            transform: none; background: #111113; box-shadow: none;
+            -webkit-backdrop-filter: none; backdrop-filter: none;
+        }
+        #bubble-creator-overlay .bcr-size-slider::-moz-range-track {
+            height: 4px; border-radius: 2px; background: #e2e2e7; box-shadow: none;
+        }
+        #bubble-creator-overlay .bcr-size-slider::-moz-range-progress {
+            height: 4px; border-radius: 2px; background: #111113;
+        }
+        #bubble-creator-overlay .bcr-size-slider::-moz-range-thumb {
+            width: 18px; height: 18px; border: none; border-radius: 50%; background: #111113; box-shadow: none;
+        }
     `;
     document.head.appendChild(st);
 
@@ -667,79 +864,141 @@ function _ensureBubbleLibOverlay() {
     cr.id = 'bubble-creator-overlay';
     cr.innerHTML = `
         <div class="bcr-header">
-            <button class="blo-back" id="bcr-back">‹</button>
-            <div class="blo-title" id="bcr-title">创建气泡</div>
-            <div class="bcr-mode" id="bcr-mode">
-                <button type="button" class="bcr-mode-btn on" data-mode="css">CSS</button>
-                <button type="button" class="bcr-mode-btn" data-mode="upload">上传</button>
+            <button class="blo-back" id="bcr-back" aria-label="返回">‹</button>
+            <div class="bcr-title-text">创建气泡</div>
+            <button type="button" class="bcr-save-top" id="bcr-save-big">创建</button>
+        </div>
+        <div class="bcr-tabs-wrap">
+            <div class="bcr-tabs" id="bcr-tabs">
+                <button type="button" class="bcr-tab bcr-mode-up on" data-tab="basic">基础</button>
+                <button type="button" class="bcr-tab bcr-mode-up" data-tab="shape">拉伸</button>
+                <button type="button" class="bcr-tab bcr-mode-up" data-tab="sticker">贴纸</button>
+                <button type="button" class="bcr-tab bcr-mode-css" data-tab="css">样式</button>
+            </div>
+        </div>
+        <div class="bcr-preview-dock">
+            <div class="bcr-card bcr-preview-card">
+                <div class="bcr-preview" id="bcr-preview"></div>
             </div>
         </div>
         <div class="bcr-body">
-            <div class="bcr-card">
-                <div class="bcr-preview" id="bcr-preview"></div>
-            </div>
-            <div class="bcr-card">
-                <div class="bcr-head">气泡名字 <span class="bcr-chev">▾</span></div>
-                <div class="bcr-card-body">
-                    <input class="bcr-name-input" id="bcr-name" maxlength="12" placeholder="我的气泡">
-                </div>
-            </div>
-            <div class="bcr-card bcr-mode-up" id="bcr-sec-bgimg">
-                <div class="bcr-head">气泡背景图 <span class="bcr-chev">▾</span></div>
-                <div class="bcr-card-body">
-                    <div class="bcr-uploads">
-                        <div class="bcr-upload" id="bcr-up-recv"></div>
-                        <div class="bcr-upload" id="bcr-up-send"></div>
-                        <input type="file" id="bcr-file-send" accept="image/png,image/webp" style="display:none">
-                        <input type="file" id="bcr-file-recv" accept="image/png,image/webp" style="display:none">
+            <div class="bcr-panel bcr-mode-up active" data-panel="basic">
+                <div class="bcr-card bcr-group" id="bcr-basic-group">
+                    <div class="bcr-num bcr-name-row">
+                        <label for="bcr-title">气泡名称</label>
+                        <input type="text" id="bcr-title" maxlength="12" placeholder="未命名" autocomplete="off" aria-label="气泡名称">
+                    </div>
+                    <div class="bcr-subsection" id="bcr-sec-bgimg">
+                        <div class="bcr-num bcr-picker-row" id="bcr-up-send" role="button" tabindex="0" aria-label="选择气泡背景图">
+                            <span class="bcr-up-label">气泡背景图</span>
+                            <span class="bcr-picker-right"><span class="bcr-up-val" id="bcr-up-send-val">未上传</span><span class="bcr-chev bcr-chev-static">›</span></span>
+                        </div>
+                        <input type="file" id="bcr-file-send" accept="image/png,image/webp,image/jpeg" style="display:none">
+                    </div>
+                    <div class="bcr-subsection" id="bcr-sec-bubblescale">
+                        <div class="bcr-head bcr-head-static">
+                            <span>气泡大小</span>
+                            <span class="bcr-head-value">
+                                <input type="number" class="bcr-size-num" id="bcr-bubblesize-num" min="50" max="150" step="5" value="100" inputmode="numeric">
+                                <span class="bcr-size-unit">%</span>
+                            </span>
+                        </div>
+                        <div class="bcr-size-row">
+                            <input type="range" class="bcr-size-slider lgr-skip" id="bcr-bubblesize" min="50" max="150" step="5" value="100">
+                        </div>
+                    </div>
+                    <div class="bcr-subsection bcr-collapsible" id="bcr-sec-bubblepos">
+                        <div class="bcr-head"><span>气泡位置</span><span class="bcr-chev">›</span></div>
+                        <div class="bcr-card-body">
+                            <div class="bcr-num-row" id="bcr-bubblepos"></div>
+                        </div>
                     </div>
                 </div>
             </div>
-            <div class="bcr-card bcr-mode-up" id="bcr-sec-bgadj">
-                <div class="bcr-head">背景调整 <span class="bcr-chev">▾</span></div>
-                <div class="bcr-card-body">
-                    <div class="bcr-num-row" id="bcr-bgadj"></div>
+            <div class="bcr-panel bcr-mode-up" data-panel="shape">
+                <div class="bcr-card bcr-group" id="bcr-shape-group">
+                    <div class="bcr-subsection bcr-collapsible" id="bcr-sec-slice">
+                        <div class="bcr-head"><span>拉伸区域</span><span class="bcr-chev">›</span></div>
+                        <div class="bcr-card-body">
+                            <div class="bcr-slice-tabs">
+                                <button type="button" class="bcr-slice-tab on" data-smode="stretch">修改拉伸区域</button>
+                                <button type="button" class="bcr-slice-tab" data-smode="content">修改内容区域</button>
+                            </div>
+                            <div class="bcr-slice-stage" id="bcr-slice-editor"></div>
+                        </div>
+                    </div>
+                    <div class="bcr-subsection bcr-collapsible" id="bcr-sec-textpad">
+                        <div class="bcr-head"><span>文字位置</span><span class="bcr-chev">›</span></div>
+                        <div class="bcr-card-body">
+                            <div class="bcr-num-row" id="bcr-textpad"></div>
+                        </div>
+                    </div>
+                    <div class="bcr-subsection bcr-collapsible" id="bcr-sec-bgadj">
+                        <div class="bcr-head"><span>背景调整</span><span class="bcr-chev">›</span></div>
+                        <div class="bcr-card-body">
+                            <div class="bcr-num-row" id="bcr-bgadj"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <div class="bcr-card bcr-mode-up" id="bcr-sec-textpad">
-                <div class="bcr-head">文字位置 <span class="bcr-chev">▾</span></div>
-                <div class="bcr-card-body">
-                    <div class="bcr-num-row" id="bcr-textpad"></div>
-                </div>
-            </div>
-            <div class="bcr-card bcr-mode-up" id="bcr-sec-sticker">
-                <div class="bcr-head">贴纸 <button type="button" class="bcr-mini-btn" id="bcr-sticker-del" style="display:none">移除贴纸</button> <span class="bcr-chev">▾</span></div>
-                <div class="bcr-card-body">
-                    <div class="bcr-uploads">
-                        <div class="bcr-upload" id="bcr-up-sticker"></div>
+            <div class="bcr-panel bcr-mode-up" data-panel="sticker">
+                <div class="bcr-card" id="bcr-sec-sticker">
+                    <div class="bcr-head"><span>贴纸</span><button type="button" class="bcr-mini-btn" id="bcr-sticker-del" style="display:none">移除贴纸</button></div>
+                    <div class="bcr-card-body">
+                        <div class="bcr-num bcr-upload-row" id="bcr-up-sticker" role="button" tabindex="0" aria-label="选择贴纸">
+                            <span class="bcr-up-label">贴纸图片</span>
+                            <span class="bcr-picker-right"><span class="bcr-up-val" id="bcr-up-sticker-val">未上传</span><span class="bcr-chev bcr-chev-static">›</span></span>
+                        </div>
                         <input type="file" id="bcr-file-sticker" accept="image/png,image/webp" style="display:none">
                         <div class="bcr-sticker-tools" id="bcr-sticker-tools" style="display:none">
-                            <div class="bcr-num-row" id="bcr-stkxy" style="width:100%"></div>
+                            <div class="bcr-num-row" id="bcr-stkxy"></div>
                             <div class="bcr-arrow-row">
                                 <button type="button" class="bcr-arrow" id="bcr-stk-left" aria-label="左移">←</button>
                                 <button type="button" class="bcr-arrow" id="bcr-stk-up" aria-label="上移">↑</button>
                                 <button type="button" class="bcr-arrow" id="bcr-stk-down" aria-label="下移">↓</button>
                                 <button type="button" class="bcr-arrow" id="bcr-stk-right" aria-label="右移">→</button>
                             </div>
-                            <input type="range" class="bcr-size-slider" id="bcr-stksize" min="10" max="70" value="32">
+                            <div class="bcr-stk-size">
+                                <input type="range" class="bcr-size-slider lgr-skip" id="bcr-stksize" min="5" max="90" value="32">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bcr-stk-lib-head">
+                    <span>贴纸库</span>
+                    <button type="button" class="bcr-stk-lib-manage" id="bcr-stk-manage">管理</button>
+                </div>
+                <div class="bcr-stk-lib" id="bcr-stk-library"></div>
+                <div class="bcr-stk-lib-bar" id="bcr-stk-lib-bar">
+                    <button type="button" class="bcr-stk-lib-del" id="bcr-stk-lib-del" disabled>删除</button>
+                </div>
+            </div>
+            <div class="bcr-panel bcr-mode-css" data-panel="css">
+                <div class="bcr-card" id="bcr-sec-css">
+                    <div class="bcr-head"><span>自定义 CSS</span></div>
+                    <div class="bcr-card-body">
+                        <div class="bcr-num bcr-name-row">
+                            <label for="bcr-title-css">气泡名称</label>
+                            <input type="text" id="bcr-title-css" maxlength="12" placeholder="未命名" autocomplete="off" aria-label="气泡名称">
+                        </div>
+                        <textarea class="bcr-css" id="bcr-css" rows="8" spellcheck="false" placeholder="写 .message-bubble / .message-bubble.sent / .received 的样式"></textarea>
+                        <div class="bcr-num bcr-picker-row bcr-row-sep" id="bcr-import-txt" role="button" tabindex="0" aria-label="导入 TXT 或 CSS">
+                            <span class="bcr-up-label">导入 TXT / CSS</span>
+                            <span class="bcr-picker-right"><span class="bcr-chev bcr-chev-static">›</span></span>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="bcr-card bcr-mode-css" id="bcr-sec-css">
-                <div class="bcr-head">自定义 CSS <span class="bcr-chev">▾</span></div>
-                <div class="bcr-card-body">
-                    <textarea class="bcr-css" id="bcr-css" rows="6" spellcheck="false" placeholder="写 .message-bubble / .message-bubble.sent / .received 的样式，或直接导入 TXT / CSS"></textarea>
+        </div>
+        <input type="file" id="bcr-file-txtcss" accept=".txt,.csv,.css,text/plain,text/csv,text/css" style="display:none">
+        <div class="bcr-confirm-mask" id="bcr-stk-confirm" style="display:none">
+            <div class="bcr-confirm-card" role="dialog" aria-modal="true" aria-label="删除贴纸">
+                <div class="bcr-confirm-title">删除贴纸</div>
+                <div class="bcr-confirm-btns">
+                    <button type="button" id="bcr-stk-confirm-cancel">取消</button>
+                    <button type="button" id="bcr-stk-confirm-ok">删除</button>
                 </div>
             </div>
-            <div class="bcr-card bcr-mode-css" id="bcr-sec-txtcss">
-                <button type="button" class="bcr-ktheme-btn" id="bcr-txtcss">导入 TXT / CSV / CSS</button>
-                <input type="file" id="bcr-file-txtcss" accept=".txt,.csv,.css,text/plain,text/csv,text/css" multiple style="display:none">
-            </div>
-            <div class="bcr-card bcr-mode-up" id="bcr-sec-ktheme">
-                <button type="button" class="bcr-ktheme-btn" id="bcr-ktheme">导入 .ktheme / 成对 PNG 文件</button>
-            </div>
-            <button type="button" class="bcr-save-big" id="bcr-save-big">创建</button>
         </div>`;
     document.body.appendChild(cr);
 
@@ -758,6 +1017,7 @@ function _ensureBubbleLibOverlay() {
             menu.style.cssText = 'position:fixed;inset:0;z-index:10015;background:rgba(0,0,0,0.35);display:none;align-items:flex-end;justify-content:center;';
             menu.innerHTML = '<div style="width:88%;max-width:360px;margin:0 auto 24px;background:#fff;border-radius:16px;overflow:hidden;">'
                 + '<button type="button" id="blo-pm-create" style="display:block;width:100%;padding:16px 0;border:none;border-bottom:0.5px solid rgba(0,0,0,0.08);background:#fff;font-size:calc(15px * var(--app-font-scale, 1));color:#111;cursor:pointer;">创建气泡</button>'
+                + '<button type="button" id="blo-pm-import" style="display:block;width:100%;padding:16px 0;border:none;border-bottom:0.5px solid rgba(0,0,0,0.08);background:#fff;font-size:calc(15px * var(--app-font-scale, 1));color:#111;cursor:pointer;">导入气泡</button>'
                 + '<button type="button" id="blo-pm-mymanage" style="display:block;width:100%;padding:16px 0;border:none;border-bottom:0.5px solid rgba(0,0,0,0.08);background:#fff;font-size:calc(15px * var(--app-font-scale, 1));color:#111;cursor:pointer;">管理气泡</button>'
                 + '<button type="button" id="blo-pm-manage" style="display:block;width:100%;padding:16px 0;border:none;background:#fff;font-size:calc(15px * var(--app-font-scale, 1));color:#111;cursor:pointer;">管理气泡预设</button>'
                 + '<button type="button" id="blo-pm-cancel" style="display:block;width:calc(100% - 16px);margin:8px;padding:14px 0;border:none;border-radius:16px;background:#f2f3f7;font-size:calc(15px * var(--app-font-scale, 1));font-weight:600;color:#111;cursor:pointer;">取消</button>'
@@ -768,6 +1028,10 @@ function _ensureBubbleLibOverlay() {
             menu.querySelector('#blo-pm-create').addEventListener('click', () => {
                 menu.style.display = 'none';
                 _openBubbleCreator();
+            });
+            menu.querySelector('#blo-pm-import').addEventListener('click', () => {
+                menu.style.display = 'none';
+                document.getElementById('blo-file').click();
             });
             menu.querySelector('#blo-pm-mymanage').addEventListener('click', () => {
                 menu.style.display = 'none';
@@ -806,71 +1070,134 @@ function _ensureBubbleLibOverlay() {
     /* ── 创建页事件 ── */
     document.getElementById('bcr-back').addEventListener('click', _closeBubbleCreator);
     document.getElementById('bcr-save-big').addEventListener('click', _blSaveCreated);
-    /* 右上角切创建方式 */
-    document.querySelectorAll('#bcr-mode .bcr-mode-btn').forEach(btn => {
-        btn.addEventListener('click', () => _blSetCreatorMode(btn.dataset.mode));
-    });
+    /* 旧 CSS 气泡编辑面板里的 TXT / CSS 导入 */
+    document.getElementById('bcr-import-txt').addEventListener('click', () => document.getElementById('bcr-file-txtcss').click());
     document.getElementById('bcr-up-send').addEventListener('click', () => document.getElementById('bcr-file-send').click());
-    document.getElementById('bcr-up-recv').addEventListener('click', () => document.getElementById('bcr-file-recv').click());
     document.getElementById('bcr-up-sticker').addEventListener('click', () => document.getElementById('bcr-file-sticker').click());
     document.getElementById('bcr-file-send').addEventListener('change', e => _blHandleBubbleUpload(e, 'send'));
-    document.getElementById('bcr-file-recv').addEventListener('change', e => _blHandleBubbleUpload(e, 'recv'));
     document.getElementById('bcr-file-sticker').addEventListener('change', e => _blHandleBubbleUpload(e, 'sticker'));
     document.getElementById('bcr-sticker-del').addEventListener('click', e => {
         e.stopPropagation();
-        _blCreate.stickerSrc = '';
+        _blRemoveActiveSticker();
         _blRenderCreatorTools();
     });
-    /* 手风琴：点击栏头展开/收起 */
-    cr.querySelectorAll('.bcr-card .bcr-head').forEach(h => {
-        h.addEventListener('click', () => h.parentElement.classList.toggle('open'));
+    /* 贴纸库：普通模式点贴纸就再贴一张到气泡上（可重复贴多张）；管理模式多选后删除 */
+    document.getElementById('bcr-stk-library').addEventListener('click', e => {
+        const tile = e.target && e.target.closest ? e.target.closest('.bcr-stk-tile') : null;
+        if (!tile) return;
+        const item = _getBubbleStickerLibrary().find(x => x.id === tile.dataset.id);
+        if (!item) return;
+        if (_blStkManageMode) {
+            if (_blStkManagePick.has(item.id)) _blStkManagePick.delete(item.id);
+            else _blStkManagePick.add(item.id);
+            _blRenderStickerLibrary();
+        } else {
+            _blAddSticker(item.src, item.id);
+            _blRenderCreatorTools();
+        }
     });
+    document.getElementById('bcr-stk-manage').addEventListener('click', () => {
+        if (!_getBubbleStickerLibrary().length) return;
+        _blStkManageMode = !_blStkManageMode;
+        _blStkManagePick.clear();
+        _blRenderStickerLibrary();
+    });
+    document.getElementById('bcr-stk-lib-del').addEventListener('click', () => {
+        if (!_blStkManagePick.size) return;
+        const mask = document.getElementById('bcr-stk-confirm');
+        if (mask) mask.style.display = 'flex';
+    });
+    document.getElementById('bcr-stk-confirm-cancel').addEventListener('click', () => {
+        const mask = document.getElementById('bcr-stk-confirm');
+        if (mask) mask.style.display = 'none';
+    });
+    document.getElementById('bcr-stk-confirm-ok').addEventListener('click', () => {
+        const mask = document.getElementById('bcr-stk-confirm');
+        if (mask) mask.style.display = 'none';
+        _blDeletePickedStickers();
+    });
+    document.getElementById('bcr-stk-confirm').addEventListener('click', e => {
+        if (e.target === e.currentTarget) e.currentTarget.style.display = 'none';
+    });
+    /* 分类标签切换：基础 / 拉伸 / 贴纸 */
+    document.querySelectorAll('#bcr-tabs .bcr-tab').forEach(btn => {
+        btn.addEventListener('click', () => _blSetCreatorTab(btn.dataset.tab));
+    });
+    /* 气泡名称：位于「基础」第一行；旧 CSS 气泡的样式面板里也有一个同名输入框 */
+    const _blBindNameInput = (inp, other) => {
+        if (!inp) return;
+        inp.addEventListener('input', () => {
+            _blCreate.name = inp.value;
+            if (other && other.value !== inp.value) other.value = inp.value;
+        });
+        inp.addEventListener('focus', () => { try { inp.select(); } catch (e) { /* 忽略 */ } });
+        inp.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+        });
+    };
+    _blBindNameInput(document.getElementById('bcr-title'), document.getElementById('bcr-title-css'));
+    _blBindNameInput(document.getElementById('bcr-title-css'), document.getElementById('bcr-title'));
     document.getElementById('bcr-stksize').addEventListener('input', e => {
-        _blCreate.stickerScale = Number(e.target.value) || 32;
+        const v = Math.max(5, Math.min(90, Number(e.target.value) || 32));
+        if (!_blActiveSticker()) return;
+        _blSetStickerProp('stickerScale', v);
+        const numEl = document.querySelector('#bcr-stkxy .bcr-num[data-key="stickerScale"] input');
+        if (numEl) numEl.value = v;
         _blRenderCreatorPreview();
     });
-    document.getElementById('bcr-ktheme').addEventListener('click', () => document.getElementById('blo-file').click());
-
-    /* 导入 TXT / CSV / CSS：单个填进 CSS 框手动命名；多个走批量创建（数字命名，直接入库） */
-    document.getElementById('bcr-txtcss').addEventListener('click', () => document.getElementById('bcr-file-txtcss').click());
+    const bsRange = document.getElementById('bcr-bubblesize');
+    const bsNum = document.getElementById('bcr-bubblesize-num');
+    if (bsRange) bsRange.addEventListener('input', e => _blSetBubbleScale(e.target.value));
+    if (bsNum) {
+        bsNum.addEventListener('input', e => {
+            if (String(e.target.value).trim() === '') return;
+            const n = Number(e.target.value);
+            if (!Number.isFinite(n)) return;
+            const v = Math.max(50, Math.min(150, Math.round(n)));
+            _blCreate.bubbleScale = v;
+            _blSyncBubbleScaleSlider(v);
+            _blRenderCreatorPreview();
+            _blSyncSliceEditor();
+        });
+        const commitScale = e => {
+            _blSetBubbleScale(e.target.value);
+            e.target.value = _blCreate.bubbleScale;
+        };
+        bsNum.addEventListener('change', commitScale);
+        bsNum.addEventListener('blur', commitScale);
+    }
+    /* 导入 TXT / CSS：只用于旧版纯 CSS 气泡，填进当前编辑框，不再从 CSS 新建气泡 */
     document.getElementById('bcr-file-txtcss').addEventListener('change', async e => {
         const files = Array.from((e.target.files || []));
         e.target.value = '';
         if (!files.length) return;
-        if (files.length === 1) {
-            const f = files[0];
-            const r = new FileReader();
-            r.onload = () => {
-                const txt = String(r.result || '');
-                if (!txt.trim()) { if (typeof showToast === 'function') showToast('这个文件是空的'); return; }
-                const ta = document.getElementById('bcr-css');
-                ta.value = txt;
-                _blCreate.customCss = txt;
-                _blSyncPreviewCss();
-                const card = ta.closest('.bcr-card');
-                if (card) card.classList.add('open');
-                // 名字还空着就用文件名当名字
-                const nmEl = document.getElementById('bcr-name');
-                if (nmEl && !nmEl.value.trim()) {
-                    nmEl.value = f.name.replace(/\.(txt|csv|css)$/i, '').slice(0, 12);
-                    _blCreate.name = nmEl.value;
-                }
-                if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                if (typeof showToast === 'function') showToast('已导入到自定义 CSS');
-            };
-            r.onerror = () => { if (typeof showToast === 'function') showToast('这个文件读不出来'); };
-            r.readAsText(f, 'utf-8');
-            return;
-        }
-        await _blBatchImportCss(files);
+        const f = files[0];
+        const r = new FileReader();
+        r.onload = () => {
+            const txt = String(r.result || '');
+            if (!txt.trim()) { if (typeof showToast === 'function') showToast('这个文件是空的'); return; }
+            const ta = document.getElementById('bcr-css');
+            if (ta) ta.value = txt;
+            _blCreate.customCss = txt;
+            _blSyncPreviewCss();
+            const nmEl = document.getElementById('bcr-title');
+            if (nmEl && !nmEl.value.trim()) {
+                nmEl.value = f.name.replace(/\.(txt|csv|css)$/i, '').slice(0, 12);
+                _blCreate.name = nmEl.value;
+            }
+            if (typeof showToast === 'function') showToast('已导入到自定义 CSS');
+        };
+        r.onerror = () => { if (typeof showToast === 'function') showToast('这个文件读不出来'); };
+        r.readAsText(f, 'utf-8');
     });
     document.getElementById('bcr-css').addEventListener('input', e => {
         _blCreate.customCss = e.target.value;
         _blSyncPreviewCss();
     });
     const nudge = (dx, dy) => {
-        _blCreate.stickerX = Math.min(100, Math.max(0, _blCreate.stickerX + dx));
-        _blCreate.stickerY = Math.min(100, Math.max(0, _blCreate.stickerY + dy));
+        if (!_blActiveSticker()) return;
+        _blSetStickerProp('stickerX', _blGetStickerProp('stickerX') + dx);
+        _blSetStickerProp('stickerY', _blGetStickerProp('stickerY') + dy);
         _blSyncCreatorNumFields();
         _blRenderCreatorPreview();
     };
@@ -878,20 +1205,74 @@ function _ensureBubbleLibOverlay() {
     document.getElementById('bcr-stk-right').addEventListener('click', () => nudge(2, 0));
     document.getElementById('bcr-stk-up').addEventListener('click', () => nudge(0, -2));
     document.getElementById('bcr-stk-down').addEventListener('click', () => nudge(0, 2));
+    document.querySelectorAll('#bcr-sec-slice .bcr-slice-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+            _blCreate.sliceMode = btn.dataset.smode === 'content' ? 'content' : 'stretch';
+            _blSyncSliceEditor();
+        });
+    });
+    document.getElementById('bcr-slice-editor').addEventListener('pointerdown', _blSlicePointerDown);
+    _blBindPreviewBubbleDrag();
+    /* 分组头点击折叠 / 展开（气泡位置、拉伸区域、文字位置、背景调整） */
+    document.querySelectorAll('#bubble-creator-overlay .bcr-collapsible > .bcr-head').forEach(head => {
+        head.addEventListener('click', e => {
+            if (e.target.closest('button, input, select, textarea, a')) return;
+            const sec = head.closest('.bcr-collapsible');
+            if (sec) sec.classList.toggle('collapsed');
+        });
+    });
+    /* 设置行支持键盘回车/空格触发选择文件 */
+    ['bcr-up-send', 'bcr-up-sticker', 'bcr-import-txt'].forEach(id => {
+        const row = document.getElementById(id);
+        if (!row) return;
+        row.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); }
+        });
+    });
 
     _blBuildCreatorFields();
     _blOverlayReady = true;
 }
 
-/* 数值输入框（label + number input） */
+/* 数值输入框（label + number input）：输入时夹到范围内，失焦时回写夹紧后的值 */
 function _blNumField(label, value, min, max, onInput) {
     const wrap = document.createElement('div');
     wrap.className = 'bcr-num';
     const lab = document.createElement('label');
     lab.textContent = label;
     const inp = document.createElement('input');
-    inp.type = 'number'; inp.value = value; inp.min = min; inp.max = max;
-    inp.addEventListener('input', () => onInput(Number(inp.value) || 0));
+    inp.type = 'number'; inp.min = min; inp.max = max; inp.step = 1;
+    const clamp = v => Math.min(max, Math.max(min, v));
+    let last = clamp(Number(value) || 0);
+    inp.value = last;
+    const commit = (raw, rewrite) => {
+        const n = Number(raw);
+        if (!Number.isFinite(n)) return;
+        const v = clamp(n);
+        last = v;
+        if (rewrite) inp.value = v;
+        onInput(v);
+    };
+    inp.addEventListener('focus', () => {
+        const n = Number(inp.value);
+        if (Number.isFinite(n)) last = clamp(n);
+    });
+    inp.addEventListener('input', () => {
+        const raw = String(inp.value).trim();
+        if (raw === '' || raw === '-' || raw === '+' || raw === '.') return;
+        commit(raw, false);
+    });
+    inp.addEventListener('change', () => {
+        const raw = String(inp.value).trim();
+        if (raw === '') { inp.value = last; onInput(last); return; }
+        commit(raw, true);
+    });
+    inp.addEventListener('blur', () => {
+        const raw = String(inp.value).trim();
+        if (raw === '') { inp.value = last; return; }
+        const n = Number(raw);
+        inp.value = Number.isFinite(n) ? clamp(n) : last;
+    });
     wrap.appendChild(lab); wrap.appendChild(inp);
     return wrap;
 }
@@ -916,16 +1297,33 @@ function _blBuildCreatorFields() {
             const f = _blNumField(label, _blCreate.textPad[key], -60, 60, v => {
                 _blCreate.textPad[key] = v;
                 _blRenderCreatorPreview();
+                _blSyncSliceEditor();
             });
             f.dataset.key = key;
             tpBox.appendChild(f);
         });
     }
+    const bpBox = document.getElementById('bcr-bubblepos');
+    if (bpBox && !bpBox.childElementCount) {
+        [['左右移动', 'bubbleX', -40, 40], ['上下移动', 'bubbleY', -40, 40]].forEach(([label, key, min, max]) => {
+            const f = _blNumField(label, _blCreate[key], min, max, v => {
+                _blCreate[key] = v;
+                _blRenderCreatorPreview();
+            });
+            f.dataset.key = key;
+            bpBox.appendChild(f);
+        });
+    }
     const skBox = document.getElementById('bcr-stkxy');
     if (skBox && !skBox.childElementCount) {
         [['X', 'stickerX', 0, 100], ['Y', 'stickerY', 0, 100], ['大小', 'stickerScale', 5, 90]].forEach(([label, key, min, max]) => {
-            const f = _blNumField(label, _blCreate[key], min, max, v => {
-                _blCreate[key] = v;
+            const f = _blNumField(label, _blGetStickerProp(key), min, max, v => {
+                if (!_blActiveSticker()) return;
+                _blSetStickerProp(key, v);
+                if (key === 'stickerScale') {
+                    const sizeEl = document.getElementById('bcr-stksize');
+                    if (sizeEl) sizeEl.value = v;
+                }
                 _blRenderCreatorPreview();
             });
             f.dataset.key = key;
@@ -934,16 +1332,36 @@ function _blBuildCreatorFields() {
     }
 }
 
+/* 气泡大小：50~150%，同步滑杆/数字框并刷新预览与内容区域框 */
+function _blSetBubbleScale(v) {
+    const n = Math.max(50, Math.min(150, Math.round(Number(v) || 100)));
+    _blCreate.bubbleScale = n;
+    _blSyncBubbleScaleSlider(n);
+    const num = document.getElementById('bcr-bubblesize-num');
+    if (num) num.value = n;
+    _blRenderCreatorPreview();
+    _blSyncSliceEditor();
+}
+function _blSyncBubbleScaleSlider(v) {
+    const sl = document.getElementById('bcr-bubblesize');
+    if (sl) sl.value = v;
+}
+
 /* 把状态同步回数值输入框 */
 function _blSyncCreatorNumFields() {
-    document.querySelectorAll('#bcr-bgadj input, #bcr-textpad input, #bcr-stkxy input').forEach(inp => {
+    document.querySelectorAll('#bcr-bgadj input, #bcr-textpad input, #bcr-stkxy input, #bcr-bubblepos input').forEach(inp => {
         const box = inp.closest('.bcr-num');
         const key = box && box.dataset.key;
         if (!key) return;
-        inp.value = ['t', 'r', 'b', 'l'].includes(key) ? _blCreate.textPad[key] : _blCreate[key];
+        if (['t', 'r', 'b', 'l'].includes(key)) inp.value = _blCreate.textPad[key];
+        else if (['stickerX', 'stickerY', 'stickerScale'].includes(key)) { if (_blActiveSticker()) inp.value = _blGetStickerProp(key); }
+        else inp.value = _blCreate[key];
     });
     const sizeEl = document.getElementById('bcr-stksize');
-    if (sizeEl) sizeEl.value = _blCreate.stickerScale;
+    if (sizeEl && _blActiveSticker()) sizeEl.value = _blGetStickerProp('stickerScale');
+    _blSyncBubbleScaleSlider(_blCreate.bubbleScale);
+    const bsNum = document.getElementById('bcr-bubblesize-num');
+    if (bsNum && document.activeElement !== bsNum) bsNum.value = _blCreate.bubbleScale;
 }
 
 /* ══ 豹宝图标图库（本地图标：assets/baobao-icons） ══ */
@@ -1055,56 +1473,151 @@ function _closeBubbleLibOverlay() {
 
 function _openBubbleCreator(theme) {
     _ensureBubbleLibOverlay();
-    if (theme && theme.id) {
+    const editing = !!(theme && theme.id);
+    if (editing) {
         _blPrefillCreator(theme);
     } else {
         _blResetCreator();
     }
-    /* 每次进入创建页，各栏默认收起 */
-    document.querySelectorAll('#bubble-creator-overlay .bcr-card.open').forEach(c => c.classList.remove('open'));
-    const tEl = document.getElementById('bcr-title');
-    if (tEl) tEl.textContent = (theme && theme.id) ? '编辑气泡' : '创建气泡';
     const saveBtn = document.getElementById('bcr-save-big');
-    if (saveBtn) saveBtn.textContent = (theme && theme.id) ? '保存修改' : '创建';
-    /* 新建默认落在「自定义 CSS」；编辑老气泡时按它自己的类型回填 */
-    _blSetCreatorMode((theme && (theme.send || theme.receive)) ? 'upload' : 'css');
+    if (saveBtn) saveBtn.textContent = editing ? '保存修改' : '创建';
+    const headTitle = document.querySelector('#bubble-creator-overlay .bcr-title-text');
+    if (headTitle) headTitle.textContent = editing ? '编辑气泡' : '创建气泡';
+    /* 新建只能上传；只有编辑旧版纯 CSS 气泡时才进样式面板 */
+    const legacyCss = editing && !(theme.send || theme.receive) && !!String(theme.customCss || '').trim();
+    _blSetCreatorMode(legacyCss ? 'css' : 'upload');
+    _blSyncNameInputs();
+    document.querySelectorAll('#bubble-creator-overlay .bcr-collapsible.collapsed').forEach(c => c.classList.remove('collapsed'));
     document.getElementById('bubble-creator-overlay').classList.add('visible');
 }
 
-/* 切换创建方式：css = 只写自定义 CSS；upload = 上传背景图 + 贴纸 */
+/* 创建方式：新建固定 upload；css 仅用于编辑旧版纯 CSS 气泡 */
 function _blSetCreatorMode(mode) {
-    _blCreate.mode = mode === 'upload' ? 'upload' : 'css';
+    const prevMode = _blCreate.mode;
+    _blCreate.mode = mode === 'css' ? 'css' : 'upload';
+    if (prevMode !== _blCreate.mode) _blCreate.tab = _blCreate.mode === 'css' ? 'css' : 'basic';
     const ov = document.getElementById('bubble-creator-overlay');
     if (ov) {
         ov.classList.toggle('mode-css', _blCreate.mode === 'css');
         ov.classList.toggle('mode-upload', _blCreate.mode === 'upload');
     }
-    document.querySelectorAll('#bcr-mode .bcr-mode-btn').forEach(b => {
-        b.classList.toggle('on', b.dataset.mode === _blCreate.mode);
-    });
+    _blSyncCreatorTabs();
+    const body = document.querySelector('#bubble-creator-overlay .bcr-body');
+    if (body) body.scrollTop = 0;
     _blRenderCreatorPreview();
 }
 
-/* 编辑模式：把已有气泡的资料灌回创建页（名字/图片/文字位置/自定义 CSS 均可改） */
-function _blPrefillCreator(theme) {
+/* 顶部分类标签：让每类功能一步直达，顶部预览固定常驻；切换标签时回到该组第一项 */
+function _blSetCreatorTab(tab) {
+    _blCreate.tab = tab;
+    _blSyncCreatorTabs();
+    const body = document.querySelector('#bubble-creator-overlay .bcr-body');
+    if (body) body.scrollTop = 0;
+}
+function _blSyncCreatorTabs() {
+    const mode = _blCreate.mode === 'css' ? 'css' : 'upload';
+    const valid = mode === 'css' ? ['css'] : ['basic', 'shape', 'sticker'];
+    let tab = _blCreate.tab;
+    if (!valid.includes(tab)) tab = mode === 'css' ? 'css' : 'basic';
+    _blCreate.tab = tab;
+    document.querySelectorAll('#bcr-tabs .bcr-tab').forEach(b => {
+        b.classList.toggle('on', b.dataset.tab === tab);
+    });
+    document.querySelectorAll('#bubble-creator-overlay .bcr-panel').forEach(p => {
+        p.classList.toggle('active', p.dataset.panel === tab);
+    });
+}
+function _blSyncNameInputs() {
+    ['bcr-title', 'bcr-title-css'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = _blCreate.name || '';
+    });
+}
+
+/* 编辑模式：把已有气泡的资料灌回创建页（名字/图片/拉伸区域/内容区域/气泡位置/CSS 均可改） */
+async function _blPrefillCreator(theme) {
     _blResetCreator();
     _blCreate.editingId = theme.id;
     _blCreate.name = theme.name || '';
-    _blCreate.sendRaw = theme.send || ''; _blCreate.sendSrc = theme.send || '';
-    _blCreate.recvRaw = theme.receive || ''; _blCreate.recvSrc = theme.receive || '';
-    _blCreate.sendGeo = { slice: theme.sendSlice, width: theme.sendWidth, textColor: theme.textColor, ratio: theme.sendRatio || null };
-    _blCreate.recvGeo = { slice: theme.receiveSlice, width: theme.receiveWidth, textColor: theme.textColor, ratio: theme.receiveRatio || null };
+    _blCreate.customCss = theme.customCss || '';
+    if (Number.isFinite(Number(theme.bubbleX))) _blCreate.bubbleX = Math.max(-40, Math.min(40, Math.round(Number(theme.bubbleX))));
+    if (Number.isFinite(Number(theme.bubbleY))) _blCreate.bubbleY = Math.max(-40, Math.min(40, Math.round(Number(theme.bubbleY))));
+    if (Number.isFinite(Number(theme.bubbleScale)) && Number(theme.bubbleScale) > 0) {
+        _blCreate.bubbleScale = Math.max(50, Math.min(150, Math.round(Number(theme.bubbleScale))));
+    }
+    const base = theme.send || theme.receive || '';
+    const hasBoth = !!(theme.send && theme.receive);
+    const storedMirror = hasBoth && theme.recvMirrored === true;
+    const sharedLegacy = hasBoth && theme.send === theme.receive;
+    const needDerive = !!base && (!hasBoth || sharedLegacy);
+    _blCreate.sendRaw = base;
+    if (base && hasBoth && !sharedLegacy) {
+        _blCreate.sendSrc = theme.send;
+        _blCreate.recvSrc = theme.receive;
+        _blCreate.recvAuto = storedMirror;
+        try {
+            const sImg = await _blLoadImage(theme.send);
+            const W = sImg.naturalWidth || sImg.width, H = sImg.naturalHeight || sImg.height;
+            _blCreate.srcW = W; _blCreate.srcH = H;
+            const sl = String(theme.sendSlice || '').trim().split(/\s+/).map(v => parseInt(v, 10) || 0);
+            if (theme.sliceV2 && sl.length === 4 && sl[0] > 0 && sl[3] > 0 && W - sl[1] > sl[3]) {
+                _blCreate.cuts = { x1: sl[3], x2: W - sl[1], y1: sl[0], y2: H - sl[2] };
+                const ws = String(theme.sendWidth || '').trim().split(/\s+/).map(v => parseFloat(v) || 0);
+                _blCreate.geoK = (ws.length === 4 && sl[0] > 0 && ws[0] > 0) ? ws[0] / sl[0] : (_BL_BASE_H / H);
+                _blCreate.sendGeo = { slice: theme.sendSlice, width: theme.sendWidth, textColor: theme.sendTextColor || theme.textColor, ratio: null };
+                _blCreate.recvGeo = { slice: theme.receiveSlice, width: theme.receiveWidth, textColor: theme.receiveTextColor || theme.textColor, ratio: null };
+            } else {
+                /* 旧版单张上传/旧成对图：按新算法重算拉伸区与紧凑边框宽度 */
+                const imgR = await _blLoadImage(theme.receive);
+                const RW = imgR.naturalWidth || imgR.width, RH = imgR.naturalHeight || imgR.height;
+                const color = theme.sendTextColor || theme.receiveTextColor || theme.textColor || '#333333';
+                if (storedMirror || sharedLegacy) {
+                    const cuts = _blComputeCutsV2(sImg);
+                    const k = _BL_BASE_H / H;
+                    _blCreate.cuts = cuts; _blCreate.geoK = k;
+                    _blCreate.sendGeo = _blGeoFromCuts(W, H, cuts, color, k, false);
+                    _blCreate.recvGeo = _blGeoFromCuts(RW, RH,
+                        hadCutsOnMirror(cuts, W, H, RW, RH), color, k, true);
+                } else {
+                    const cutsS = _blComputeCutsV2(sImg), cutsR = _blComputeCutsV2(imgR);
+                    const kS = _BL_BASE_H / H, kR = _BL_BASE_H / RH;
+                    _blCreate.cuts = cutsS; _blCreate.geoK = kS;
+                    _blCreate.sendGeo = _blGeoFromCuts(W, H, cutsS, color, kS, false);
+                    _blCreate.recvGeo = _blGeoFromCuts(RW, RH, cutsR, color, kR, false);
+                }
+            }
+        } catch (e) { /* 图片读取失败时保持空状态 */ }
+    } else if (base) {
+        /* 旧版单图两边共用 / 只有一边：用用户底图按新算法重新生成，角色边自动水平翻转 */
+        _blCreate.sendSrc = base;
+        _blCreate.recvSrc = '';
+        _blCreate.recvAuto = true;
+    }
     if (theme.textPad && typeof theme.textPad === 'object') {
         _blCreate.textPad = { t: Number(theme.textPad.t) || 0, r: Number(theme.textPad.r) || 0, b: Number(theme.textPad.b) || 0, l: Number(theme.textPad.l) || 0 };
     }
-    _blCreate.customCss = theme.customCss || '';
-    const nameEl = document.getElementById('bcr-name');
-    if (nameEl) nameEl.value = _blCreate.name;
+    _blSyncNameInputs();
     const cssEl = document.getElementById('bcr-css');
     if (cssEl) cssEl.value = _blCreate.customCss;
     _blSyncPreviewCss();
     _blSyncCreatorNumFields();
     _blRenderCreatorTools();
+    if (needDerive) {
+        if (!theme.sliceV2) _blCreate.textPad = { t: 4, r: 10, b: 4, l: 10 };
+        await _blApplyBgAdjust();
+        _blSyncCreatorNumFields();
+        _blRenderCreatorPreview();
+    }
+}
+
+/* 角色边镜像时的切线换算：尺寸相同直接左右互换，不同尺寸按比例换算（兼容旧成对图） */
+function hadCutsOnMirror(cuts, W, H, RW, RH) {
+    if (RW === W && RH === H) return { x1: W - cuts.x2, x2: W - cuts.x1, y1: cuts.y1, y2: cuts.y2 };
+    const sx = RW / W, sy = RH / H;
+    return {
+        x1: Math.round((W - cuts.x2) * sx), x2: Math.round((W - cuts.x1) * sx),
+        y1: Math.round(cuts.y1 * sy), y2: Math.round(cuts.y2 * sy)
+    };
 }
 
 function _closeBubbleCreator() {
@@ -1115,15 +1628,22 @@ function _closeBubbleCreator() {
 function _blResetCreator() {
     _blCreate.editingId = null;
     _blCreate.name = '';
-    _blCreate.sendRaw = ''; _blCreate.recvRaw = '';
+    _blCreate.tab = 'basic';
+    _blCreate.sendRaw = '';
     _blCreate.sendSrc = ''; _blCreate.recvSrc = '';
     _blCreate.sendGeo = null; _blCreate.recvGeo = null;
-    _blCreate.textPad = { t: 2, r: 4, b: 4, l: 4 };
-    _blCreate.stickerSrc = ''; _blCreate.stickerX = 82; _blCreate.stickerY = 18; _blCreate.stickerScale = 32;
+    _blCreate.recvAuto = true;
+    _blCreate.srcW = 0; _blCreate.srcH = 0;
+    _blCreate.cuts = null; _blCreate.geoK = 0;
+    _blCreate.sliceMode = 'stretch';
+    _blCreate.bubbleX = 0; _blCreate.bubbleY = 0;
+    _blCreate.bubbleScale = 100;
+    _blCreate.textPad = { t: 4, r: 10, b: 4, l: 10 };
+    _blCreate.stickers = []; _blCreate.activeStickerId = '';
+    _blStkManageMode = false; _blStkManagePick.clear();
     _blCreate.bgOX = 0; _blCreate.bgOY = 0; _blCreate.bgSX = 100; _blCreate.bgSY = 100;
     _blCreate.customCss = '';
-    const nameEl = document.getElementById('bcr-name');
-    if (nameEl) nameEl.value = '';
+    _blSyncNameInputs();
     const cssEl = document.getElementById('bcr-css');
     if (cssEl) cssEl.value = '';
     _blSyncPreviewCss();
@@ -1131,10 +1651,16 @@ function _blResetCreator() {
     _blRenderCreatorTools();
 }
 
-/* 上传图 → dataURL：只做等比限尺寸压缩（原比例保留），不改画幅 */
-function _blFileToDataURL(file, maxDim) {
+/* 上传图 → dataURL：只做等比限尺寸压缩（原比例保留），不改画幅；背景图兼容 JPG */
+function _blFileToDataURL(file, maxDim, allowJpeg) {
     return new Promise((resolve, reject) => {
-        if (!file || !/^image\/(png|webp)$/i.test(file.type)) { reject(new Error('请选 PNG / WebP 图片')); return; }
+        const nm = String((file && file.name) || ''), tp = String((file && file.type) || '');
+        const isPngWebp = /^image\/(png|webp)$/i.test(tp) || /\.(png|webp)$/i.test(nm);
+        const isJpeg = /^image\/jpe?g$/i.test(tp) || /\.jpe?g$/i.test(nm);
+        if (!isPngWebp && !(allowJpeg && isJpeg)) {
+            reject(new Error(allowJpeg ? '请选 PNG / WebP / JPG 图片' : '请选 PNG / WebP 图片'));
+            return;
+        }
         const fr = new FileReader();
         fr.onerror = reject;
         fr.onload = async () => {
@@ -1146,7 +1672,7 @@ function _blFileToDataURL(file, maxDim) {
                 const c = document.createElement('canvas');
                 c.width = Math.round(w * k); c.height = Math.round(h * k);
                 c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-                resolve(c.toDataURL('image/png'));
+                resolve(c.toDataURL(allowJpeg && isJpeg ? 'image/jpeg' : 'image/png', 0.92));
             } catch (err) { reject(err); }
         };
         fr.readAsDataURL(file);
@@ -1166,16 +1692,154 @@ function _blImgHasAlpha(img) {
     } catch (e) { return true; }
 }
 
-/* 不透明矩形图：按比例给四角留切片，避免整图被拉伸 */
+/* 按中心区平均亮度自动选深/浅文字色 */
+function _blAutoTextColor(img) {
+    try {
+        const c = document.createElement('canvas');
+        c.width = 32; c.height = 32;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, 32, 32);
+        const d = ctx.getImageData(0, 0, 32, 32).data;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let y = 8; y < 24; y++) for (let x = 8; x < 24; x++) {
+            const o = (y * 32 + x) * 4;
+            if (d[o + 3] > 100) { r += d[o]; g += d[o + 1]; b += d[o + 2]; n++; }
+        }
+        if (!n) return '#333333';
+        const lum = (r * 0.299 + g * 0.587 + b * 0.114) / n;
+        return lum > 140 ? '#333333' : '#ffffff';
+    } catch (e) { return '#333333'; }
+}
+
+/* 不透明矩形图：按比例给四角留切片，避免整图被拉伸；显示边框封顶，别把文字区挤没 */
 function _blDefaultGeo(img) {
     const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
     const t = Math.round(h * 0.28), r = Math.round(w * 0.22), b = Math.round(h * 0.28), l = Math.round(w * 0.22);
-    const half = v => Math.max(6, Math.round(v / 2)) + 'px';
-    return { slice: `${t} ${r} ${b} ${l}`, width: `${half(t)} ${half(r)} ${half(b)} ${half(l)}`, textColor: '#333333', ratio: +(w / h).toFixed(4) };
+    const half = v => Math.max(6, Math.min(20, Math.round(v / 2))) + 'px';
+    return {
+        slice: `${t} ${r} ${b} ${l}`,
+        width: `${half(t)} ${half(r)} ${half(b)} ${half(l)}`,
+        textColor: _blAutoTextColor(img),
+        ratio: +(w / h).toFixed(4)
+    };
 }
 
 function _blGeoFor(img) {
-    return (_blImgHasAlpha(img) && _blComputeNineSlice(img)) || _blDefaultGeo(img);
+    return _blComputeNineSlice(img) || _blDefaultGeo(img);
+}
+
+/* 把源图切线（{x1,x2,y1,y2}，源图自身方向）转成九宫格 slice / 紧凑边框宽度。
+   k = 源图 px → CSS px 的显示比例；边框宽度 = 对应切片源像素 × k，四角等比不变形 */
+function _blGeoFromCuts(W, H, cuts, color, k) {
+    const w = Math.max(1, Math.round(W || 1)), h = Math.max(1, Math.round(H || 1));
+    const kk = (Number(k) > 0) ? Number(k) : (_BL_BASE_H / h);
+    const x1 = Math.max(1, Math.min(w - 2, Math.round(Number(cuts && cuts.x1) || w * 0.22)));
+    const x2 = Math.max(x1 + 1, Math.min(w - 1, Math.round(Number(cuts && cuts.x2) || w * 0.78)));
+    const y1 = Math.max(1, Math.min(h - 2, Math.round(Number(cuts && cuts.y1) || h * 0.28)));
+    const y2 = Math.max(y1 + 1, Math.min(h - 1, Math.round(Number(cuts && cuts.y2) || h * 0.72)));
+    const t = y1, r = w - x2, b = h - y2, l = x1;
+    const px = v => (Math.round(Math.max(0.5, v * kk) * 10) / 10) + 'px';
+    return {
+        slice: `${t} ${r} ${b} ${l}`,
+        width: `${px(t)} ${px(r)} ${px(b)} ${px(l)}`,
+        textColor: color || '#333333',
+        ratio: null
+    };
+}
+
+/* 水平镜像图的切线：同一张图翻转后，左右切线互换 */
+function _blMirrorCuts(cuts, W, H) {
+    const c = cuts || _BL_DEFAULT_CUTS(W, H);
+    return { x1: W - c.x2, x2: W - c.x1, y1: c.y1, y2: c.y2 };
+}
+
+/* 自动找拉伸区域：带透明装饰的异形底图（爱心/星星散在气泡外）用主连通块找气泡本体的直边，
+   普通圆角气泡 / 不透明 JPG 用固定比例切线。返回源图像素切线 */
+function _blComputeCutsV2(img) {
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    const dft = _BL_DEFAULT_CUTS(w, h);
+    try {
+        if (!w || !h) return dft;
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0);
+        const d = ctx.getImageData(0, 0, w, h).data;
+        const mask = new Uint8Array(w * h);
+        let opaque = 0;
+        for (let i = 0, p = 3; i < mask.length; i++, p += 4) {
+            if (d[p] > 80) { mask[i] = 1; opaque++; }
+        }
+        if (opaque < w * h * 0.02) return dft;
+        /* 找最大连通块（主气泡本体；散落装饰块面积小会被排除） */
+        const labels = new Int32Array(w * h);
+        const stack = new Int32Array(w * h);
+        let bestId = 0, bestArea = 0, nextId = 0;
+        for (let i = 0; i < mask.length; i++) {
+            if (!mask[i] || labels[i]) continue;
+            nextId++;
+            let sp = 0, area = 0;
+            stack[sp++] = i; labels[i] = nextId;
+            while (sp > 0) {
+                const q = stack[--sp]; area++;
+                const x = q % w, y = (q - x) / w;
+                if (x > 0 && mask[q - 1] && !labels[q - 1]) { labels[q - 1] = nextId; stack[sp++] = q - 1; }
+                if (x + 1 < w && mask[q + 1] && !labels[q + 1]) { labels[q + 1] = nextId; stack[sp++] = q + 1; }
+                if (y > 0 && mask[q - w] && !labels[q - w]) { labels[q - w] = nextId; stack[sp++] = q - w; }
+                if (y + 1 < h && mask[q + w] && !labels[q + w]) { labels[q + w] = nextId; stack[sp++] = q + w; }
+            }
+            if (area > bestArea) { bestArea = area; bestId = nextId; }
+        }
+        /* 普通气泡：主连通块几乎就是整张图（占比高），固定比例切线即可 */
+        if (!bestId || bestArea > w * h * 0.62) return dft;
+
+        const colTop = new Int32Array(w).fill(-1), colBot = new Int32Array(w).fill(-1);
+        const bodyRows = [];
+        for (let y = 0; y < h; y++) {
+            const base = y * w;
+            let run = 0, maxRun = 0, bestS = -1, bestE = -1, s = -1;
+            for (let x = 0; x < w; x++) {
+                const on = labels[base + x] === bestId;
+                if (on) {
+                    if (colTop[x] < 0) colTop[x] = y;
+                    colBot[x] = y;
+                    if (s < 0) s = x;
+                    run++;
+                    if (run > maxRun) { maxRun = run; bestS = s; bestE = x; }
+                } else { run = 0; s = -1; }
+            }
+            if (maxRun >= w * 0.45) bodyRows.push({ y, s: bestS, e: bestE });
+        }
+        if (bodyRows.length < h * 0.12) return dft;
+        const midRow = bodyRows[Math.floor(bodyRows.length / 2)];
+        const centerX = Math.max(0, Math.min(w - 1, Math.round((midRow.s + midRow.e) / 2)));
+        const refTop = colTop[centerX], refBot = colBot[centerX];
+        if (refTop < 0 || refBot < 0) return dft;
+        const tol = Math.max(2, Math.round(h * 0.01));
+        let runStart = -1, bestFlatS = -1, bestFlatE = -1, bestFlatLen = 0;
+        for (let x = 0; x <= w; x++) {
+            const ok = x < w && colTop[x] >= 0 && Math.abs(colTop[x] - refTop) <= tol && Math.abs(colBot[x] - refBot) <= tol;
+            if (ok) { if (runStart < 0) runStart = x; }
+            else if (runStart >= 0) {
+                const len = x - runStart;
+                if (runStart <= centerX && x - 1 >= centerX) { bestFlatS = runStart; bestFlatE = x - 1; bestFlatLen = len; break; }
+                if (len > bestFlatLen) { bestFlatLen = len; bestFlatS = runStart; bestFlatE = x - 1; }
+                runStart = -1;
+            }
+        }
+        if (bestFlatS < 0 || bestFlatLen < w * 0.12) return dft;
+        let x1 = bestFlatS, x2 = bestFlatE + 1;
+        let y1 = bodyRows[0].y, y2 = bodyRows[bodyRows.length - 1].y + 1;
+        /* 留一点边距给圆角/描边，防止切线贴边 */
+        const minX = Math.max(2, Math.round(w * 0.05)), maxX = w - minX;
+        x1 = Math.max(minX, Math.min(maxX - 4, x1));
+        x2 = Math.min(maxX, Math.max(x1 + 4, x2));
+        const minY = Math.max(2, Math.round(h * 0.05)), maxY = h - minY;
+        y1 = Math.max(minY, Math.min(maxY - 4, y1));
+        y2 = Math.min(maxY, Math.max(y1 + 4, y2));
+        if (x2 - x1 < w * 0.12 || y2 - y1 < h * 0.12) return dft;
+        return { x1, x2, y1, y2 };
+    } catch (e) { return dft; }
 }
 
 async function _blHandleBubbleUpload(ev, which) {
@@ -1183,17 +1847,17 @@ async function _blHandleBubbleUpload(ev, which) {
     ev.target.value = '';
     if (!file) return;
     try {
-        const dataUrl = await _blFileToDataURL(file, which === 'sticker' ? 600 : 1000);
+        const dataUrl = await _blFileToDataURL(file, which === 'sticker' ? 600 : 1000, which !== 'sticker');
         if (which === 'sticker') {
-            _blCreate.stickerSrc = dataUrl;
+            const libItem = _saveBubbleStickerToLibrary(dataUrl);
+            _blAddSticker(dataUrl, libItem && libItem.id);
             _blRenderCreatorTools();
         } else {
-            /* 两边各自独立：左边角色气泡、右边用户气泡，互不影响 */
-            if (which === 'send') {
-                _blCreate.sendRaw = dataUrl;
-            } else {
-                _blCreate.recvRaw = dataUrl;
-            }
+            /* 只上传用户方向的一张底图，角色方向在 _blApplyBgAdjust 里自动水平翻转 */
+            const hadRaw = !!_blCreate.sendRaw;
+            _blCreate.sendRaw = dataUrl;
+            _blCreate.recvAuto = true;
+            if (!hadRaw && !_blCreate.editingId) _blCreate.textPad = { t: 4, r: 10, b: 4, l: 10 };
             await _blApplyBgAdjust();
         }
     } catch (err) {
@@ -1240,38 +1904,102 @@ function _blTrimAlpha(img) {
     } catch (e) { return img; }
 }
 
+/* 角色边底图：把用户底图水平翻转（文字/贴纸不跟着翻） */
+function _blMirrorCanvas(img) {
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0);
+    return c;
+}
+
 async function _blApplyBgAdjust() {
-    if (!_blCreate.sendRaw && !_blCreate.recvRaw) return;
-    const ox = Number(_blCreate.bgOX) || 0, oy = Number(_blCreate.bgOY) || 0;
-    const sx = (Number(_blCreate.bgSX) || 100) / 100, sy = (Number(_blCreate.bgSY) || 100) / 100;
+    if (!_blCreate.sendRaw) return;
+    const clampNum = (v, lo, hi, dft) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dft;
+    };
+    const ox = clampNum(_blCreate.bgOX, -50, 50, 0), oy = clampNum(_blCreate.bgOY, -50, 50, 0);
+    const sx = clampNum(_blCreate.bgSX, 50, 200, 100) / 100;
+    const sy = clampNum(_blCreate.bgSY, 50, 200, 100) / 100;
     const needs = ox !== 0 || oy !== 0 || sx !== 1 || sy !== 1;
-    for (const side of ['send', 'recv']) {
-        const raw = _blCreate[side + 'Raw'];
-        if (!raw) continue;
-        let src = raw;
-        if (needs) {
-            const img = await _blLoadImage(raw);
-            const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
-            const c = document.createElement('canvas');
-            c.width = W; c.height = H;
-            const ctx = c.getContext('2d');
-            const dw = W * sx, dh = H * sy;
-            const dx = (W - dw) / 2 + ox / 100 * W;
-            const dy = (H - dh) / 2 + oy / 100 * H;
-            ctx.drawImage(img, dx, dy, dw, dh);
-            src = c.toDataURL('image/png');
-        }
-        const trimmed = _blTrimAlpha(await _blLoadImage(src));
-        const geo = _blGeoFor(trimmed);
-        _blCreate[side + 'Src'] = (trimmed.toDataURL ? trimmed.toDataURL('image/png') : src);
-        _blCreate[side + 'Geo'] = geo;
+    let src = _blCreate.sendRaw;
+    if (needs) {
+        const img = await _blLoadImage(src);
+        const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+        const c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        const ctx = c.getContext('2d');
+        const dw = W * sx, dh = H * sy;
+        const dx = (W - dw) / 2 + ox / 100 * W;
+        const dy = (H - dh) / 2 + oy / 100 * H;
+        ctx.drawImage(img, dx, dy, dw, dh);
+        src = c.toDataURL('image/png');
     }
+    const trimmed = _blTrimAlpha(await _blLoadImage(src));
+    const W = trimmed.naturalWidth || trimmed.width, H = trimmed.naturalHeight || trimmed.height;
+    const cuts = _blComputeCutsV2(trimmed);
+    const k = _BL_BASE_H / H;
+    const color = _blAutoTextColor(trimmed);
+    _blCreate.sendSrc = (trimmed.toDataURL ? trimmed.toDataURL('image/png') : src);
+    _blCreate.srcW = W; _blCreate.srcH = H;
+    _blCreate.cuts = cuts; _blCreate.geoK = k;
+    _blCreate.sendGeo = _blGeoFromCuts(W, H, cuts, color, k);
+    /* 角色边：同一张图自动水平翻转（左右切线跟着镜像） */
+    const mirrored = _blMirrorCanvas(trimmed);
+    _blCreate.recvSrc = mirrored.toDataURL('image/png');
+    _blCreate.recvGeo = _blGeoFromCuts(W, H, _blMirrorCuts(cuts, W, H), color, k);
+    _blCreate.recvAuto = true;
     _blRenderCreatorTools();
 }
 
+/* 贴纸实例（同一气泡可贴多张，每张独立位置/大小） */
+function _blActiveSticker() {
+    const arr = _blCreate.stickers || [];
+    if (!arr.length) return null;
+    return arr.find(x => x.id === _blCreate.activeStickerId) || arr[arr.length - 1];
+}
+function _blAddSticker(src, libId) {
+    if (!src) return null;
+    if (!Array.isArray(_blCreate.stickers)) _blCreate.stickers = [];
+    /* 新贴纸依次错开一点位置，连续贴多张时不会完全叠在一起 */
+    const spots = [[82, 18], [62, 34], [42, 50], [68, 68], [28, 72], [50, 18]];
+    const [x, y] = spots[_blCreate.stickers.length % spots.length];
+    const item = { id: 's_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), libId: libId || '', src: src, x: x, y: y, scale: 32 };
+    _blCreate.stickers.push(item);
+    _blCreate.activeStickerId = item.id;
+    return item;
+}
+function _blRemoveActiveSticker() {
+    const arr = _blCreate.stickers || [];
+    const cur = _blActiveSticker();
+    if (!cur) return;
+    const idx = arr.findIndex(x => x.id === cur.id);
+    if (idx > -1) arr.splice(idx, 1);
+    const next = arr[arr.length - 1];
+    _blCreate.activeStickerId = next ? next.id : '';
+}
+function _blGetStickerProp(key) {
+    const s = _blActiveSticker();
+    if (!s) return key === 'stickerScale' ? 32 : 50;
+    if (key === 'stickerX') return s.x;
+    if (key === 'stickerY') return s.y;
+    return s.scale;
+}
+function _blSetStickerProp(key, v) {
+    const s = _blActiveSticker();
+    if (!s) return;
+    const n = Math.round(Number(v) || 0);
+    if (key === 'stickerX') s.x = Math.max(0, Math.min(100, n));
+    else if (key === 'stickerY') s.y = Math.max(0, Math.min(100, n));
+    else if (key === 'stickerScale') s.scale = Math.max(5, Math.min(90, n));
+}
 /* 贴纸定位 CSS（预览用）：X/Y 为中心点百分比 */
-function _blStickerCss(scale) {
-    return `left:${_blCreate.stickerX}%;top:${_blCreate.stickerY}%;transform:translate(-50%,-50%);width:${scale}%;`;
+function _blStickerCss(st) {
+    return `left:${st.x}%;top:${st.y}%;transform:translate(-50%,-50%);width:${st.scale}%;`;
 }
 
 /* 预览区同步用户自定义 CSS（不再往全局 head 注入，只在预览 iframe 里生效） */
@@ -1283,28 +2011,363 @@ function _blSyncPreviewCss() {
     _blPvTimer = setTimeout(_blRenderCreatorPreview, 240);
 }
 
+function _blEscHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* 预览里用的用户头像：和聊天页发送方头像取同一来源（当前私聊的 myAvatar → 角色 myAvatar → 我的头像） */
+function _blGetUserAvatar() {
+    try {
+        if (typeof db !== 'undefined') {
+            if (typeof currentChatType !== 'undefined' && currentChatType === 'private' && typeof currentChatId !== 'undefined') {
+                const cur = (db.characters || []).find(x => x && x.id === currentChatId);
+                if (cur && cur.myAvatar) return cur.myAvatar;
+            }
+            const first = (db.characters || []).find(x => x && x.myAvatar);
+            if (first) return first.myAvatar;
+            if (db.me && db.me.avatar) return db.me.avatar;
+        }
+    } catch (e) { /* 忽略 */ }
+    return 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg';
+}
+
+/* 预览里用的角色头像：当前私聊角色 avatar → 第一个角色 avatar → 默认头像 */
+function _blGetRoleAvatar() {
+    try {
+        if (typeof db !== 'undefined') {
+            if (typeof currentChatType !== 'undefined' && currentChatType === 'private' && typeof currentChatId !== 'undefined') {
+                const cur = (db.characters || []).find(x => x && x.id === currentChatId);
+                if (cur && cur.avatar) return cur.avatar;
+            }
+            const first = (db.characters || []).find(x => x && x.avatar);
+            if (first) return first.avatar;
+        }
+    } catch (e) { /* 忽略 */ }
+    return 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
+}
+
+/* 拉伸区域 / 内容区域 编辑器：重建（换图/回填时） */
+function _blRenderSliceEditor() {
+    const stage = document.getElementById('bcr-slice-editor');
+    if (!stage) return;
+    if (!_blCreate.sendSrc || !_blCreate.sendGeo || !_blCreate.srcW || !_blCreate.srcH) {
+        stage.innerHTML = '<div class="bcr-slice-empty"></div>';
+        return;
+    }
+    const mode = _blCreate.sliceMode === 'content' ? 'content' : 'stretch';
+    stage.innerHTML = `<div class="bcr-slice-wrap" id="bcr-slice-wrap">
+        <img src="${_blCreate.sendSrc}" alt="" draggable="false">
+        <div class="bcr-slice-overlay mode-${mode}" id="bcr-slice-overlay">
+            <div class="bcr-slice-box" id="bcr-slice-box"></div>
+            <div class="bcr-slice-hit v" data-mode="stretch" data-handle="x1"></div>
+            <div class="bcr-slice-hit v" data-mode="stretch" data-handle="x2"></div>
+            <div class="bcr-slice-hit h" data-mode="stretch" data-handle="y1"></div>
+            <div class="bcr-slice-hit h" data-mode="stretch" data-handle="y2"></div>
+            <div class="bcr-slice-hit v" data-mode="content" data-handle="cl"></div>
+            <div class="bcr-slice-hit v" data-mode="content" data-handle="cr"></div>
+            <div class="bcr-slice-hit h" data-mode="content" data-handle="ct"></div>
+            <div class="bcr-slice-hit h" data-mode="content" data-handle="cb"></div>
+        </div>
+    </div>`;
+    _blSyncSliceEditor();
+}
+
+/* 只更新虚线和内容框的位置（拖动时调用，不重建 DOM） */
+function _blSyncSliceEditor() {
+    const ov = document.getElementById('bcr-slice-overlay');
+    if (!ov) return;
+    const W = _blCreate.srcW, H = _blCreate.srcH, cuts = _blCreate.cuts;
+    if (!W || !H || !cuts) return;
+    const mode = _blCreate.sliceMode === 'content' ? 'content' : 'stretch';
+    ov.classList.toggle('mode-stretch', mode === 'stretch');
+    ov.classList.toggle('mode-content', mode === 'content');
+    document.querySelectorAll('#bcr-sec-slice .bcr-slice-tab').forEach(b => {
+        b.classList.toggle('on', b.dataset.smode === mode);
+    });
+    const setPos = (handle, prop, pct) => {
+        const el = ov.querySelector(`.bcr-slice-hit[data-handle="${handle}"]`);
+        if (el) el.style[prop] = Math.max(0, Math.min(100, pct)) + '%';
+    };
+    const x1p = cuts.x1 / W * 100, x2p = cuts.x2 / W * 100;
+    const y1p = cuts.y1 / H * 100, y2p = cuts.y2 / H * 100;
+    setPos('x1', 'left', x1p); setPos('x2', 'left', x2p);
+    setPos('y1', 'top', y1p); setPos('y2', 'top', y2p);
+    /* 内容区域：文字可落点的内缩框（由 文字位置 的 上/右/下/左 换算到源图比例） */
+    const k = _blCreate.geoK || (_BL_BASE_H / H);
+    const bscale = Math.max(0.5, Math.min(1.5, (Number(_blCreate.bubbleScale) || 100) / 100));
+    const tp = _blCreate.textPad || { t: 0, r: 0, b: 0, l: 0 };
+    const pad = v => Math.max(0, Number(v) || 0) * bscale;
+    let cx1 = (cuts.x1 + pad(tp.l) / k) / W * 100;
+    let cx2 = (cuts.x2 - pad(tp.r) / k) / W * 100;
+    let cy1 = (cuts.y1 + pad(tp.t) / k) / H * 100;
+    let cy2 = (cuts.y2 - pad(tp.b) / k) / H * 100;
+    if (cx2 - cx1 < 4) { const mid = (cx1 + cx2) / 2; cx1 = mid - 2; cx2 = mid + 2; }
+    if (cy2 - cy1 < 4) { const mid = (cy1 + cy2) / 2; cy1 = mid - 2; cy2 = mid + 2; }
+    cx1 = Math.max(0, Math.min(96, cx1)); cx2 = Math.max(cx1 + 4, Math.min(100, cx2));
+    cy1 = Math.max(0, Math.min(96, cy1)); cy2 = Math.max(cy1 + 4, Math.min(100, cy2));
+    const box = document.getElementById('bcr-slice-box');
+    if (box) {
+        box.style.left = cx1 + '%'; box.style.top = cy1 + '%';
+        box.style.width = (cx2 - cx1) + '%'; box.style.height = (cy2 - cy1) + '%';
+    }
+    setPos('cl', 'left', cx1); setPos('cr', 'left', cx2);
+    setPos('ct', 'top', cy1); setPos('cb', 'top', cy2);
+}
+
+/* 应用新的拉伸切线：重算用户边 / 角色边（镜像）的九宫格 */
+function _blApplyStretchCuts(c) {
+    if (!c || !_blCreate.srcW || !_blCreate.srcH) return;
+    const W = _blCreate.srcW, H = _blCreate.srcH;
+    const color = (_blCreate.sendGeo && _blCreate.sendGeo.textColor) || '#333333';
+    _blCreate.cuts = c;
+    _blCreate.sendGeo = _blGeoFromCuts(W, H, c, color, _blCreate.geoK);
+    _blCreate.recvGeo = _blGeoFromCuts(W, H, _blMirrorCuts(c, W, H), color, _blCreate.geoK);
+    _blRenderCreatorPreview();
+    _blSyncSliceEditor();
+    _blSyncCreatorNumFields();
+}
+
+/* 按比例设置某条切线（测试和拖动共用）；handle: x1/x2/y1/y2 */
+function _blSetCutFrac(handle, frac) {
+    if (!_blCreate.cuts || !_blCreate.srcW || !_blCreate.srcH) return;
+    const W = _blCreate.srcW, H = _blCreate.srcH;
+    const c = { ..._blCreate.cuts };
+    const f = Math.max(0, Math.min(1, Number(frac) || 0));
+    if (handle === 'x1' || handle === 'x2') {
+        const gap = Math.max(4, Math.round(W * 0.06));
+        const v = Math.round(f * W);
+        if (handle === 'x1') c.x1 = Math.max(2, Math.min(c.x2 - gap, v));
+        else c.x2 = Math.min(W - 2, Math.max(c.x1 + gap, v));
+    } else if (handle === 'y1' || handle === 'y2') {
+        const gap = Math.max(4, Math.round(H * 0.06));
+        const v = Math.round(f * H);
+        if (handle === 'y1') c.y1 = Math.max(2, Math.min(c.y2 - gap, v));
+        else c.y2 = Math.min(H - 2, Math.max(c.y1 + gap, v));
+    } else return;
+    _blApplyStretchCuts(c);
+}
+
+/* 编辑器拖动：拉伸模式拖 4 条切线；内容模式拖内容框四边（换算成 文字位置 的 上/右/下/左） */
+function _blSlicePointerDown(e) {
+    const hit = e.target && e.target.closest ? e.target.closest('.bcr-slice-hit') : null;
+    if (!hit) return;
+    if (!_blCreate.cuts || !_blCreate.srcW || !_blCreate.srcH) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const wrap = document.getElementById('bcr-slice-wrap');
+    if (!wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    e.preventDefault();
+    const kind = hit.dataset.handle;
+    const sx = e.clientX, sy = e.clientY;
+    const origCuts = { ..._blCreate.cuts };
+    const origPad = { ..._blCreate.textPad };
+    const W = _blCreate.srcW, H = _blCreate.srcH;
+    const k = _blCreate.geoK || (_BL_BASE_H / H);
+    const onMove = ev => {
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (kind === 'x1' || kind === 'x2' || kind === 'y1' || kind === 'y2') {
+            const c = { ...origCuts };
+            if (kind === 'x1' || kind === 'x2') {
+                const gap = Math.max(4, Math.round(W * 0.06));
+                const v = Math.round(origCuts[kind] + dx / rect.width * W);
+                if (kind === 'x1') c.x1 = Math.max(2, Math.min(origCuts.x2 - gap, v));
+                else c.x2 = Math.min(W - 2, Math.max(origCuts.x1 + gap, v));
+            } else {
+                const gap = Math.max(4, Math.round(H * 0.06));
+                const v = Math.round(origCuts[kind] + dy / rect.height * H);
+                if (kind === 'y1') c.y1 = Math.max(2, Math.min(origCuts.y2 - gap, v));
+                else c.y2 = Math.min(H - 2, Math.max(origCuts.y1 + gap, v));
+            }
+            _blApplyStretchCuts(c);
+        } else {
+            /* 拖动内容框：屏幕位移直接换算成 CSS px 的 textPad（反向除以气泡缩放） */
+            const bscale = Math.max(0.5, Math.min(1.5, (Number(_blCreate.bubbleScale) || 100) / 100));
+            const dpx = dx / bscale, dpy = dy / bscale;
+            const cl = v => Math.max(0, Math.min(60, Math.round(v)));
+            const p = { ...origPad };
+            if (kind === 'cl') p.l = cl(origPad.l + dpx);
+            else if (kind === 'cr') p.r = cl(origPad.r - dpx);
+            else if (kind === 'ct') p.t = cl(origPad.t + dpy);
+            else if (kind === 'cb') p.b = cl(origPad.b - dpy);
+            else return;
+            _blCreate.textPad = p;
+            _blRenderCreatorPreview();
+            _blSyncSliceEditor();
+            _blSyncCreatorNumFields();
+        }
+    };
+    const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+    };
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+}
+
+/* 贴纸库（存 db.bubbleStickerLibrary，随 db 一起持久化） */
+function _getBubbleStickerLibrary() {
+    if (typeof db === 'undefined') return [];
+    if (!Array.isArray(db.bubbleStickerLibrary)) db.bubbleStickerLibrary = [];
+    return db.bubbleStickerLibrary;
+}
+function _saveBubbleStickerToLibrary(src) {
+    if (!src) return null;
+    const arr = _getBubbleStickerLibrary();
+    const exist = arr.find(x => x && x.src === src);
+    if (exist) return exist;
+    const item = { id: 'stk_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), src: src };
+    arr.push(item);
+    if (typeof saveData === 'function') {
+        try { const p = saveData(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 忽略 */ }
+    }
+    return item;
+}
+function _blRenderStickerLibrary() {
+    const box = document.getElementById('bcr-stk-library');
+    if (!box) return;
+    const btn = document.getElementById('bcr-stk-manage');
+    const bar = document.getElementById('bcr-stk-lib-bar');
+    const del = document.getElementById('bcr-stk-lib-del');
+    const arr = _getBubbleStickerLibrary().filter(x => x && x.id && x.src);
+    if (btn) {
+        btn.textContent = _blStkManageMode ? '完成' : '管理';
+        btn.classList.toggle('on', _blStkManageMode);
+        btn.style.visibility = arr.length ? 'visible' : 'hidden';
+    }
+    box.classList.toggle('managing', _blStkManageMode);
+    if (!arr.length) {
+        box.innerHTML = '<div class="bcr-stk-lib-empty">暂无贴纸</div>';
+    } else {
+        box.innerHTML = arr.map(item => {
+            const picked = _blStkManageMode && _blStkManagePick.has(item.id);
+            return `<button type="button" class="bcr-stk-tile${picked ? ' picked' : ''}" data-id="${_blEscHtml(item.id)}" aria-label="贴纸">`
+                + `<img src="${_blEscHtml(item.src)}" alt=""><span class="bcr-stk-check"></span></button>`;
+        }).join('');
+    }
+    if (bar) bar.style.display = _blStkManageMode ? 'flex' : 'none';
+    if (del) del.disabled = _blStkManagePick.size === 0;
+    if (!_blStkManageMode) _blStkManagePick.clear();
+}
+function _blDeletePickedStickers() {
+    if (!_blStkManagePick.size) return;
+    const ids = new Set(_blStkManagePick);
+    const arr = _getBubbleStickerLibrary();
+    const removedSrcs = new Set();
+    const keep = [];
+    arr.forEach(x => {
+        if (x && ids.has(x.id)) removedSrcs.add(x.src);
+        else keep.push(x);
+    });
+    if (typeof db !== 'undefined') db.bubbleStickerLibrary = keep;
+    /* 预览里已经贴上去的对应贴纸也一起清掉，不影响别的贴纸 */
+    const keptStks = (_blCreate.stickers || []).filter(s => s && !(s.libId && ids.has(s.libId)) && !removedSrcs.has(s.src));
+    _blCreate.stickers = keptStks;
+    if (!keptStks.some(s => s.id === _blCreate.activeStickerId)) {
+        _blCreate.activeStickerId = keptStks.length ? keptStks[keptStks.length - 1].id : '';
+    }
+    _blStkManageMode = false;
+    _blStkManagePick.clear();
+    if (typeof saveData === 'function') {
+        try { const p = saveData(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 忽略 */ }
+    }
+    _blRenderCreatorTools();
+}
+
 /* 上传块 / 贴纸工具 重渲染 */
 function _blRenderCreatorTools() {
-    const tile = (el, src, label) => {
-        if (!el) return;
-        el.classList.toggle('filled', !!src);
-        el.innerHTML = src
-            ? `<img src="${src}" alt="">`
-            : `<span class="bcr-up-icon">＋</span><span class="bcr-up-text">${label}</span>`;
-    };
-    tile(document.getElementById('bcr-up-send'), _blCreate.sendSrc, '用户气泡');
-    tile(document.getElementById('bcr-up-recv'), _blCreate.recvSrc, '角色气泡');
-    tile(document.getElementById('bcr-up-sticker'), _blCreate.stickerSrc, '贴纸');
+    /* 设置 App 风格：上传项只显示横排文字状态，不再铺大图预览 */
+    const sendVal = document.getElementById('bcr-up-send-val');
+    if (sendVal) sendVal.textContent = _blCreate.sendSrc ? '已上传' : '未上传';
+    const upSend = document.getElementById('bcr-up-send');
+    if (upSend) upSend.classList.toggle('filled', !!_blCreate.sendSrc);
+    const hasStk = (_blCreate.stickers || []).length > 0;
+    const stkVal = document.getElementById('bcr-up-sticker-val');
+    if (stkVal) stkVal.textContent = hasStk ? '已上传' : '未上传';
+    const upStk = document.getElementById('bcr-up-sticker');
+    if (upStk) upStk.classList.toggle('filled', hasStk);
 
     const tools = document.getElementById('bcr-sticker-tools');
-    if (tools) tools.style.display = _blCreate.stickerSrc ? 'flex' : 'none';
+    if (tools) tools.style.display = hasStk ? 'flex' : 'none';
     const delBtn = document.getElementById('bcr-sticker-del');
-    if (delBtn) delBtn.style.display = _blCreate.stickerSrc ? '' : 'none';
+    if (delBtn) delBtn.style.display = hasStk ? '' : 'none';
+    _blRenderStickerLibrary();
     _blSyncCreatorNumFields();
+    _blRenderSliceEditor();
     _blRenderCreatorPreview();
 }
 
-/* 创建页实时预览 */
+/* 预览里的气泡和贴纸都可直接拖动：
+   · 贴纸：拖动改「贴纸 X / Y」百分比（0~100），可拖到气泡正中盖住气泡
+   · 气泡：拖动改「气泡位置」，头像固定不动，只作参考 */
+function _blBindPreviewBubbleDrag() {
+    const pv = document.getElementById('bcr-preview');
+    if (!pv) return;
+    pv.addEventListener('pointerdown', e => {
+        if (_blCreate.mode === 'css') return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const stkEl = e.target && e.target.closest ? e.target.closest('.bcr-stk') : null;
+        if (stkEl && pv.contains(stkEl)) {
+            const sid = stkEl.getAttribute('data-sid');
+            const item = (_blCreate.stickers || []).find(s => s.id === sid);
+            const bub = stkEl.closest('.bcr-bubble, .bcr-default-bubble');
+            if (!item || !bub) return;
+            /* 按到哪张就拖哪张；工具里的 X / Y / 大小也跟着切到这一张 */
+            _blCreate.activeStickerId = item.id;
+            _blSyncCreatorNumFields();
+            const rect = bub.getBoundingClientRect();
+            /* 贴纸 left/top 的百分比是相对气泡 padding box（不含边框）算的，拖动换算用 clientWidth/Height 才对齐 */
+            const bw = bub.clientWidth || rect.width, bh = bub.clientHeight || rect.height;
+            if (bw < 1 || bh < 1) return;
+            const sx = e.clientX, sy = e.clientY;
+            const ox = Number(item.x) || 0, oy = Number(item.y) || 0;
+            const cl = v => Math.max(0, Math.min(100, Math.round(v)));
+            e.preventDefault();
+            const onMove = ev => {
+                item.x = cl(ox + (ev.clientX - sx) / bw * 100);
+                item.y = cl(oy + (ev.clientY - sy) / bh * 100);
+                _blRenderCreatorPreview();
+                _blSyncCreatorNumFields();
+            };
+            const onUp = () => {
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+                window.removeEventListener('pointercancel', onUp);
+            };
+            window.addEventListener('pointermove', onMove, { passive: false });
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+            return;
+        }
+        const bub = e.target && e.target.closest ? e.target.closest('.bcr-bubble, .bcr-default-bubble') : null;
+        if (!bub || !pv.contains(bub)) return;
+        const sx = e.clientX, sy = e.clientY;
+        const ox = Number(_blCreate.bubbleX) || 0, oy = Number(_blCreate.bubbleY) || 0;
+        const cl = v => Math.max(-40, Math.min(40, Math.round(v)));
+        e.preventDefault();
+        const onMove = ev => {
+            const dx = ev.clientX - sx, dy = ev.clientY - sy;
+            _blCreate.bubbleX = cl(ox + dx);
+            _blCreate.bubbleY = cl(oy + dy);
+            _blRenderCreatorPreview();
+            _blSyncCreatorNumFields();
+        };
+        const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+        };
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+    });
+}
+
+/* 创建页实时预览：和聊天页完全同宽的消息区（左右各 10px），
+   上面一条用户单行短气泡（用户头像在右），下面一条角色多行长气泡（角色头像在左），
+   使用同一套字号/行高/头像尺寸/最大宽度/文字位置，改上/下/左/右这里和聊天页完全同步 */
 function _blRenderCreatorPreview() {
     const pv = document.getElementById('bcr-preview');
     if (!pv) return;
@@ -1313,23 +2376,40 @@ function _blRenderCreatorPreview() {
         pv.appendChild(_blCssPreviewIframe());
         return;
     }
-    const n = v => Math.max(0, Math.round(Number(v) || 0));
-    const pad = `${n(_blCreate.textPad.t)}px ${n(_blCreate.textPad.r)}px ${n(_blCreate.textPad.b)}px ${n(_blCreate.textPad.l)}px`;
-    /* 负数文字位置：padding 钳到 0，超出部分用 translate 补 */
+    const bscale = Math.max(0.5, Math.min(1.5, (Number(_blCreate.bubbleScale) || 100) / 100));
+    const sc = v => Math.round(Math.max(0, Math.round(Number(v) || 0)) * bscale * 10) / 10;
+    const pad = `${sc(_blCreate.textPad.t)}px ${sc(_blCreate.textPad.r)}px ${sc(_blCreate.textPad.b)}px ${sc(_blCreate.textPad.l)}px`;
+    /* 负数文字位置：padding 钳到 0，超出部分用 translate 补（跟着气泡缩放） */
     const tp = _blCreate.textPad;
-    const sx = ((Number(tp.l) || 0) < 0 ? Number(tp.l) : 0) + ((Number(tp.r) || 0) < 0 ? -Number(tp.r) : 0);
-    const sy = ((Number(tp.t) || 0) < 0 ? Number(tp.t) : 0) + ((Number(tp.b) || 0) < 0 ? -Number(tp.b) : 0);
-    const shiftSty = (sx || sy) ? `display:inline-block;transform:translate(${sx}px,${sy}px);` : '';
-    const stk = _blCreate.stickerSrc
-        ? `<img class="bcr-stk" src="${_blCreate.stickerSrc}" style="${_blStickerCss(_blCreate.stickerScale)}">`
-        : '';
-    const mk = (src, geo, cls) => {
-        if (!src || !geo) {
-            return `<div class="bcr-row ${cls}"><span class="blo-default-sample">你好呀</span></div>`;
-        }
-        return `<div class="bcr-row ${cls}"><span class="bcr-bubble message-bubble ${cls}" style="border-width:${geo.width};border-image-source:url('${src}');border-image-slice:${geo.slice} fill;color:${geo.textColor || '#333'};padding:${pad};${geo.ratio ? `aspect-ratio:${geo.ratio};` : ''}">${stk}<span class="bubble-content" style="${shiftSty}">今天也要开心呀</span></span></div>`;
-    };
-    pv.innerHTML = mk(_blCreate.recvSrc, _blCreate.recvGeo, 'received') + mk(_blCreate.sendSrc, _blCreate.sendGeo, 'sent');
+    const sx = (((Number(tp.l) || 0) < 0 ? Number(tp.l) : 0) + ((Number(tp.r) || 0) < 0 ? -Number(tp.r) : 0)) * bscale;
+    const sy = (((Number(tp.t) || 0) < 0 ? Number(tp.t) : 0) + ((Number(tp.b) || 0) < 0 ? -Number(tp.b) : 0)) * bscale;
+    const r1 = v => Math.round(v * 10) / 10;
+    const shiftSty = (sx || sy) ? `display:inline-block;transform:translate(${r1(sx)}px,${r1(sy)}px);` : '';
+    const stks = (_blCreate.stickers || []).filter(s => s && s.src)
+        .map(s => `<img class="bcr-stk" data-sid="${_blEscHtml(s.id)}" src="${_blEscHtml(s.src)}" draggable="false" alt="" style="${_blStickerCss(s)}">`)
+        .join('');
+    const userAvatarUrl = _blEscHtml(_blGetUserAvatar());
+    const roleAvatarUrl = _blEscHtml(_blGetRoleAvatar());
+    const bubbleX = Math.max(-40, Math.min(40, Math.round(Number(_blCreate.bubbleX) || 0)));
+    const bubbleY = Math.max(-40, Math.min(40, Math.round(Number(_blCreate.bubbleY) || 0)));
+    const offsetSty = `position:relative;left:${bubbleX}px;top:${bubbleY}px;`;
+    /* 头像固定不动，只作为移动气泡的参考；8px 间距与聊天页 .message-bubble 默认 margin 完全一致 */
+    const userAvatar = `<div class="bcr-avatar-wrap"><img class="bcr-avatar" src="${userAvatarUrl}" alt=""></div>`;
+    const roleAvatar = `<div class="bcr-avatar-wrap"><img class="bcr-avatar" src="${roleAvatarUrl}" alt=""></div>`;
+    const shortText = _BL_PREVIEW_SHORT;
+    const longText = _BL_PREVIEW_LONG;
+    if (!_blCreate.sendSrc || !_blCreate.sendGeo) {
+        pv.innerHTML = `<div class="bcr-row sent">${userAvatar}<span class="bcr-default-bubble sent" style="${offsetSty}">${_blEscHtml(shortText)}${stks}</span></div>`
+            + `<div class="bcr-row received">${roleAvatar}<span class="bcr-default-bubble received" style="${offsetSty}">${_blEscHtml(longText)}${stks}</span></div>`;
+        return;
+    }
+    const sendGeo = _blCreate.sendGeo;
+    const recvGeo = _blCreate.recvGeo || sendGeo;
+    const mkBubble = (cls, src, geo, text) => `<span class="bcr-bubble ${cls}" style="border-width:${_bubbleScaleWidthStr(geo.width, bscale)};border-image-source:url('${src}');border-image-slice:${geo.slice} fill;color:${geo.textColor || '#333'};padding:${pad};${offsetSty}"><span class="bubble-content" style="${shiftSty}">${_blEscHtml(text)}</span>${stks}</span>`;
+    const sentBubble = mkBubble('sent', _blCreate.sendSrc, sendGeo, shortText);
+    const recvBubble = mkBubble('received', _blCreate.recvSrc || _blCreate.sendSrc, recvGeo, longText);
+    pv.innerHTML = `<div class="bcr-row sent">${userAvatar}${sentBubble}</div>`
+        + `<div class="bcr-row received">${roleAvatar}${recvBubble}</div>`;
 }
 
 /* CSS 模式预览：和「角色设置 → 自定义气泡样式」那个预览同一套做法
@@ -1345,21 +2425,24 @@ function _blCssPreviewIframe() {
     `;
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-same-origin');
-    frame.style.cssText = 'width:100%;height:176px;border:none;display:block;background:transparent;border-radius:14px;';
+    frame.style.cssText = 'width:100%;height:210px;border:none;display:block;background:transparent;border-radius:14px;';
+    const userAv = _blEscHtml(_blGetUserAvatar());
+    const roleAv = _blEscHtml(_blGetRoleAvatar());
     frame.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
         html,body{height:100%;margin:0;padding:0;background:transparent;font-family:-apple-system,'PingFang SC',sans-serif;}
-        #chat-room-screen{min-height:100%;box-sizing:border-box;padding:18px 14px;display:flex;flex-direction:column;justify-content:center;gap:12px;}
-        .message-bubble-row{display:flex;width:100%;}
+        #chat-room-screen{min-height:100%;box-sizing:border-box;padding:16px 10px;display:flex;flex-direction:column;justify-content:center;gap:12px;}
+        .message-bubble-row{display:flex;align-items:flex-start;width:100%;gap:8px;}
         .message-bubble-row.sent-row{justify-content:flex-end;}
         .message-bubble-row.received-row{justify-content:flex-start;}
+        .pv-avatar{flex:none;width:36px;height:36px;border-radius:50%;object-fit:cover;background:#eee;display:block;}
         ${fallback}
     </style><style>${safeCss}</style><style>
         /* 用户 CSS 之后兜底：预览里除气泡外的一切保持透明，不铺背景 */
         html,body,#chat-room-screen{background:transparent !important;background-image:none !important;border:none !important;box-shadow:none !important;}
     </style></head><body>
     <div id="chat-room-screen">
-        <div class="message-bubble-row received-row"><div class="message-bubble received">今天也要开心呀</div></div>
-        <div class="message-bubble-row sent-row"><div class="message-bubble sent">今天也要开心呀</div></div>
+        <div class="message-bubble-row sent-row"><div class="message-bubble sent">${_blEscHtml(_BL_PREVIEW_SHORT)}</div><img class="pv-avatar" src="${userAv}" alt=""></div>
+        <div class="message-bubble-row received-row"><img class="pv-avatar" src="${roleAv}" alt=""><div class="message-bubble received">${_blEscHtml(_BL_PREVIEW_LONG)}</div></div>
     </div>
     </body></html>`;
     return frame;
@@ -1380,13 +2463,34 @@ function _blComposeSticker(srcImg, stickerImg, xPct, yPct, scaleFrac) {
     return c.toDataURL('image/png');
 }
 
+/* 把当前气泡上贴的所有贴纸按顺序一起烘焙进气泡图（保存后聊天里跟着气泡显示） */
+async function _blComposeStickers(srcImg, list) {
+    const W = srcImg.naturalWidth || srcImg.width, H = srcImg.naturalHeight || srcImg.height;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(srcImg, 0, 0);
+    for (const s of list) {
+        const img = await _blLoadImage(s.src);
+        const sw = W * (Math.max(5, Math.min(90, Number(s.scale) || 32)) / 100);
+        const sh = sw * (img.naturalHeight || img.height) / (img.naturalWidth || img.width);
+        const x = W * (Number(s.x) || 0) / 100 - sw / 2;
+        const y = H * (Number(s.y) || 0) / 100 - sh / 2;
+        ctx.drawImage(img, x, y, sw, sh);
+    }
+    return c.toDataURL('image/png');
+}
+
 async function _blSaveCreated() {
-    const nameEl = document.getElementById('bcr-name');
-    const name = (nameEl && nameEl.value.trim()) || '我的气泡';
+    /* 「基础」第一行的名称输入框就是气泡名字（旧 CSS 气泡在样式面板里） */
+    const nameEl = _blCreate.mode === 'css'
+        ? (document.getElementById('bcr-title-css') || document.getElementById('bcr-title'))
+        : document.getElementById('bcr-title');
+    const name = ((nameEl && nameEl.value.trim()) || String(_blCreate.name || '').trim()) || '我的气泡';
     const hasImg = !!(_blCreate.sendSrc || _blCreate.recvSrc);
     const hasCss = !!String(_blCreate.customCss || '').trim();
     if (!hasImg && !hasCss) {
-        if (typeof showToast === 'function') showToast('先上传气泡背景图，或者写 / 导入自定义 CSS');
+        if (typeof showToast === 'function') showToast('先上传气泡背景图');
         return;
     }
     try {
@@ -1397,12 +2501,11 @@ async function _blSaveCreated() {
             recv = _blCreate.recvSrc || _blCreate.sendSrc;
             sendGeo = _blCreate.sendGeo || _blCreate.recvGeo;
             recvGeo = _blCreate.recvGeo || _blCreate.sendGeo;
-            if (_blCreate.stickerSrc) {
-                const st = await _blLoadImage(_blCreate.stickerSrc);
+            const stkList = (_blCreate.stickers || []).filter(s => s && s.src);
+            if (stkList.length) {
                 const sImg = await _blLoadImage(send), rImg = await _blLoadImage(recv);
-                const sc = _blCreate.stickerScale / 100;
-                send = _blComposeSticker(sImg, st, _blCreate.stickerX, _blCreate.stickerY, sc);
-                recv = _blComposeSticker(rImg, st, _blCreate.stickerX, _blCreate.stickerY, sc);
+                send = await _blComposeStickers(sImg, stkList);
+                recv = await _blComposeStickers(rImg, stkList);
             }
         }
         /* 纯 CSS 气泡：不存图片，只靠 customCss 生效（聊天里按「无图主题」处理） */
@@ -1411,9 +2514,16 @@ async function _blSaveCreated() {
             send, receive: recv,
             sendSlice: sendGeo.slice, sendWidth: sendGeo.width,
             receiveSlice: recvGeo.slice, receiveWidth: recvGeo.width,
-            sendRatio: sendGeo.ratio || null, receiveRatio: recvGeo.ratio || null,
+            sendRatio: null, receiveRatio: null,
+            sliceV2: true,
             textColor: sendGeo.textColor || recvGeo.textColor || '#333333',
+            sendTextColor: sendGeo.textColor || '#333333',
+            receiveTextColor: recvGeo.textColor || '#333333',
+            recvMirrored: _blCreate.recvAuto !== false,
             textPad: { ..._blCreate.textPad },
+            bubbleScale: Math.max(50, Math.min(150, Math.round(Number(_blCreate.bubbleScale) || 100))),
+            bubbleX: Math.max(-40, Math.min(40, Math.round(Number(_blCreate.bubbleX) || 0))),
+            bubbleY: Math.max(-40, Math.min(40, Math.round(Number(_blCreate.bubbleY) || 0))),
             customCss: _blCreate.customCss || ''
         } : {
             name,
@@ -1539,8 +2649,8 @@ function _mkBloPreview(theme) {
         box.innerHTML = '<span class="blo-default-sample">你好呀</span>';
         return box;
     }
-    const w = _scaleWidthStr(theme.receiveWidth, 0.62);
-    box.innerHTML = `<span class="bubble-lib-sample" style="border-style:solid;border-color:transparent;border-width:${w};border-image-source:url('${theme.receive}');border-image-slice:${theme.receiveSlice} fill;border-image-repeat:stretch;color:${theme.textColor || '#333'};">你好呀</span>`;
+    const w = _scaleWidthStr(theme.receiveWidth, 0.62 * _bubbleScaleOf(theme));
+    box.innerHTML = `<span class="bubble-lib-sample" style="border-style:solid;border-color:transparent;border-width:${w};border-image-source:url('${theme.receive}');border-image-slice:${theme.receiveSlice} fill;border-image-repeat:stretch;color:${theme.receiveTextColor || theme.textColor || '#333'};">你好呀</span>`;
     return box;
 }
 
@@ -1838,11 +2948,11 @@ async function _blReadZipEntries(arrayBuffer) {
     return { entries, extract };
 }
 
-/* 用 alpha 通道自动算九宫格切片：找"实心主体"边界，
-   尾巴/耳朵等窄条留在切角带里不参与拉伸 */
+/* 用 alpha 通道自动算九宫格切片：找"完整直边"边界，
+   圆角/尾巴/耳朵等留在四角切片里不参与拉伸 */
 function _blComputeNineSlice(img) {
     try {
-        const w = img.width, h = img.height;
+        const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
         if (!w || !h) return null;
         const c = document.createElement('canvas');
         c.width = w; c.height = h;
@@ -1850,33 +2960,53 @@ function _blComputeNineSlice(img) {
         ctx.drawImage(img, 0, 0);
         const d = ctx.getImageData(0, 0, w, h).data;
         const rowW = new Array(h).fill(0), colH = new Array(w).fill(0);
+        let maxW = 0, maxH = 0;
         for (let y = 0; y < h; y++) {
+            let rw = 0;
+            const base = y * w * 4;
             for (let x = 0; x < w; x++) {
-                if (d[(y * w + x) * 4 + 3] > 24) { rowW[y]++; colH[x]++; }
+                if (d[base + x * 4 + 3] > 24) { rw++; colH[x]++; }
             }
+            rowW[y] = rw; if (rw > maxW) maxW = rw;
         }
-        const maxW = Math.max.apply(null, rowW), maxH = Math.max.apply(null, colH);
+        for (let x = 0; x < w; x++) if (colH[x] > maxH) maxH = colH[x];
         if (!maxW || !maxH) return null;
-        const full = (v, m) => v > m * 0.6;
-        let top = 0; while (top < h - 1 && !full(rowW[top], maxW)) top++;
-        let bot = h - 1; while (bot > 0 && !full(rowW[bot], maxW)) bot--;
-        let left = 0; while (left < w - 1 && !full(colH[left], maxH)) left++;
-        let right = w - 1; while (right > 0 && !full(colH[right], maxH)) right--;
-        top = Math.min(top, h - 8); bot = Math.min(h - 1 - bot, h - 8);
-        left = Math.min(left, w - 8); right = Math.min(w - 1 - right, w - 8);
-        const slice = `${top} ${right} ${bot} ${left}`;
-        const half = v => Math.max(6, Math.round(v / 2)) + 'px';
-        const width = `${half(top)} ${half(right)} ${half(bot)} ${half(left)}`;
+
+        /* 旧算法用 60% 宽度判断“够满了”，圆角矩形顶边/左边本身就有 70%~85% 宽，
+           会被误判成直边导致切片只有 2px、圆角和尾巴全被拉成直角。这里改成贴近满宽才算直边 */
+        const tolW = Math.max(1, Math.round(maxW * 0.004));
+        const tolH = Math.max(1, Math.round(maxH * 0.004));
+        let top = 0; while (top < h && rowW[top] < maxW - tolW) top++;
+        let botI = h - 1; while (botI >= 0 && rowW[botI] < maxW - tolW) botI--;
+        let left = 0; while (left < w && colH[left] < maxH - tolH) left++;
+        let rightI = w - 1; while (rightI >= 0 && colH[rightI] < maxH - tolH) rightI--;
+        if (top > botI || left > rightI) return null;
+        let t = top, b = h - 1 - botI, l = left, r = w - 1 - rightI;
+        /* 整圆/云朵等没有长直边的异形：退回按比例切，防止切片占掉半张图 */
+        if (botI - top + 1 < h * 0.2 || t + b > h * 0.55) { t = Math.round(h * 0.28); b = t; }
+        if (rightI - left + 1 < w * 0.2 || l + r > w * 0.55) { l = Math.round(w * 0.22); r = l; }
+        t = Math.max(0, Math.min(t, h - 8)); b = Math.max(0, Math.min(b, h - 8));
+        l = Math.max(0, Math.min(l, w - 8)); r = Math.max(0, Math.min(r, w - 8));
+        if (t + b > Math.floor(h * 0.5)) { t = Math.floor(h * 0.25); b = t; }
+        if (l + r > Math.floor(w * 0.5)) { l = Math.floor(w * 0.25); r = l; }
+        if (!t && !r && !b && !l) return null;
+
+        const half = v => Math.max(6, Math.min(40, Math.round(v / 2))) + 'px';
         /* 文字颜色：中心区亮度 */
-        let r = 0, g = 0, b = 0, n = 0;
-        const cx0 = Math.floor(w * 0.35), cx1 = Math.floor(w * 0.65);
-        const cy0 = Math.floor(h * 0.35), cy1 = Math.floor(h * 0.65);
+        let rr = 0, g = 0, bb = 0, n = 0;
+        const cx0 = Math.floor(w * 0.32), cx1 = Math.ceil(w * 0.68);
+        const cy0 = Math.floor(h * 0.32), cy1 = Math.ceil(h * 0.68);
         for (let y = cy0; y < cy1; y += 2) for (let x = cx0; x < cx1; x += 2) {
             const o = (y * w + x) * 4;
-            if (d[o + 3] > 100) { r += d[o]; g += d[o + 1]; b += d[o + 2]; n++; }
+            if (d[o + 3] > 100) { rr += d[o]; g += d[o + 1]; bb += d[o + 2]; n++; }
         }
-        const lum = n ? (r * 0.299 + g * 0.587 + b * 0.114) / n : 255;
-        return { slice, width, textColor: lum > 140 ? '#333333' : '#ffffff', ratio: +(w / h).toFixed(4) };
+        const lum = n ? (rr * 0.299 + g * 0.587 + bb * 0.114) / n : 255;
+        return {
+            slice: `${t} ${r} ${b} ${l}`,
+            width: `${half(t)} ${half(r)} ${half(b)} ${half(l)}`,
+            textColor: lum > 140 ? '#333333' : '#ffffff',
+            ratio: +(w / h).toFixed(4)
+        };
     } catch (e) {
         return null;
     }
@@ -1899,7 +3029,7 @@ async function _blThemeFromPair(sendBlob, receiveBlob, name) {
     const geo = _blComputeNineSlice(img) || {
         slice: '40 40 14 40',
         width: '20px 20px 7px 20px',
-        textColor: '#333333',
+        textColor: _blAutoTextColor(img),
         ratio: +(((img.naturalWidth || img.width) / (img.naturalHeight || img.height)).toFixed(4))
     };
     return {

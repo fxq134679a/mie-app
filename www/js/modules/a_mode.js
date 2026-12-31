@@ -263,6 +263,18 @@
         document.body.appendChild(app);
         applyTitleCenter();
 
+        /* 滑动消息列表时先临时关掉顶栏/输入栏的实时毛玻璃，停手一会儿再恢复：
+           模糊每帧都要重算，滚动长列表时最吃手机 GPU；这个开关只影响滑动那一下 */
+        const aLogEl = document.getElementById('a-log');
+        let aScrollIdleTimer = 0;
+        if (aLogEl) {
+            aLogEl.addEventListener('scroll', () => {
+                if (!app.classList.contains('a-scrolling')) app.classList.add('a-scrolling');
+                clearTimeout(aScrollIdleTimer);
+                aScrollIdleTimer = setTimeout(() => app.classList.remove('a-scrolling'), 140);
+            }, { passive: true });
+        }
+
         document.getElementById('a-menu-btn').addEventListener('click', openDrawer);
         document.getElementById('a-dots-btn').addEventListener('click', (e) => {
             e.stopPropagation();
@@ -431,12 +443,16 @@
     }
 
     // 聊天背景（只取 B 的聊天设置 → 聊天背景 char.chatBg / group.chatBg；壁纸保持清晰，不再做模糊）
+    let _aAppliedBgKey = null;
     function applyChatBg(chat) {
         const el = document.getElementById('a-bgimg');
         if (!el) return;
         let bg = '';
         try { bg = chat && chat.chatBg ? String(chat.chatBg) : ''; } catch (e) { /* ignore */ }
-        // 不再因 bg 未变化提前 return：无壁纸聊天首次打开也要初始化玻璃令牌（采样有缓存，重复调用廉价）
+        // 同一个壁纸只贴一次、只采样一次：aSync 每次触发都会调用这里，重复贴图/重采样很浪费
+        const _bgKey = bg ? ('bg:' + bg) : 'none';
+        if (_aAppliedBgKey === _bgKey) return;
+        _aAppliedBgKey = _bgKey;
         el.dataset.bg = bg;
         el.style.backgroundImage = bg ? 'url("' + bg.replace(/"/g, '%22') + '")' : 'none';
         el.classList.toggle('on', !!bg);
@@ -1872,9 +1888,8 @@ function aSlGlassWanted(o) {
         else aPageFirst = Math.min(aPageFirst, Math.max(0, aTotalNow - aPageSize()));
 
         const lastMsg = chat.history[chat.history.length - 1];
-        const snap = [
-            currentChatId, currentChatType, chat.history.length,
-            lastMsg ? (lastMsg.id || lastMsg.timestamp || '') : '',
+        const aBaseSnap = [
+            currentChatId, currentChatType,
             chat.avatarMode || 'full',
             chat.cotStyle === 'thoughtline' ? 1 : 0,
             bubbleOff() ? 1 : 0,
@@ -1882,7 +1897,9 @@ function aSlGlassWanted(o) {
             (chat.members || []).length,
             chat.memberAvatarFrames ? Object.keys(chat.memberAvatarFrames).length : 0
         ].join('|');
-        if (!aSyncDirty && snap === aSyncSnap) return;
+        const snap = aBaseSnap + '|' + aTotalNow + '|' + (lastMsg ? (lastMsg.id || lastMsg.timestamp || '') : '');
+        const aWasDirty = aSyncDirty;
+        if (!aWasDirty && snap === aSyncSnap) return;
         aSyncSnap = snap;
         aSyncDirty = false;
 
@@ -1893,6 +1910,23 @@ function aSlGlassWanted(o) {
         const aSameChat = log.dataset.aChatKey === aChatKey;
         const aOldHistLen = parseInt(log.dataset.aHistLen || '0', 10);
         const aNewMsgs = (aSameChat && chat.history.length > aOldHistLen) ? chat.history.slice(aOldHistLen) : [];
+        /* 新消息增量追加：只在原列表尾部补新来的消息，不再把整页 50 条拆掉重画。
+           编辑/删除/换头像模式/加载更早/气泡关闭/带思维链等情况仍然走整页重绘。 */
+        let aAppendMode = false;
+        if (!aWasDirty && aSameChat && !aKeepScroll && !bubbleOff() &&
+            log.dataset.aBaseSnap === aBaseSnap && aOldHistLen > 0 && aTotalNow > aOldHistLen &&
+            aOldHistLen <= aTotalNow && aPageFirst <= aOldHistLen &&
+            aTotalNow - aOldHistLen <= 12) {
+            const prevLastMsg = chat.history[aOldHistLen - 1];
+            const prevLastId = prevLastMsg && prevLastMsg.id ? String(prevLastMsg.id) : '';
+            const lastRow = log.lastElementChild;
+            const newHasThought = aNewMsgs.some(m => m && displayOf(m, chat).who === 'thought');
+            if (prevLastId && prevLastId === String(log.dataset.aLastMid || '') &&
+                lastRow && !lastRow.classList.contains('thought') && !newHasThought) {
+                aAppendMode = true;
+            }
+        }
+        const aRenderFrom = aAppendMode ? aOldHistLen : aPageFirst;
         let aOldRows = null;
         if (!aKeepScroll && aNewMsgs.length) {
             aOldRows = new Map();
@@ -1906,8 +1940,8 @@ function aSlGlassWanted(o) {
             }
         }
         log.dataset.aChatKey = aChatKey;
-        log.dataset.aHistLen = String(chat.history.length);
-        log.innerHTML = '';
+        if (!aAppendMode) log.innerHTML = '';
+        const aFrag = document.createDocumentFragment();
         // 头像显示模式（与 B 一致：full 全部 / merge 连续合并 / kkt 自己无头像 / hidden 隐藏）
         const avMode = chat.avatarMode || 'full';
         const myAvatar = (currentChatType === 'private') ? (chat.myAvatar || '') : ((chat.me && chat.me.avatar) || '');
@@ -1923,9 +1957,12 @@ function aSlGlassWanted(o) {
             return (mem && mem.avatar) || '';
         };
 
-        let lastT = (aPageFirst > 0 && chat.history[aPageFirst - 1] && chat.history[aPageFirst - 1].timestamp) ? chat.history[aPageFirst - 1].timestamp : 0;
-        let lastKey = null, lastTs = 0;
-        let lastTalkWho = null;
+        let lastT = aAppendMode
+            ? Number(log.dataset.aLastT || 0)
+            : ((aPageFirst > 0 && chat.history[aPageFirst - 1] && chat.history[aPageFirst - 1].timestamp) ? chat.history[aPageFirst - 1].timestamp : 0);
+        let lastKey = aAppendMode ? (log.dataset.aLastSender || null) : null;
+        let lastTs = aAppendMode ? Number(log.dataset.aLastTs || 0) : 0;
+        let lastTalkWho = aAppendMode ? (aLastTalkWho || null) : null;
         const applyAEmotext = (el) => {
             if (el && window.MieEmoText) {
                 try { window.MieEmoText.apply(el, chat); } catch (e) { /* 忽略 */ }
@@ -1934,13 +1971,19 @@ function aSlGlassWanted(o) {
         // 操作键按「每一轮回复」挂：角色一轮里连发多条时，只挂在最后一条下面；
 // 下一轮角色回复的末条也保留自己的操作键。
         const actEligible = new Set();
+        // 每条消息的解析结果（正则/炼金术/预设正则）只算一次：下面操作键判断和真正渲染都要用
+        const aInfoCache = new Map();
+        const aInfoAt = (idx) => {
+            if (!aInfoCache.has(idx)) aInfoCache.set(idx, displayOf(chat.history[idx], chat));
+            return aInfoCache.get(idx);
+        };
         chat.history.forEach((m, i) => {
-            if (i < aPageFirst) return;
-            const inf = displayOf(m, chat);
+            if (i < aRenderFrom) return;
+            const inf = aInfoAt(i);
             if (inf.who !== 'ai' || !(inf.text || inf.imgs || inf.voice || inf.touch)) return;
             let lastInRound = true;
             for (let j = i + 1; j < chat.history.length; j++) {
-                const nf = displayOf(chat.history[j], chat);
+                const nf = aInfoAt(j);
                 if (nf.who === 'hide' || nf.who === 'thought' || nf.who === 'sys') continue;
                 if (nf.who === 'ai') lastInRound = false;
                 break;
@@ -1963,18 +2006,18 @@ function aSlGlassWanted(o) {
             pendingThoughts.forEach(t => tbody.appendChild(buildThoughtPanel(t, chat)));
             pendingThoughts.length = 0;
             row.appendChild(tbody);
-            log.appendChild(row);
+            aFrag.appendChild(row);
         };
         chat.history.forEach((msg, index) => {
-            if (index < aPageFirst) return;
-            const info = displayOf(msg, chat);
+            if (index < aRenderFrom) return;
+            const info = aInfoAt(index);
             if (info.who === 'hide' || (!info.text && !info.imgs && !info.voice && !info.touch && !info.orderCard)) return;
             if (info.who !== 'thought' && info.who !== 'ai' && pendingThoughts.length) flushStandaloneThoughts();
             if (msg.timestamp - lastT > 10 * 60 * 1000 ||
                 new Date(msg.timestamp).toDateString() !== new Date(lastT).toDateString()) {
                 const td = timeDivider(msg.timestamp);
                 td.dataset.hKey = 't' + index;
-                log.appendChild(td);
+                aFrag.appendChild(td);
             }
             lastT = msg.timestamp;
 
@@ -1997,7 +2040,7 @@ function aSlGlassWanted(o) {
                 s.textContent = info.text;
                 row.appendChild(s);
                 lastKey = null;
-                log.appendChild(row);
+                aFrag.appendChild(row);
                 return;
             }
 
@@ -2116,11 +2159,12 @@ function aSlGlassWanted(o) {
                     if (mirrorReplayBtn) body.appendChild(mirrorReplayBtn);
                 } catch (e) { /* 忽略 */ }
             }
-            log.appendChild(row);
+            aFrag.appendChild(row);
         });
         flushStandaloneThoughts();
+        log.appendChild(aFrag);
         /* 顶部「加载更早的消息」：还有更早的消息时显示，点一下往前多加载一页 */
-        if (aPageFirst > 0) {
+        if (aPageFirst > 0 && !(aAppendMode && document.getElementById('a-load-more-btn'))) {
             const loadBtn = document.createElement('button');
             loadBtn.type = 'button';
             loadBtn.id = 'a-load-more-btn';
@@ -2129,6 +2173,13 @@ function aSlGlassWanted(o) {
             loadBtn.addEventListener('click', aLoadOlder);
             log.insertBefore(loadBtn, log.firstChild);
         }
+        /* 记住这次画到哪儿、最后一条是谁说的，下次来新消息才能只追加不重画 */
+        log.dataset.aHistLen = String(aTotalNow);
+        log.dataset.aBaseSnap = aBaseSnap;
+        log.dataset.aLastT = String(lastT);
+        log.dataset.aLastTs = String(lastTs);
+        log.dataset.aLastSender = lastKey == null ? '' : String(lastKey);
+        log.dataset.aLastMid = (lastMsg && lastMsg.id) ? String(lastMsg.id) : '';
         aLastTalkWho = lastTalkWho;
         if (lastTalkWho === 'ai') aReplyPending.delete(currentChatType + ':' + currentChatId);
         refreshAReplyTrigger();
@@ -2384,7 +2435,8 @@ function aSlGlassWanted(o) {
             } catch (e) { /* ignore */ }
             try {
                 if (document.body.classList.contains('a-mode')) {
-                    aSyncDirty = true;
+                    // 只调度、不标脏：新回复期间 aSync 只往列表尾巴补新气泡，结束时不再整页重画一次
+                    refreshAReplyTrigger();
                     scheduleSync();
                 }
             } catch (e) { /* ignore */ }
@@ -3367,7 +3419,7 @@ function aSlGlassWanted(o) {
                 try {
                     if (document.body.classList.contains('a-mode') &&
                         targetChatId === currentChatId && targetChatType === currentChatType) {
-                        aSyncDirty = true;   // 新消息：强制下次 aSync 重建
+                        // 只有新消息时不标脏：让 aSync 自己判断能不能只追加新气泡（不再整页重画）
                         scheduleSync();
                     }
                 } catch (e) { /* ignore */ }
@@ -3377,13 +3429,24 @@ function aSlGlassWanted(o) {
         if (typeof window.renderMessages === 'function') {
             const _render = window.renderMessages;
             window.renderMessages = function () {
+                // A（Claude）模式里普通模式的那份聊天 DOM 根本看不见：不重复画那份 50 条气泡，
+                // 只把数据整理一下并通知 A 自己重画；A 下面有自己的分页/渲染
+                if (document.body.classList.contains('a-mode') && isEnabled()) {
+                    try {
+                        const c = chatOf(currentChatId, currentChatType);
+                        if (c && typeof normalizeLegacyHistory === 'function') normalizeLegacyHistory(c);
+                    } catch (e) { /* ignore */ }
+                    aSyncDirty = true;   // 编辑/撤回/删除/分页等：A 仍强制重建
+                    scheduleSync();
+                    return;
+                }
                 let r;
                 try {
                     r = _render.apply(this, arguments);
                 } catch (e) {
                     // B 渲染器对脏数据崩溃时不中断 A 模式流程（A 层自己从 history 渲染）
                     console.warn('[AMode] renderMessages error:', e && e.message);
-                    scheduleSync();
+                    if (document.body.classList.contains('a-mode')) scheduleSync();
                     return r;
                 }
                 try {

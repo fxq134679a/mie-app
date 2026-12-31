@@ -20,7 +20,7 @@ const STORAGE_KEY_GROUPS = {
         'journalFontSize', 'journalPageMode', 'journalRoleFonts', 'homeArrange', 'homeLayoutOrder', 'homeLayoutPages',
         'homeLayoutPins', 'insWidgetSettings', 'homeWidgetSettings', 'widgetTemplates', 'addedWidgets',
         'statusBarPresets', 'statusBarCategories', 'clickEffect', 'magicFx', 'weatherFx', 'cardSkinCustom',
-        'cardDrawPrefs', 'cardPools', 'userBubbleThemes', 'bubblePresets', 'bubblePresetCategories',
+        'cardDrawPrefs', 'cardPools', 'userBubbleThemes', 'bubbleStickerLibrary', 'bubblePresets', 'bubblePresetCategories',
         'defaultBubbleThemeId', 'aBubbleCssPresets', 'homeScreenMode', 'cModeTheme', 'uiMode'],
     apps: ['xAvatarSettings', 'communityGroups', 'communityMoments', 'communitySettings', 'coupleSpace',
         'customGames', 'gameSaves', 'wallet', 'walletPassword', 'presetApp', 'tmoment', 'alchemyRules',

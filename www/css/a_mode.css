@@ -4705,9 +4705,6 @@ body.a-mode #chat-settings-screen #chat-bg-fold {
 body.a-mode #chat-settings-screen #setting-char-ui-style-item {
     display: none !important;
 }
-/* Claude 模式已去掉聊天壁纸模糊：不再给壁纸加滤镜，聊天设置里也不显示模糊度这一项 */
-body.a-mode #setting-chat-bg-blur-item { display: none !important; }
-
 /* ==================== 经典界面：纯白 · 黑字 · 极简 ==================== */
 body.a-mode:not(.a-look-glass) {
     --a-bg: #ffffff;
@@ -5943,4 +5940,27 @@ body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #
 }
 @media (prefers-reduced-motion: reduce) {
     .sling-button__face { transform: none !important; transition: none; }
+}
+
+/* ==================== 滑动手势省性能：滚动时暂时关掉固定层的实时模糊 ==================== */
+/* 列表滚动时背后的壁纸一直在动，顶栏/输入栏/按钮每帧重新算 backdrop-filter 很吃 GPU。
+   只在手指滑动期间（.a-scrolling）退成普通半透明底色，停下 140ms 后自动恢复玻璃。 */
+body.a-mode #a-app.a-scrolling .a-header,
+body.a-mode #a-app.a-scrolling .a-iconbtn,
+body.a-mode #a-app.a-scrolling .a-title,
+body.a-mode #a-app.a-scrolling .a-composer,
+body.a-mode #a-app.a-scrolling .a-typing {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+body.a-mode.a-look-glass #a-app.a-scrolling .a-composer,
+body.a-mode.a-look-glass #a-app.a-scrolling .a-iconbtn,
+body.a-mode.a-look-glass #a-app.a-scrolling .a-title {
+    background-color: var(--a-glass);
+}
+body.a-mode #a-app.a-scrolling .a-header {
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.55) 55%, rgba(255, 255, 255, 0) 100%);
+}
+body.a-mode.a-look-glass #a-app.a-scrolling .a-header {
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.28) 62%, rgba(255, 255, 255, 0) 100%);
 }

@@ -502,9 +502,353 @@ window.MieChatWindow = {
     }
 };
 
+// ===== 聊天列表增量渲染缓存（只更新有变化的行，历史摘要按新增消息增量计算）=====
+const _MIE_CHAT_INVISIBLE_RE_SHOW = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
+const _MIE_CHAT_INVISIBLE_RE_HIDE = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
+const _MIE_CHAT_URL_RE = /^(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg)|data:image\/[a-z]+;base64,)/i;
+const _MIE_CHAT_IMAGE_RECOG_RE = /\[.*?发来了一张图片：\]/;
+const _MIE_CHAT_VOICE_RE = /\[.*?的语音：.*?\]/;
+const _MIE_CHAT_PHOTO_VIDEO_RE = /\[.*?发来的照片\/视频：.*?\]/;
+const _MIE_CHAT_TRANSFER_RE = /\[.*?的转账：.*?元.*?\]|\[.*?给你转账：.*?元.*?\]|\[.*?向.*?转账：.*?元.*?\]/;
+const _MIE_CHAT_STICKER_RE = /\[.*?的表情包：.*?\]|\[.*?发送的表情包：.*?\]/;
+const _MIE_CHAT_GIFT_RE = /\[.*?送来的礼物：.*?\]|\[.*?向.*?送来了礼物：.*?\]/;
+const _mieChatSummaryCache = new Map();
+const _mieChatRowCache = new Map();
+
+function _mieChatInvisibleRe(showStatusUpdateMsg) {
+    return showStatusUpdateMsg ? _MIE_CHAT_INVISIBLE_RE_SHOW : _MIE_CHAT_INVISIBLE_RE_HIDE;
+}
+
+function _mieChatSummaryRefsValid(entry, history, flag) {
+    if (!entry || entry.historyRef !== history || entry.showStatusUpdateMsg !== flag) return false;
+    const re = _mieChatInvisibleRe(flag);
+    if (entry.lastMsgRef) {
+        const hm = history[entry.lastMsgIndex];
+        if (hm !== entry.lastMsgRef || hm.isStatusUpdate || hm.isThinking || hm.isWithdrawn || re.test(hm.content) || (Number(hm.timestamp) || 0) !== entry.lastMsgTs) return false;
+    }
+    if (entry.timeRef) {
+        const tm = history[entry.timeIndex];
+        if (tm !== entry.timeRef || tm.isWithdrawn || tm.isStatusUpdate || tm.isThinking || (Number(tm.timestamp) || 0) !== entry.timeTs) return false;
+    }
+    if (entry.lastEverRef) {
+        const em = history[entry.lastEverIndex];
+        if (em !== entry.lastEverRef || (Number(em.timestamp) || 0) !== entry.lastEverTs) return false;
+    }
+    return true;
+}
+
+function _mieChatScanRange(history, start, base, flag) {
+    const re = _mieChatInvisibleRe(flag);
+    let maxTs = base ? base.maxTs : 0;
+    let timeTs = base ? base.timeTs : -Infinity;
+    let timeRef = base ? base.timeRef : null;
+    let timeIndex = base ? base.timeIndex : -1;
+    let timeHas = base ? base.timeHas : false;
+    let lastMsgRef = base ? base.lastMsgRef : null;
+    let lastMsgTs = base ? base.lastMsgTs : -Infinity;
+    let lastMsgIndex = base ? base.lastMsgIndex : -1;
+    let lastEverRef = base ? base.lastEverRef : null;
+    let lastEverTs = base ? base.lastEverTs : -Infinity;
+    let lastEverIndex = base ? base.lastEverIndex : -1;
+    for (let i = start; i < history.length; i++) {
+        const hm = history[i];
+        if (!hm) continue;
+        const ts = Number(hm.timestamp) || 0;
+        if (ts > maxTs) maxTs = ts;
+        if (!lastEverRef || ts >= lastEverTs) {
+            lastEverRef = hm;
+            lastEverTs = ts;
+            lastEverIndex = i;
+        }
+        if (hm.isWithdrawn || hm.isStatusUpdate || hm.isThinking) continue;
+        if (!timeHas || ts >= timeTs) {
+            timeTs = ts;
+            timeRef = hm;
+            timeIndex = i;
+            timeHas = true;
+        }
+        if (!re.test(hm.content)) {
+            if (!lastMsgRef || ts >= lastMsgTs) {
+                lastMsgRef = hm;
+                lastMsgTs = ts;
+                lastMsgIndex = i;
+            }
+        }
+    }
+    return {
+        historyRef: history,
+        length: history.length,
+        firstRef: history[0] || null,
+        lastRef: history[history.length - 1] || null,
+        showStatusUpdateMsg: flag,
+        maxTs, timeTs, timeRef, timeIndex, timeHas,
+        lastMsgRef, lastMsgTs, lastMsgIndex,
+        lastEverRef, lastEverTs, lastEverIndex
+    };
+}
+
+function _mieGetChatListSummary(chat) {
+    const history = Array.isArray(chat.history) ? chat.history : null;
+    const key = chat.type + ':' + chat.id;
+    const flag = !!chat.showStatusUpdateMsg;
+    if (!history || history.length === 0) {
+        const empty = {
+            historyRef: history, length: 0, firstRef: null, lastRef: null,
+            showStatusUpdateMsg: flag, maxTs: 0, timeTs: -Infinity, timeRef: null,
+            timeIndex: -1, timeHas: false, lastMsgRef: null, lastMsgTs: -Infinity,
+            lastMsgIndex: -1, lastEverRef: null, lastEverTs: -Infinity, lastEverIndex: -1
+        };
+        const prev = _mieChatSummaryCache.get(key);
+        if (prev && prev.length === 0 && prev.historyRef === history && prev.showStatusUpdateMsg === flag) return prev;
+        _mieChatSummaryCache.set(key, empty);
+        return empty;
+    }
+    const entry = _mieChatSummaryCache.get(key);
+    // 常见情况：历史只追加了新消息（发消息/收回复），只扫新增的那几条
+    if (entry && entry.historyRef === history && entry.showStatusUpdateMsg === flag
+        && entry.length < history.length
+        && _mieChatSummaryRefsValid(entry, history, flag)
+        && (entry.length === 0 || history[entry.length - 1] === entry.lastRef)) {
+        const next = _mieChatScanRange(history, entry.length, entry, flag);
+        _mieChatSummaryCache.set(key, next);
+        return next;
+    }
+    if (entry && entry.historyRef === history && entry.length === history.length
+        && entry.firstRef === (history[0] || null) && entry.lastRef === history[history.length - 1]
+        && _mieChatSummaryRefsValid(entry, history, flag)) {
+        return entry;
+    }
+    const fresh = _mieChatScanRange(history, 0, null, flag);
+    _mieChatSummaryCache.set(key, fresh);
+    return fresh;
+}
+
+function _mieBuildChatPreviewText(chat, summary) {
+    let lastMessageText = '开始聊天吧...';
+    const lastMsg = summary.lastMsgRef;
+    if (lastMsg) {
+        if (lastMsg.isCardDeck || lastMsg.isCardDraw) {
+            lastMessageText = '[抽卡]';
+        } else if (lastMsg.isMagicCard) {
+            lastMessageText = '[魔法卡]';
+        } else if (lastMsg.isPovSnap) {
+            lastMessageText = '[图片]';
+        } else if (_MIE_CHAT_GIFT_RE.test(lastMsg.content)) {
+            lastMessageText = '[礼物]';
+        } else if (_MIE_CHAT_STICKER_RE.test(lastMsg.content)) {
+            lastMessageText = '[表情包]';
+        } else if (_MIE_CHAT_VOICE_RE.test(lastMsg.content)) {
+            lastMessageText = '[语音]';
+        } else if (_MIE_CHAT_PHOTO_VIDEO_RE.test(lastMsg.content)) {
+            lastMessageText = '[照片/视频]';
+        } else if (_MIE_CHAT_TRANSFER_RE.test(lastMsg.content)) {
+            lastMessageText = '[转账]';
+        } else if (_MIE_CHAT_IMAGE_RECOG_RE.test(lastMsg.content) || (lastMsg.parts && lastMsg.parts.some(p => p.type === 'image'))) {
+            lastMessageText = '[图片]';
+        } else if (typeof lastMsg.content === 'string' && lastMsg.content.indexOf('[小红书] ') === 0) {
+            lastMessageText = lastMsg.content;
+        } else if ((lastMsg.parts && lastMsg.parts.some(p => p.type === 'html'))) {
+            lastMessageText = '[互动]';
+        } else {
+            let text = lastMsg.content.trim();
+            const plainTextMatch = text.match(/^\[.*?：([\s\S]*)\]$/);
+            if (plainTextMatch && plainTextMatch[1]) {
+                text = plainTextMatch[1].trim();
+            }
+            // 双语模式：列表预览只显示外语原文，剥掉末尾的「中文翻译」/（中文翻译）
+            if (chat.bilingualModeEnabled && lastMsg.role === 'assistant') {
+                const lastClose = text.lastIndexOf('」');
+                if (lastClose > -1) {
+                    const lastOpen = text.lastIndexOf('「', lastClose);
+                    if (lastOpen > -1 && text.substring(0, lastOpen).trim()) {
+                        text = text.substring(0, lastOpen).trim();
+                    }
+                } else {
+                    const lastCloseParen = Math.max(text.lastIndexOf(')'), text.lastIndexOf('）'));
+                    if (lastCloseParen > -1) {
+                        const lastOpenParen = Math.max(
+                            text.lastIndexOf('(', lastCloseParen),
+                            text.lastIndexOf('（', lastCloseParen)
+                        );
+                        if (lastOpenParen > -1 && text.substring(0, lastOpenParen).trim()) {
+                            text = text.substring(0, lastOpenParen).trim();
+                        }
+                    }
+                }
+            }
+            text = text.replace(/\[发送时间:.*?\]$/, '').trim();
+            if (window.MieStardust && (chat.type === 'group' || chat.stardustEnabled !== false)) text = window.MieStardust.redact(text, lastMsg.dust);
+            const htmlRegex = /<[a-z][\s\S]*>/i;
+            if (htmlRegex.test(text)) {
+                lastMessageText = '[互动]';
+            } else {
+                lastMessageText = _MIE_CHAT_URL_RE.test(text) ? '[图片]' : text;
+            }
+        }
+    } else if (summary.length > 0 && summary.lastEverRef) {
+        /* 全是不可见消息时兜底：同样按时间戳取最新一条系统类消息 */
+        const lastEverMsg = summary.lastEverRef;
+        const inviteRegex = /\[(.*?)邀请(.*?)加入了群聊\]/;
+        const inviteEnterRegex = /\[.*?邀请了.*?进入了群聊\]/;
+        const kickRegex = /\[.*?已将.*?移出了群聊\]/;
+        const renameRegex = /\[.*?修改群名为：.*?\]/;
+        const timeSkipRegex = /\[system-display:([\s\S]+?)\]/;
+        const timeSkipMatch = lastEverMsg.content.match(timeSkipRegex);
+        if (timeSkipMatch) {
+            lastMessageText = timeSkipMatch[1];
+        } else if (inviteRegex.test(lastEverMsg.content) || inviteEnterRegex.test(lastEverMsg.content)) {
+            lastMessageText = '新成员加入了群聊';
+        } else if (kickRegex.test(lastEverMsg.content)) {
+            lastMessageText = '群主将成员移出了群聊';
+        } else if (renameRegex.test(lastEverMsg.content)) {
+            lastMessageText = '群聊名称已修改';
+        } else {
+            lastMessageText = 'ta正在等你';
+        }
+    }
+    return lastMessageText;
+}
+
+function _mieChatTimeString(summary) {
+    let ts = null;
+    if (summary.timeHas) ts = summary.timeTs;
+    else if (summary.length > 0 && summary.lastEverRef) ts = summary.lastEverTs;
+    if (ts === null) return '';
+    const date = new Date(ts);
+    const now = new Date();
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    if (date.toDateString() === now.toDateString()) {
+        return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    } else if (date.toDateString() === yesterday.toDateString()) {
+        return '昨天';
+    }
+    return `${pad(date.getMonth() + 1)}月${pad(date.getDate())}日`;
+}
+
+function _mieMakePinSvg() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('fill', 'currentColor');
+    svg.style.color = '#999';
+    svg.style.marginLeft = '4px';
+    svg.style.flexShrink = '0';
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z');
+    svg.appendChild(path);
+    return svg;
+}
+
+function _mieCreateChatRow(chat) {
+    const li = document.createElement('li');
+    li.className = 'list-item chat-item';
+    li.dataset.id = chat.id;
+    li.dataset.type = chat.type;
+    const img = document.createElement('img');
+    img.className = 'chat-avatar';
+    const details = document.createElement('div');
+    details.className = 'item-details';
+    const row = document.createElement('div');
+    row.className = 'item-details-row';
+    row.style.justifyContent = 'flex-start';
+    row.style.alignItems = 'center';
+    const nameEl = document.createElement('div');
+    nameEl.className = 'item-name';
+    row.appendChild(nameEl);
+    details.appendChild(row);
+    const previewWrapper = document.createElement('div');
+    previewWrapper.className = 'item-preview-wrapper';
+    const previewEl = document.createElement('div');
+    previewEl.className = 'item-preview';
+    previewWrapper.appendChild(previewEl);
+    details.appendChild(previewWrapper);
+    const meta = document.createElement('div');
+    meta.className = 'item-meta-container';
+    const timeEl = document.createElement('span');
+    timeEl.className = 'item-time';
+    const unreadEl = document.createElement('span');
+    unreadEl.className = 'unread-badge';
+    meta.appendChild(timeEl);
+    meta.appendChild(unreadEl);
+    li.appendChild(img);
+    li.appendChild(details);
+    li.appendChild(meta);
+    return { li, img, row, nameEl, previewEl, timeEl, unreadEl, blockedEl: null, pinEl: null, state: {} };
+}
+
+function _mieUpdateChatRow(rec, chat, desired) {
+    const s = rec.state;
+    if (s.pinned !== desired.pinned) {
+        rec.li.classList.toggle('pinned', desired.pinned);
+        s.pinned = desired.pinned;
+    }
+    if (s.blocked !== desired.blocked) {
+        rec.li.classList.toggle('blocked', desired.blocked);
+        s.blocked = desired.blocked;
+    }
+    if (s.avatarClass !== desired.avatarClass) {
+        rec.img.className = desired.avatarClass ? 'chat-avatar ' + desired.avatarClass : 'chat-avatar';
+        s.avatarClass = desired.avatarClass;
+    }
+    if (s.avatarSrc !== desired.avatarSrc) {
+        if (desired.avatarSrc) rec.img.setAttribute('src', desired.avatarSrc);
+        else rec.img.removeAttribute('src');
+        s.avatarSrc = desired.avatarSrc;
+    }
+    if (s.alt !== desired.alt) {
+        rec.img.setAttribute('alt', desired.alt);
+        s.alt = desired.alt;
+    }
+    if (s.name !== desired.name) {
+        rec.nameEl.textContent = desired.name;
+        s.name = desired.name;
+    }
+    if (s.blockedTag !== desired.blockedTag) {
+        if (desired.blockedTag) {
+            if (!rec.blockedEl) {
+                rec.blockedEl = document.createElement('span');
+                rec.blockedEl.className = 'chat-blocked-tag';
+            }
+            rec.blockedEl.textContent = desired.blockedTag;
+            rec.row.insertBefore(rec.blockedEl, rec.pinEl || null);
+        } else if (rec.blockedEl) {
+            rec.blockedEl.remove();
+            rec.blockedEl = null;
+        }
+        s.blockedTag = desired.blockedTag;
+    }
+    if (s.pinBadge !== desired.pinBadge) {
+        if (desired.pinBadge) {
+            if (!rec.pinEl) rec.pinEl = _mieMakePinSvg();
+            rec.row.appendChild(rec.pinEl);
+        } else if (rec.pinEl) {
+            rec.pinEl.remove();
+            rec.pinEl = null;
+        }
+        s.pinBadge = desired.pinBadge;
+    }
+    if (s.preview !== desired.preview) {
+        rec.previewEl.innerHTML = desired.preview;
+        s.preview = desired.preview;
+    }
+    if (s.time !== desired.time) {
+        rec.timeEl.textContent = desired.time;
+        s.time = desired.time;
+    }
+    if (s.unreadClass !== desired.unreadClass) {
+        rec.unreadEl.className = 'unread-badge' + (desired.unreadClass ? ' ' + desired.unreadClass : '');
+        s.unreadClass = desired.unreadClass;
+    }
+    if (s.unreadText !== desired.unreadText) {
+        rec.unreadEl.textContent = desired.unreadText;
+        s.unreadText = desired.unreadText;
+    }
+}
+
 function renderChatList() {
     const chatListContainer = document.getElementById('chat-list-container');
-    chatListContainer.innerHTML = '';
 
     /* 小号来加人的判定只在和角色实际聊天时触发（见 chat_ai.js），
        不在聊天列表渲染/启动时批量生成，避免一打开就冒出一堆陌生人 */
@@ -535,201 +879,78 @@ function renderChatList() {
         filteredChats = allChats.filter(chat => chat.folderId === currentFolderId);
     }
 
-    document.getElementById('no-chats-placeholder').style.display = filteredChats.length === 0 ? 'block' : 'none';
+    const placeholder = document.getElementById('no-chats-placeholder');
+    const placeholderDisplay = filteredChats.length === 0 ? 'block' : 'none';
+    if (placeholder && placeholder.style.display !== placeholderDisplay) placeholder.style.display = placeholderDisplay;
     
     /* 排序同样按时间戳取最新消息，不信任数组顺序（最后一条未必是最新的）；从好友档案重新开启的空聊天按开启时间排 */
-    /* 缓存每个会话的 maxTs：历史很长时 sort 比较器会反复计算，缓存后只扫一遍 */
-    const _maxTsCache = new Map();
-    const chatMaxTs = (c) => {
-        let v = _maxTsCache.get(c);
-        if (v !== undefined) return v;
-        v = Math.max(
-            (c.history && c.history.length > 0) ? c.history.reduce((m, x) => Math.max(m, Number(x.timestamp) || 0), 0) : 0,
-            Number(c.chatRestoredAt) || 0
-        );
-        _maxTsCache.set(c, v);
-        return v;
-    };
-    const sortedChats = filteredChats.sort((a, b) => {
+    /* 每个会话的历史摘要走缓存：没变的历史不再重复全量扫描，只有发消息/改历史时才更新 */
+    const preparedChats = filteredChats.map(chat => ({
+        chat,
+        summary: _mieGetChatListSummary(chat)
+    }));
+    const chatMaxTs = (item) => Math.max(item.summary.maxTs, Number(item.chat.chatRestoredAt) || 0);
+    preparedChats.sort((a, b) => {
         /* 置顶判断按真假值统一：旧角色没有 isPinned 字段（undefined），新小号带 false，
            直接 !== 会把 undefined 当成另一档，导致刚通过的好友没排到最上面 */
-        const aPinned = !!a.isPinned, bPinned = !!b.isPinned;
+        const aPinned = !!a.chat.isPinned, bPinned = !!b.chat.isPinned;
         if (aPinned !== bPinned) return aPinned ? -1 : 1;
         return chatMaxTs(b) - chatMaxTs(a);
     });
-    
-    sortedChats.forEach(chat => {
-        let lastMessageText = '开始聊天吧...';
-        if (chat.history && chat.history.length > 0) {
-            let invisibleRegex;
-            if (chat.showStatusUpdateMsg) {
-                invisibleRegex = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
-            } else {
-                invisibleRegex = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
-            }
-            /* 状态栏 / 思考过程 / 已撤回的消息聊天流里不显示，预览也跳过，取角色真正说的最后一句 */
-            /* 单次遍历取「可见消息里时间戳最大的一条」，不再 filter 出新数组（大历史时避免额外占用和二次遍历） */
-            let lastMsg = null;
-            let lastMsgTs = -Infinity;
-            for (let hi = 0; hi < chat.history.length; hi++) {
-                const hm = chat.history[hi];
-                if (!hm || hm.isStatusUpdate || hm.isThinking || hm.isWithdrawn || invisibleRegex.test(hm.content)) continue;
-                const hts = Number(hm.timestamp) || 0;
-                if (hts >= lastMsgTs) { lastMsgTs = hts; lastMsg = hm; }
-            }
-            if (lastMsg) {
-                /* 历史数组顺序不保证时间递增（时间跳跃/补发会把更晚消息插在前面），按时间戳取真正最新的一条 */
-                const urlRegex = /^(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg)|data:image\/[a-z]+;base64,)/i;
-                const imageRecogRegex = /\[.*?发来了一张图片：\]/
-                const voiceRegex = /\[.*?的语音：.*?\]/;
-                const photoVideoRegex = /\[.*?发来的照片\/视频：.*?\]/;
-                const transferRegex = /\[.*?的转账：.*?元.*?\]|\[.*?给你转账：.*?元.*?\]|\[.*?向.*?转账：.*?元.*?\]/;
-                const stickerRegex = /\[.*?的表情包：.*?\]|\[.*?发送的表情包：.*?\]/;
-                const giftRegex = /\[.*?送来的礼物：.*?\]|\[.*?向.*?送来了礼物：.*?\]/;
+    const desiredNodes = [];
+    const desiredKeys = new Set();
 
-                if (lastMsg.isCardDeck || lastMsg.isCardDraw) {
-                    lastMessageText = '[抽卡]';
-                } else if (lastMsg.isMagicCard) {
-                    lastMessageText = '[魔法卡]';
-                } else if (lastMsg.isPovSnap) {
-                    lastMessageText = '[图片]';
-                } else if (giftRegex.test(lastMsg.content)) {
-                    lastMessageText = '[礼物]';
-                } else if (stickerRegex.test(lastMsg.content)) {
-                    lastMessageText = '[表情包]';
-                } else if (voiceRegex.test(lastMsg.content)) {
-                    lastMessageText = '[语音]';
-                } else if (photoVideoRegex.test(lastMsg.content)) {
-                    lastMessageText = '[照片/视频]';
-                } else if (transferRegex.test(lastMsg.content)) {
-                    lastMessageText = '[转账]';
-                } else if (imageRecogRegex.test(lastMsg.content) || (lastMsg.parts && lastMsg.parts.some(p => p.type === 'image'))) {
-                    lastMessageText = '[图片]';
-                } else if (typeof lastMsg.content === 'string' && lastMsg.content.indexOf('[小红书] ') === 0) {
-                    lastMessageText = lastMsg.content;
-                }else if ((lastMsg.parts && lastMsg.parts.some(p => p.type === 'html'))) {
-                    lastMessageText = '[互动]';
-                } else {
-                    let text = lastMsg.content.trim();
-                    const plainTextMatch = text.match(/^\[.*?：([\s\S]*)\]$/);
-                    if (plainTextMatch && plainTextMatch[1]) {
-                        text = plainTextMatch[1].trim();
-                    }
-                    // 双语模式：列表预览只显示外语原文，剥掉末尾的「中文翻译」/（中文翻译）
-                    if (chat.bilingualModeEnabled && lastMsg.role === 'assistant') {
-                        const lastClose = text.lastIndexOf('」');
-                        if (lastClose > -1) {
-                            const lastOpen = text.lastIndexOf('「', lastClose);
-                            if (lastOpen > -1 && text.substring(0, lastOpen).trim()) {
-                                text = text.substring(0, lastOpen).trim();
-                            }
-                        } else {
-                            const lastCloseParen = Math.max(text.lastIndexOf(')'), text.lastIndexOf('）'));
-                            if (lastCloseParen > -1) {
-                                const lastOpenParen = Math.max(
-                                    text.lastIndexOf('(', lastCloseParen),
-                                    text.lastIndexOf('（', lastCloseParen)
-                                );
-                                if (lastOpenParen > -1 && text.substring(0, lastOpenParen).trim()) {
-                                    text = text.substring(0, lastOpenParen).trim();
-                                }
-                            }
-                        }
-                    }
-                    text = text.replace(/\[发送时间:.*?\]$/, '').trim();
-                    if (window.MieStardust && (chat.type === 'group' || chat.stardustEnabled !== false)) text = window.MieStardust.redact(text, lastMsg.dust);
-                    const htmlRegex = /<[a-z][\s\S]*>/i;
-                    if (htmlRegex.test(text)) {
-                        lastMessageText = '[互动]';
-                    } else {
-                        lastMessageText = urlRegex.test(text) ? '[图片]' : text;
-                    }
-                }
-            } else {
-                /* 全是不可见消息时兜底：同样按时间戳取最新一条系统类消息 */
-                const lastEverMsg = chat.history.reduce((a, b) => ((Number(b.timestamp) || 0) >= (Number(a.timestamp) || 0) ? b : a));
-                const inviteRegex = /\[(.*?)邀请(.*?)加入了群聊\]/;
-                const inviteEnterRegex = /\[.*?邀请了.*?进入了群聊\]/;
-                const kickRegex = /\[.*?已将.*?移出了群聊\]/;
-                const renameRegex = /\[.*?修改群名为：.*?\]/;
-                const timeSkipRegex = /\[system-display:([\s\S]+?)\]/;
-                const timeSkipMatch = lastEverMsg.content.match(timeSkipRegex);
-
-                if (timeSkipMatch) {
-                    lastMessageText = timeSkipMatch[1];
-                } else if (inviteRegex.test(lastEverMsg.content) || inviteEnterRegex.test(lastEverMsg.content)) {
-                    lastMessageText = '新成员加入了群聊';
-                } else if (kickRegex.test(lastEverMsg.content)) {
-                    lastMessageText = '群主将成员移出了群聊';
-                } else if (renameRegex.test(lastEverMsg.content)) {
-                    lastMessageText = '群聊名称已修改';
-                    } else {
-                    lastMessageText = 'ta正在等你';
-                }
-                
-            }
+    preparedChats.forEach(({ chat, summary }) => {
+        const lastMessageText = _mieBuildChatPreviewText(chat, summary);
+        const timeString = _mieChatTimeString(summary);
+        const key = chat.type + ':' + chat.id;
+        desiredKeys.add(key);
+        let rec = _mieChatRowCache.get(key);
+        if (!rec) {
+            rec = _mieCreateChatRow(chat);
+            _mieChatRowCache.set(key, rec);
         }
-        const li = document.createElement('li');
-        li.className = 'list-item chat-item';
-        if (chat.isPinned) li.classList.add('pinned');
-        if (chat.type === 'private' && chat.blockedByMe) li.classList.add('blocked');
-        li.dataset.id = chat.id;
-        li.dataset.type = chat.type;
-        const blockedTagHTML = (chat.type === 'private' && chat.blockedByMe) ? '<span class="chat-blocked-tag">已拉黑</span>'
-            : (chat.type === 'private' && chat.altOf && chat.altSide === 'theirs' && chat.altExposed) ? '<span class="chat-blocked-tag">已识破</span>'
-            : (chat.type === 'private' && chat.altOf && chat.altSide === 'mine') ? '<span class="chat-blocked-tag">分身</span>' : '';
+        const blockedTag = (chat.type === 'private' && chat.blockedByMe) ? '已拉黑'
+            : (chat.type === 'private' && chat.altOf && chat.altSide === 'theirs' && chat.altExposed) ? '已识破'
+            : (chat.type === 'private' && chat.altOf && chat.altSide === 'mine') ? '分身' : '';
         const avatarClass = chat.type === 'group' ? 'group-avatar' : '';
         const itemName = chat.type === 'private' ? (chat.remarkName || chat.name) : chat.name;
-        const pinBadgeHTML = chat.isPinned ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" style="color: #999; margin-left: 4px; flex-shrink: 0;"><path d="M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z" /></svg>' : '';
-        
-        let timeString = '';
-        /* 时间取最后一条可见消息（撤回/状态/思考消息不参与）；同样按时间戳取最新，不信任数组顺序 */
-        let lastMessage = null;
-        if (chat.history && chat.history.length > 0) {
-            for (let i = chat.history.length - 1; i >= 0; i--) {
-                const m = chat.history[i];
-                if (!m.isWithdrawn && !m.isStatusUpdate && !m.isThinking) {
-                    if (!lastMessage || (Number(m.timestamp) || 0) >= (Number(lastMessage.timestamp) || 0)) lastMessage = m;
-                }
-            }
-            if (!lastMessage) lastMessage = chat.history.reduce((a, b) => ((Number(b.timestamp) || 0) >= (Number(a.timestamp) || 0) ? b : a));
-        }
-        if (lastMessage) {
-            const date = new Date(lastMessage.timestamp);
-            const now = new Date();
-            const yesterday = new Date(now);
-            yesterday.setDate(now.getDate() - 1);
-
-            if (date.toDateString() === now.toDateString()) {
-                timeString = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-            } else if (date.toDateString() === yesterday.toDateString()) {
-                timeString = '昨天';
-            } else {
-                timeString = `${pad(date.getMonth() + 1)}月${pad(date.getDate())}日`;
-            }
-        }
-
         const unreadCount = chat.unreadCount || 0;
         const unreadClass = unreadCount > 0 ? 'visible' : '';
-        const unreadText = unreadCount > 99 ? '99+' : unreadCount;
+        const unreadText = unreadCount > 99 ? '99+' : String(unreadCount);
+        _mieUpdateChatRow(rec, chat, {
+            pinned: !!chat.isPinned,
+            blocked: chat.type === 'private' && !!chat.blockedByMe,
+            avatarClass,
+            avatarSrc: chat.avatar || '',
+            alt: itemName == null ? '' : String(itemName),
+            name: itemName == null ? '' : String(itemName),
+            blockedTag,
+            pinBadge: !!chat.isPinned,
+            preview: lastMessageText,
+            time: timeString,
+            unreadClass,
+            unreadText
+        });
+        desiredNodes.push(rec.li);
+    });
 
-        li.innerHTML = `
-            <img src="${chat.avatar}" alt="${itemName}" class="chat-avatar ${avatarClass}">
-            <div class="item-details">
-                <div class="item-details-row" style="justify-content: flex-start; align-items: center;">
-                    <div class="item-name">${itemName}</div>
-                    ${blockedTagHTML}
-                    ${pinBadgeHTML}
-                </div>
-                <div class="item-preview-wrapper">
-                    <div class="item-preview">${lastMessageText}</div>
-                </div>
-            </div>
-            <div class="item-meta-container">
-                <span class="item-time">${timeString}</span>
-                <span class="unread-badge ${unreadClass}">${unreadText}</span>
-            </div>`;
-
-        chatListContainer.appendChild(li);
+    for (const [key, rec] of _mieChatRowCache) {
+        if (!desiredKeys.has(key)) {
+            if (rec.li.parentNode === chatListContainer) rec.li.remove();
+            _mieChatRowCache.delete(key);
+        }
+    }
+    const desiredSet = new Set(desiredNodes);
+    Array.from(chatListContainer.children).forEach(el => {
+        if (!desiredSet.has(el) && el.classList.contains('chat-item')) el.remove();
+    });
+    let cursor = chatListContainer.firstElementChild;
+    desiredNodes.forEach(node => {
+        if (node === cursor) {
+            cursor = cursor.nextElementSibling;
+        } else {
+            chatListContainer.insertBefore(node, cursor);
+        }
     });
 }

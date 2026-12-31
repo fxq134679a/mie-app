@@ -154,14 +154,29 @@ function capturePendingChatScrollAnchor(ids) {
 }
 window.capturePendingChatScrollAnchor = capturePendingChatScrollAnchor;
 
+function applyLazyImageAttrs(root) {
+    if (!root) return;
+    const imgs = [];
+    if (root.nodeType === 1 && root.tagName === 'IMG') imgs.push(root);
+    if (typeof root.querySelectorAll === 'function') {
+        const found = root.querySelectorAll('img');
+        for (let i = 0; i < found.length; i++) imgs.push(found[i]);
+    }
+    for (let i = 0; i < imgs.length; i++) {
+        const img = imgs[i];
+        if (!img.hasAttribute('loading')) img.setAttribute('loading', 'lazy');
+        if (!img.hasAttribute('decoding')) img.setAttribute('decoding', 'async');
+    }
+}
+
 function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
     if (!chat || !chat.history) return;
     normalizeLegacyHistory(chat);
     const pendingAnchor = _pendingChatScrollAnchor;
     _pendingChatScrollAnchor = null;
-    const oldScrollHeight = messageArea.scrollHeight;
-    const oldScrollTop = messageArea.scrollTop;
+    const oldScrollHeight = isLoadMore ? messageArea.scrollHeight : 0;
+    const oldScrollTop = isLoadMore ? messageArea.scrollTop : 0;
     const totalMessages = chat.history.length;
     
     // 确保 MESSAGES_PER_PAGE 存在
@@ -192,6 +207,33 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
         lastMsgTime = chat.history[start - 1].timestamp;
     }
 
+    /* 正则每条消息只构建一次（以前每次都重复 new RegExp），并按顺序记录上一条可见消息 */
+    const momentsRegex = /\[(?:.*?)\s*(?:发布了一条(?:私密)?(?:带图)?动态|评论了.*?|回复.*?|更新了个性签名)[：:][\s\S]+?\]/;
+    const foreignMomentRegex = /用户刚刚发布了一条动态\s*[(（]/;
+    const _invisibleParts = [
+        /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
+        chat.showStatusUpdateMsg ? null : /\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]/.source,
+        /\[.*?已接收礼物\]/.source,
+        /\[system:.*?\]/.source,
+        /\[.*?邀请.*?加入了群聊\]/.source,
+        /\[.*?邀请了.*?进入了群聊\]/.source,
+        /\[.*?已将.*?移出了群聊\]/.source,
+        /\[.*?修改群名为：.*?\]/.source,
+        chat.showStatusUpdateMsg ? null : /\[system-display:.*?\]/.source,
+        /\[.*?同意了.*?的代付请求\]/.source,
+        /\[.*?拒绝了.*?的代付请求\]/.source,
+        /<thinking>[\s\S]*?<\/thinking>/.source,
+        /^<thinking>[\s\S]*/.source,
+        /<think>[\s\S]*?<\/think>/.source,
+        /^<think>[\s\S]*/.source,
+        momentsRegex.source,
+        /\[(视频|语音)通话记录[：:][\s\S]*?\]/.source,
+        foreignMomentRegex.source
+    ].filter(Boolean);
+    const invisibleRegex = new RegExp(_invisibleParts.join('|'));
+    const isSystemMsgRegex = /\[system:.*?\]|\[system-display:.*?\]/;
+    let prevVisibleMsg = null;
+
     messagesToRender.forEach((msg, index) => {
         const currentMsgTime = msg.timestamp;
         const timeDiff = currentMsgTime - lastMsgTime;
@@ -209,87 +251,25 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
         lastMsgTime = currentMsgTime;
 
         let isContinuous = false;
+        const isSystemMsg = isSystemMsgRegex.test(msg.content);
         
-        let invisibleRegex;
-        const momentsRegex = /\[(?:.*?)\s*(?:发布了一条(?:私密)?(?:带图)?动态|评论了.*?|回复.*?|更新了个性签名)[：:][\s\S]+?\]/;
-    // 外来备份（其他项目转换格式）的动态评论提示："用户刚刚发布了一条动态(ID: N)，内容摘要是...请你...发表评论"
-    const foreignMomentRegex = /用户刚刚发布了一条动态\s*[(（]/;
-        if (chat.showStatusUpdateMsg) {
-            // 在末尾添加 |<thinking>[\s\S]*?<\/thinking>
-            invisibleRegex = new RegExp([
-                /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
-                /\[.*?已接收礼物\]/.source,
-                /\[system:.*?\]/.source,
-                /\[.*?邀请.*?加入了群聊\]/.source,
-                    /\[.*?邀请了.*?进入了群聊\]/.source,
-                    /\[.*?已将.*?移出了群聊\]/.source,
-                /\[.*?修改群名为：.*?\]/.source,
-                /\[.*?同意了.*?的代付请求\]/.source,
-                /\[.*?拒绝了.*?的代付请求\]/.source,
-                /<thinking>[\s\S]*?<\/thinking>/.source,
-                /^<thinking>[\s\S]*/.source,
-                /<think>[\s\S]*?<\/think>/.source,
-                /^<think>[\s\S]*/.source,
-                momentsRegex.source,
-                /\[(视频|语音)通话记录[：:][\s\S]*?\]/.source,
-                foreignMomentRegex.source
-            ].join('|'));
-        } else {
-            // 在末尾添加 |<thinking>[\s\S]*?<\/thinking>
-            invisibleRegex = new RegExp([
-                /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
-                /\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]/.source,
-                /\[.*?已接收礼物\]/.source,
-                /\[system:.*?\]/.source,
-                /\[.*?邀请.*?加入了群聊\]/.source,
-                    /\[.*?邀请了.*?进入了群聊\]/.source,
-                    /\[.*?已将.*?移出了群聊\]/.source,
-                /\[.*?修改群名为：.*?\]/.source,
-                /\[system-display:.*?\]/.source,
-                /\[.*?同意了.*?的代付请求\]/.source,
-                /\[.*?拒绝了.*?的代付请求\]/.source,
-                /<thinking>[\s\S]*?<\/thinking>/.source,
-                /^<thinking>[\s\S]*/.source,
-                /<think>[\s\S]*?<\/think>/.source,
-                /^<think>[\s\S]*/.source,
-                momentsRegex.source,
-                /\[(视频|语音)通话记录[：:][\s\S]*?\]/.source,
-                foreignMomentRegex.source
-            ].join('|'));
-        }
-
-        const isSystemMsg = /\[system:.*?\]|\[system-display:.*?\]/.test(msg.content);
-        
-        if (!isSystemMsg) {
-            let prevMsg = null;
-            let currentIndexInHistory = start + index;
-            
-            // 连续消息只看当前这一页里前面的消息：分页外（上一页）的消息不参与判断，
-            // 否则这一页第一条角色的消息会被误判成「连续」而在 KKT/气泡合并下隐藏头像
-            for (let i = currentIndexInHistory - 1; i >= start; i--) {
-                const candidate = chat.history[i];
-                if (!invisibleRegex.test(candidate.content)) {
-                    prevMsg = candidate;
-                    break;
-                }
-            }
-
-            if (prevMsg) {
-                const currentSender = msg.role === 'user' ? 'user' : (msg.senderId || msg.senderName || 'assistant');
-                const prevSender = prevMsg.role === 'user' ? 'user' : (prevMsg.senderId || prevMsg.senderName || 'assistant');
-                
-                const timeGap = msg.timestamp - prevMsg.timestamp;
-                const isTimeClose = timeGap < 10 * 60 * 1000;
-
-                if (currentSender === prevSender && isTimeClose) {
-                    isContinuous = true;
-                }
+        if (!isSystemMsg && prevVisibleMsg) {
+            // 连续消息只看当前这一页里前面的消息（按顺序记录上一条可见消息，不再每条都回头全扫）
+            const prevMsg = prevVisibleMsg;
+            const currentSender = msg.role === 'user' ? 'user' : (msg.senderId || msg.senderName || 'assistant');
+            const prevSender = prevMsg.role === 'user' ? 'user' : (prevMsg.senderId || prevMsg.senderName || 'assistant');
+            const timeGap = msg.timestamp - prevMsg.timestamp;
+            const isTimeClose = timeGap < 10 * 60 * 1000;
+            if (currentSender === prevSender && isTimeClose) {
+                isContinuous = true;
             }
         }
+        if (!invisibleRegex.test(msg.content)) prevVisibleMsg = msg;
 
-        const bubble = createMessageBubbleElement(msg, isContinuous);
+        const bubble = createMessageBubbleElement(msg, isContinuous, chat);
         if (bubble) fragment.appendChild(bubble);
     });
+    applyLazyImageAttrs(fragment);
     const existingLoadBtn = document.getElementById('load-more-btn');
     if (existingLoadBtn) existingLoadBtn.remove();
     messageArea.prepend(fragment);
@@ -533,8 +513,8 @@ function createNurseryPetBubbleElement(message, chat) {
     return wrapper;
 }
 
-function createMessageBubbleElement(message, isContinuous = false) {
-    const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
+function createMessageBubbleElement(message, isContinuous = false, chatOverride = null) {
+    const chat = chatOverride || ((currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId));
     /* 养崽小螃蟹插话：独立渲染，不走角色头像框/气泡主题/回复解析 */
     if (message && message.isNurseryPet) return createNurseryPetBubbleElement(message, chat);
     // 这里需要把 isThinking 从 message 里解构出来
@@ -861,7 +841,6 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             /<think>[\s\S]*?<\/think>/.source,
             /^<think>[\s\S]*/.source,
             momentsRegex.source,
-            /\[(视频|语音)通话记录[：:][\s\S]*?\]/.source,
             foreignMomentRegex.source
         ].join('|'));
     } else {
@@ -880,7 +859,6 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             /<think>[\s\S]*?<\/think>/.source,
             /^<think>[\s\S]*/.source,
             momentsRegex.source,
-            /\[(视频|语音)通话记录[：:][\s\S]*?\]/.source,
             foreignMomentRegex.source
         ].join('|'));
     }
@@ -940,7 +918,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         return wrapper;
     }
 
-    const isSent = (role === 'user');
+    const isSent = (role === 'user') || !!(message && message.isCallRecord && (message.callDirection || 'outgoing') === 'outgoing');
     let avatarUrl, bubbleTheme, senderNickname = '';
     const themeKey = chat.theme || 'white_pink';
     const theme = colorThemes[themeKey] || colorThemes['white_pink'];
@@ -1304,35 +1282,23 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             }
         });
     } else if (callRecordMatch) {
-        // 匹配结果: [0]全文, [1]类型(视频/语音), [2]时间, [3]时长, [4]总结
-        const type = callRecordMatch[1]; 
-        const durationStr = callRecordMatch[3];
-        
-        // 复用系统通知样式，覆盖默认的 sent/received 类
-        wrapper.className = 'message-wrapper system-notification';
-        if (message.isContextDisabled) wrapper.classList.add('context-disabled');
-        
-        const title = type === '视频' ? '视频通话结束' : '语音通话结束';
-
-        // 直接设置 wrapper 内容，模仿系统通知
-        wrapper.innerHTML = `
-            <div class="system-notification-bubble" style="cursor: pointer;" title="点击查看详情">
-                ${title} ${durationStr} <span style="font-size: calc(10px * var(--app-font-scale, 1)); opacity: 0.6;">›</span>
-            </div>
-        `;
-        
-        // 绑定点击事件打开详情
-        const bubble = wrapper.querySelector('.system-notification-bubble');
-        if (message.callRecordId && bubble) {
-            bubble.addEventListener('click', () => {
+        // 通话记录气泡：谁打给谁就落在谁那边；显示电话图标 + 语音/视频通话 + 时长/未接通，点开看详情
+        const type = callRecordMatch[1];
+        const durationStr = message.callDuration || callRecordMatch[3];
+        const answered = message.callAnswered != null ? !!message.callAnswered : (durationStr !== '0秒' && durationStr !== '未接通');
+        const timeLabel = answered ? durationStr : '未接通';
+        bubbleElement = document.createElement('div');
+        bubbleElement.className = `message-bubble call-record-bubble ${(message.callDirection || 'outgoing') === 'incoming' ? 'received' : 'sent'}`;
+        bubbleElement.innerHTML = `<span class="call-record-main"><svg class="call-record-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span class="call-record-label">${type}通话</span><span class="call-record-duration">${timeLabel}</span></span>`;
+        bubbleElement.title = '点击查看通话详情';
+        bubbleElement.style.cursor = 'pointer';
+        if (message.callRecordId) {
+            bubbleElement.addEventListener('click', () => {
                 if (window.VideoCallModule && typeof window.VideoCallModule.showDetailModal === 'function') {
                     window.VideoCallModule.showDetailModal(message.callRecordId);
                 }
             });
         }
-        
-        return wrapper; // 直接返回，跳过后续的气泡组装逻辑
-
     } else if (shopOrderMatchNew) {
         // 角色点外卖消息：[A为B下单了：配送方式|总价|商品名 x数量]
         // 统一走 ShopOrderCard（A / C 两套样式按消息稳定随机）
@@ -2730,7 +2696,8 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 }
             }
 
-            const bubbleElement = createMessageBubbleElement(message, isContinuous);
+            const bubbleElement = createMessageBubbleElement(message, isContinuous, character);
+            applyLazyImageAttrs(bubbleElement);
             if (bubbleElement) {
                 // Check for timestamp display
                 const history = character.history;
@@ -2843,7 +2810,8 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             }
         }
 
-        const bubbleElement = createMessageBubbleElement(message, isContinuous);
+        const bubbleElement = createMessageBubbleElement(message, isContinuous, group);
+        applyLazyImageAttrs(bubbleElement);
         if (bubbleElement) {
             // Check for timestamp display
             const history = group.history;

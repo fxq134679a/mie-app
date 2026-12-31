@@ -41,7 +41,6 @@ function syncStyleFieldsToForm(prefix, s) {
     set('title-layout', s.titleLayout);
     set('show-timestamp', s.showTimestamp, true);
     set('timestamp-style', s.timestampStyle);
-    set('bubble-blur', s.bubbleBlurEnabled, true);
     if (s.avatarRadius !== undefined) {
         const lv = document.getElementById(prefix + 'avatar-radius-value');
         if (lv) lv.textContent = s.avatarRadius + '%';
@@ -101,7 +100,6 @@ async function applyPresetToCurrentChat(presetName) {
                     chat.avatarSize = preset.settings.avatarSize;
                     if (typeof applyChatAvatarSize === 'function') applyChatAvatarSize(chat.avatarSize);
                 }
-                if (preset.settings.bubbleBlurEnabled !== undefined) chat.bubbleBlurEnabled = preset.settings.bubbleBlurEnabled;
                 if (preset.settings.titleLayout !== undefined) chat.titleLayout = preset.settings.titleLayout;
                 if (preset.settings.showTimestamp !== undefined) chat.showTimestamp = preset.settings.showTimestamp;
                 if (preset.settings.timestampStyle !== undefined) chat.timestampStyle = preset.settings.timestampStyle;
@@ -163,8 +161,7 @@ function saveCurrentTextareaAsPreset() {
                 avatarMode: document.getElementById('setting-avatar-mode') ? document.getElementById('setting-avatar-mode').value : chat.avatarMode,
                 avatarRadius: document.getElementById('setting-avatar-radius') ? parseInt(document.getElementById('setting-avatar-radius').value, 10) : chat.avatarRadius,
                 avatarSize: document.getElementById('setting-avatar-size') ? parseInt(document.getElementById('setting-avatar-size').value, 10) : chat.avatarSize,
-                bubbleBlurEnabled: document.getElementById('setting-bubble-blur') ? document.getElementById('setting-bubble-blur').checked : chat.bubbleBlurEnabled,
-                titleLayout: document.getElementById('setting-title-layout') ? document.getElementById('setting-title-layout').value : chat.titleLayout,
+                                titleLayout: document.getElementById('setting-title-layout') ? document.getElementById('setting-title-layout').value : chat.titleLayout,
                 showTimestamp: document.getElementById('setting-show-timestamp') ? document.getElementById('setting-show-timestamp').checked : chat.showTimestamp,
                 timestampStyle: document.getElementById('setting-timestamp-style') ? document.getElementById('setting-timestamp-style').value : chat.timestampStyle
             };
@@ -1187,8 +1184,7 @@ function setupPresetFeatures() {
                         avatarMode: document.getElementById('setting-avatar-mode') ? document.getElementById('setting-avatar-mode').value : chat.avatarMode,
                         avatarRadius: document.getElementById('setting-avatar-radius') ? parseInt(document.getElementById('setting-avatar-radius').value, 10) : chat.avatarRadius,
                         avatarSize: document.getElementById('setting-avatar-size') ? parseInt(document.getElementById('setting-avatar-size').value, 10) : chat.avatarSize,
-                        bubbleBlurEnabled: document.getElementById('setting-bubble-blur') ? document.getElementById('setting-bubble-blur').checked : chat.bubbleBlurEnabled,
-                        titleLayout: document.getElementById('setting-title-layout') ? document.getElementById('setting-title-layout').value : chat.titleLayout,
+                                                titleLayout: document.getElementById('setting-title-layout') ? document.getElementById('setting-title-layout').value : chat.titleLayout,
                         showTimestamp: document.getElementById('setting-show-timestamp') ? document.getElementById('setting-show-timestamp').checked : chat.showTimestamp,
                         timestampStyle: document.getElementById('setting-timestamp-style') ? document.getElementById('setting-timestamp-style').value : chat.timestampStyle
                     };

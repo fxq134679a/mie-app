@@ -4,6 +4,15 @@ html body #chat-room-screen#chat-room-screen .message-wrapper.cot-panel-row.user
     justify-content: flex-end !important;
     align-items: flex-end !important;
 }
+/* 展开时按钮固定在右侧原位，只让内容往左展开，按钮不往左移 */
+html body #chat-room-screen#chat-room-screen .message-wrapper.cot-panel-row.user-thought-chain-row .cot-think-panel > summary {
+    margin-left: auto !important;
+    width: max-content !important;
+    display: flex !important;
+}
+html body #chat-room-screen#chat-room-screen .message-wrapper.cot-panel-row.user-thought-chain-row .thought-line[data-open] {
+    align-items: flex-end !important;
+}
 .ut-icon {
     display: inline-flex;
     width: 12px;

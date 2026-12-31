@@ -1053,13 +1053,6 @@ const chatSettingsHtml = `
                                     <span class="kkt-arrow">›</span>
                                 </div>
                             </div>
-                            <div class="kkt-item" id="setting-chat-bg-blur-item">
-                                <div class="kkt-item-label">背景模糊度</div>
-                                <div class="kkt-item-control" style="flex:1; align-items:center; gap:8px; max-width: 62%;">
-                                    <input type="range" id="setting-chat-bg-blur" min="0" max="100" step="1" value="0" style="flex:1; accent-color: #000;">
-                                    <span id="setting-chat-bg-blur-value" style="min-width:38px; text-align:right; font-size:calc(12px * var(--app-font-scale, 1)); color:#999;">0%</span>
-                                </div>
-                            </div>
                             </div>
                             <div class="kkt-item b-only-item">
                                 <div class="kkt-item-label">顶部标题布局</div>
@@ -1106,15 +1099,6 @@ const chatSettingsHtml = `
                                 <div class="kkt-item-control">
                                     <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
                                         <input type="checkbox" id="setting-show-status-update-msg">
-                                        <span class="lgs-track"><span class="lgs-knob"></span></span>
-                                    </label>
-                                </div>
-                            </div>
-                            <div class="kkt-item b-only-item" id="setting-bubble-blur-item">
-                                <div class="kkt-item-label">气泡磨砂效果</div>
-                                <div class="kkt-item-control">
-                                    <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
-                                        <input type="checkbox" id="setting-bubble-blur">
                                         <span class="lgs-track"><span class="lgs-knob"></span></span>
                                     </label>
                                 </div>

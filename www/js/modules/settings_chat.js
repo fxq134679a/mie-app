@@ -35,33 +35,12 @@ function charSoundResolve(v) {
     return v;
 }
 
-// ===== 聊天背景模糊度 =====
-
-// 百分比 → 实际 blur 像素（100% = 30px 上限，再高就糊成马赛克了）
-function chatBgBlurPx(percent) {
-    return Math.round((Math.max(0, Math.min(100, percent)) / 100) * 30 * 10) / 10;
-}
+// ===== 聊天背景 =====
 
 function setChatRoomBgImage(url) {
     const room = document.getElementById('chat-room-screen');
     if (!room) return;
     room.style.setProperty('--chat-bg-image', url ? `url("${url}")` : 'none');
-}
-
-function updateChatBgBlurLabel(percent) {
-    const label = document.getElementById('setting-chat-bg-blur-value');
-    if (label) label.textContent = percent + '%';
-}
-
-// 打开设置面板时按角色回填滑杆，并同步聊天室的模糊变量
-function syncChatBgBlurUI(char) {
-    const slider = document.getElementById('setting-chat-bg-blur');
-    if (!slider) return;
-    const v = (char && typeof char.chatBgBlur === 'number') ? char.chatBgBlur : 0;
-    slider.value = v;
-    updateChatBgBlurLabel(v);
-    const chatRoomScreen = document.getElementById('chat-room-screen');
-    if (chatRoomScreen) chatRoomScreen.style.setProperty('--chat-bg-blur', chatBgBlurPx(v) + 'px');
 }
 
 // ===== 头像大小（聊天页角色头像 + 我的头像，圆形/方形共用同一尺寸） =====
@@ -563,14 +542,12 @@ function setupChatSettings() {
             const char = db.characters.find(c => c.id === currentChatId);
             if (char) {
                 char.chatBg = '';
-                char.chatBgBlur = 0;
-                syncChatBgBlurUI(char);
+                delete char.chatBgBlur;
                 syncPhoneGlassBg(char, effectiveCharUiStyle(char));
                 if (window.AGlassPanels) window.AGlassPanels.refresh();
                 const chatRoomScreen = document.getElementById('chat-room-screen');
                 if (chatRoomScreen) {
                     setChatRoomBgImage(null);
-                    chatRoomScreen.style.setProperty('--chat-bg-blur', '0px');
                 }
                 if (window.AMode && window.AMode.refreshChatBg) window.AMode.refreshChatBg();
                 await saveData();
@@ -578,26 +555,7 @@ function setupChatSettings() {
             }
         });
     }
-
-    // 背景模糊度滑杆：拖动实时预览，松手保存（0% = 不模糊，100% = 最大虚化）
-    const bgBlurSlider = document.getElementById('setting-chat-bg-blur');
-    if (bgBlurSlider) {
-        bgBlurSlider.addEventListener('input', () => {
-            const v = parseInt(bgBlurSlider.value, 10) || 0;
-            updateChatBgBlurLabel(v);
-            const chatRoomScreen = document.getElementById('chat-room-screen');
-            if (chatRoomScreen) chatRoomScreen.style.setProperty('--chat-bg-blur', chatBgBlurPx(v) + 'px');
-            if (window.AMode && window.AMode.previewChatBgBlur) window.AMode.previewChatBgBlur(v);
-        });
-        bgBlurSlider.addEventListener('change', async () => {
-            const char = db.characters.find(c => c.id === currentChatId);
-            if (char) {
-                char.chatBgBlur = parseInt(bgBlurSlider.value, 10) || 0;
-                if (window.AMode && window.AMode.refreshChatBg) window.AMode.refreshChatBg();
-                await saveData();
-            }
-        });
-    }
+    
     
     // 拉黑好友：只对私聊角色生效，拉黑后 TA 的回复与主动消息都会被拦下
     const blockCharBtn = document.getElementById('block-char-btn');
@@ -2505,8 +2463,7 @@ function loadSettingsToSidebar() {
         try { renderBoundWorldBooks('private', e.worldBookIds || []); } catch (err) { console.warn('[设置] 关联世界书渲染失败，已跳过:', err); }
         // 表情包：列表项右侧显示已选组数（勾选在独立页面完成）
         try { updateStickerGroupCount(e); } catch (err) { console.warn('[设置] 表情包分组计数失败:', err); }
-        try { syncChatBgBlurUI(e); } catch (err) { console.warn('[设置] 背景模糊同步失败:', err); }
-        try { syncChatAvatarSizeUI(e); } catch (err) { console.warn('[设置] 头像大小同步失败:', err); }
+                try { syncChatAvatarSizeUI(e); } catch (err) { console.warn('[设置] 头像大小同步失败:', err); }
         const uiStyleSelect = document.getElementById('setting-char-ui-style');
         if (uiStyleSelect) uiStyleSelect.value = effectiveCharUiStyle(e);
         
@@ -2689,8 +2646,6 @@ function loadSettingsToSidebar() {
         document.getElementById('setting-avatar-mode').value = e.avatarMode || 'full';
         // 头像形状统一走「头像框设置弹窗」的圆形/方形按钮，侧栏不再放独立滑杆
         if (e.avatarRadius !== undefined) document.documentElement.style.setProperty('--chat-avatar-radius', e.avatarRadius + '%');
-
-        document.getElementById('setting-bubble-blur').checked = e.bubbleBlurEnabled !== false; 
 
         document.getElementById('setting-title-layout').value = e.titleLayout || 'left';
         document.getElementById('setting-show-timestamp').checked = e.showTimestamp || false;
@@ -3204,7 +3159,7 @@ async function saveSettingsFromSidebar() {
         e.myRemarkName = document.getElementById('setting-my-remark-name').value.trim();
         e.myPersona = document.getElementById('setting-my-persona').value;
         e.theme = 'white_pink'; // 主题颜色功能已下线，固定白粉
-        e.chatBgBlur = parseInt(document.getElementById('setting-chat-bg-blur').value, 10) || 0;
+        delete e.chatBgBlur;
         const avatarSizeEl = document.getElementById('setting-avatar-size');
         e.avatarSize = applyChatAvatarSize(avatarSizeEl ? avatarSizeEl.value : e.avatarSize);
         const uiStyleSelectSave = document.getElementById('setting-char-ui-style');
@@ -3393,8 +3348,7 @@ async function saveSettingsFromSidebar() {
         e.avatarMode = document.getElementById('setting-avatar-mode').value;
         // avatarRadius 不再从侧栏滑杆读取，统一由「头像框设置弹窗」的圆形/方形按钮维护
         const avatarRadiusVal = (e.avatarRadius !== undefined ? e.avatarRadius : 50) + '%';
-        e.bubbleBlurEnabled = document.getElementById('setting-bubble-blur').checked;
-        const blurEnabled = e.bubbleBlurEnabled;
+        delete e.bubbleBlurEnabled;
         e.titleLayout = document.getElementById('setting-title-layout').value;
         const titleCenter = e.titleLayout === 'center';
         e.showTimestamp = document.getElementById('setting-show-timestamp').checked;
@@ -3407,11 +3361,6 @@ async function saveSettingsFromSidebar() {
             document.documentElement.style.setProperty('--chat-avatar-radius', avatarRadiusVal);
             const chatScreen = document.getElementById('chat-room-screen');
             if (chatScreen) {
-                if (blurEnabled) {
-                    chatScreen.classList.remove('disable-blur');
-                } else {
-                    chatScreen.classList.add('disable-blur');
-                }
                 if (showTimestampVal) {
                     chatScreen.classList.add('show-timestamp');
                 } else {

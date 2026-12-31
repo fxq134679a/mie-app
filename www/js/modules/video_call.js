@@ -11,6 +11,7 @@ const VideoCallModule = {
     state: {
         isCallActive: false,
         callType: 'video', // 'video' or 'voice'
+        callDirection: 'outgoing', // 'outgoing' 我打给对方 / 'incoming' 对方打给我
         timerInterval: null,
         seconds: 0,
         currentChat: null,
@@ -757,6 +758,7 @@ const VideoCallModule = {
         this.state.streamTurnId++;
         if (window.MinimaxVoice && window.MinimaxVoice.unlockStreamAudio) window.MinimaxVoice.unlockStreamAudio();
         this.state.callType = type;
+        this.state.callDirection = isIncoming ? 'incoming' : 'outgoing';
         this.state.wxVoice = (type === 'voice' && document.body.classList.contains('c-mode'));
         this.state.wxSpeakerOn = false;
         this.state.wxMicOn = true;
@@ -3047,10 +3049,12 @@ const VideoCallModule = {
         
         document.getElementById('vc-status-main').style.color = "rgba(255,255,255,0.9)";
 
-        if (this.state.currentCallContext.length > 0) {
+        if (this.state.currentCallContext.length > 0 || (this.state.startTime && this.state.currentChat)) {
             const startTimeDate = new Date(this.state.startTime);
             const dateStr = `${startTimeDate.getFullYear()}/${startTimeDate.getMonth()+1}/${startTimeDate.getDate()} ${startTimeDate.getHours().toString().padStart(2,'0')}:${startTimeDate.getMinutes().toString().padStart(2,'0')}`;
             const durationStr = this.formatDuration(this.state.seconds);
+            const callAnswered = Number(this.state.seconds) > 0;
+            const callDirection = this.state.callDirection || 'outgoing';
             // 记录标题跟着通话类型走（视频已下线，现在基本都是语音通话）
             const callRecordLabel = this.state.callType === 'video' ? '视频通话' : '语音通话';
 
@@ -3061,6 +3065,8 @@ const VideoCallModule = {
                 startTime: this.state.startTime,
                 duration: this.state.seconds,
                 type: this.state.callType,
+                direction: callDirection,
+                answered: callAnswered,
                 timelineAnchored: true,
                 context: [...this.state.currentCallContext],
                 summary: localSummary,
@@ -3111,7 +3117,11 @@ const VideoCallModule = {
                 role: 'assistant',
                 content: `[${callRecordLabel}记录：${dateStr}；${durationStr}；${localSummary}]`,
                 timestamp: Date.now(),
-                callRecordId: callRecord.id
+                callRecordId: callRecord.id,
+                isCallRecord: true,
+                callDirection: callDirection,
+                callAnswered: callAnswered,
+                callDuration: durationStr
             };
             this.state.currentChat.history.push(summaryMsg);
 

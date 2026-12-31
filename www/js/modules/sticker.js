@@ -59,8 +59,17 @@ let currentStickerMode = 'sticker'; // 顶部双耳：'sticker' 表情包 / 'kao
 const STK_FAV_ID = '__fav__';
 const STK_FAV_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5l-1.1-1C6 15.2 3 12.4 3 9.1 3 6.4 5.1 4.3 7.8 4.3c1.6 0 3.2.8 4.2 2 .9-1.2 2.5-2 4.2-2C18.9 4.3 21 6.4 21 9.1c0 3.3-3 6.1-7.9 10.4L12 20.5z"/></svg>';
 
+// 表情/颜文字网格缓存：同一分组再次打开直接复用已建好的节点，不重复创建和绑监听
+let _mieStickerGridRev = 0;
+const _mieStickerGridCache = new Map();
+function _mieInvalidateStickerGridCache() {
+    _mieStickerGridRev++;
+    _mieStickerGridCache.clear();
+}
+
 function refreshKaomojiPool() {
     kaomojiMixedPool = kaoAllMixed();
+    _mieInvalidateStickerGridCache();
 }
 
 function jjwxcStickerGroupName() {
@@ -321,21 +330,15 @@ function renderStickerCategories() {
 function renderStickerGrid() {
     const container = document.getElementById('sticker-grid-container');
     if (!container) return;
-    container.innerHTML = '';
     container.className = 'sticker-grid';
 
-    if (currentStickerMode === 'kaomoji') {
-        container.classList.add('kao');
-        const items = kaomojiItemsToShow();
-        if (!items.length) return;
-        const grid = document.createElement('div');
-        grid.className = 'kaomoji-grid';
-        items.forEach(k => {
-            const item = document.createElement('button');
-            item.type = 'button';
-            item.className = 'kaomoji-item';
-            item.textContent = k;
-            item.addEventListener('click', () => {
+    // 点击只绑在容器上一次（事件委托），表情/颜文字节点复用时不重复绑监听
+    if (!container.__mieStkGridClickBound) {
+        container.__mieStkGridClickBound = true;
+        container.addEventListener('click', (e) => {
+            const kaoItem = e.target.closest ? e.target.closest('.kaomoji-item') : null;
+            if (kaoItem) {
+                const k = kaoItem.dataset.kao || '';
                 const input = document.getElementById('message-input');
                 if (!input) return;
                 const start = input.selectionStart || 0;
@@ -344,10 +347,57 @@ function renderStickerGrid() {
                 input.value = value.substring(0, start) + k + value.substring(end);
                 input.selectionStart = input.selectionEnd = start + k.length;
                 input.focus();
-            });
-            grid.appendChild(item);
+                return;
+            }
+            const stickerItem = e.target.closest ? e.target.closest('.sticker-item') : null;
+            if (stickerItem && container.contains(stickerItem)) {
+                const id = stickerItem.dataset.stickerId || '';
+                const sticker = (db.myStickers || []).find(s => s && String(s.id) === id);
+                if (sticker) sendSticker(sticker);
+            }
         });
-        container.appendChild(grid);
+    }
+
+    const showCachedNodes = (key, sig, buildNodes) => {
+        let record = _mieStickerGridCache.get(key);
+        if (!record || record.sig !== sig) {
+            record = { sig, nodes: buildNodes() };
+            _mieStickerGridCache.set(key, record);
+        }
+        if (container.__mieGridKey === key && container.__mieGridSig === sig
+            && container.__mieGridNodes === record.nodes
+            && container.firstElementChild === (record.nodes[0] || null)) {
+            return;
+        }
+        container.textContent = '';
+        if (record.nodes.length) {
+            const frag = document.createDocumentFragment();
+            record.nodes.forEach(node => frag.appendChild(node));
+            container.appendChild(frag);
+        }
+        container.__mieGridKey = key;
+        container.__mieGridSig = sig;
+        container.__mieGridNodes = record.nodes;
+    };
+
+    if (currentStickerMode === 'kaomoji') {
+        container.classList.add('kao');
+        const items = kaomojiItemsToShow();
+        const sig = items.join('\u0001');
+        showCachedNodes('kao:' + currentKaomojiCat, sig, () => {
+            if (!items.length) return [];
+            const grid = document.createElement('div');
+            grid.className = 'kaomoji-grid';
+            items.forEach(k => {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'kaomoji-item';
+                item.textContent = k;
+                item.dataset.kao = k;
+                grid.appendChild(item);
+            });
+            return [grid];
+        });
         return;
     }
 
@@ -370,26 +420,36 @@ function renderStickerGrid() {
             currentStickerCategory = stickerDefaultCategory();
             renderStickerCategories();
             renderStickerGrid();
+            return;
         }
-        return;
     }
 
-    stickersToShow.forEach(sticker => {
-        const item = document.createElement('div');
-        item.className = 'sticker-item';
+    const sig = stickersToShow.map(s => {
+        const data = s.data || '';
+        return (s.id || '') + '|' + (s.name || '') + '|' + (s.group || '') + '|' + (s.fav ? '1' : '0') + '|' + data.length + '|' + data.slice(0, 24);
+    }).join('\u0001');
+    showCachedNodes('stk:' + currentStickerCategory, sig, () => {
+        const nodes = [];
+        stickersToShow.forEach(sticker => {
+            const item = document.createElement('div');
+            item.className = 'sticker-item';
+            item.dataset.stickerId = sticker.id != null ? String(sticker.id) : '';
 
-        const img = document.createElement('img');
-        img.src = sticker.data;
-        img.alt = sticker.name || '';
-        img.draggable = false;
-        const name = document.createElement('span');
-        name.className = 'sticker-item-name';
-        name.textContent = sticker.name || '';
+            const img = document.createElement('img');
+            img.src = sticker.data;
+            img.alt = sticker.name || '';
+            img.draggable = false;
+            img.setAttribute('loading', 'lazy');
+            img.setAttribute('decoding', 'async');
+            const name = document.createElement('span');
+            name.className = 'sticker-item-name';
+            name.textContent = sticker.name || '';
 
-        item.appendChild(img);
-        item.appendChild(name);
-        item.addEventListener('click', () => sendSticker(sticker));
-        container.appendChild(item);
+            item.appendChild(img);
+            item.appendChild(name);
+            nodes.push(item);
+        });
+        return nodes;
     });
 }
 
@@ -397,6 +457,7 @@ function renderStickerGrid() {
 // 「更多 · 表情包」页改完数据后叫一下，面板这边跟着刷新
 window.MieStickerPanel = {
     refreshStickers() {
+        _mieInvalidateStickerGridCache();
         closeKaomojiPopup();
         renderStickerCategories();
         renderStickerGrid();
@@ -404,6 +465,7 @@ window.MieStickerPanel = {
     },
     refreshKaomoji() {
         currentKaomojiCat = -1;
+        _mieInvalidateStickerGridCache();
         refreshKaomojiPool();
         closeKaomojiPopup();
         renderStickerCategories();

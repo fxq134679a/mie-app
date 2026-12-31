@@ -3286,8 +3286,6 @@ html body:not(.a-mode) #chat-settings-screen #setting-tab-style .kkt-item-contro
    PHONE 专属项在 A 模式下隐藏；气泡相关设置折叠进「气泡设置」组 */
 #setting-tab-style.a-mode-scope .b-only-item,
 body.a-mode #chat-settings-screen .b-only-item { display: none !important; }
-/* 气泡磨砂效果开关：PHONE 模式不再展示（A 模式本来就按 b-only 隐藏） */
-#setting-tab-style:not(.a-mode-scope) #setting-bubble-blur-item { display: none !important; }
 #a-bubble-fold { margin-bottom: 16px; }
 #a-bubble-fold .a-bubble-fold-head { cursor: pointer; }
 #a-bubble-fold .a-bubble-fold-head .kkt-item { cursor: pointer; }

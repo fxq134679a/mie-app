@@ -536,7 +536,7 @@ const globalSettingKeys = [
     'coupleSpace',
     'customGames', 'gameSaves',
     'tmoment',
-    'userBubbleThemes', 'defaultBubbleThemeId',
+    'userBubbleThemes', 'bubbleStickerLibrary', 'defaultBubbleThemeId',
     /* 记忆向量：Embedding / Rerank 配置（与聊天 API 完全独立，填了才影响角色记忆） */
     'embeddingApi',
     /* MIE × Uranus 联动：服务器地址 / 口令 / 绑定角色 / 已拉到的消息序号 */
@@ -1703,6 +1703,7 @@ const loadDataOnce = async () => {
             simPhoneIconsCss: '',
             clickEffect: { on: false, type: 'star', scale: 1 },
             userBubbleThemes: [],
+            bubbleStickerLibrary: [],
             defaultBubbleThemeId: '',
             /* 此时此刻（线下模式）：场景分页 + 划线收藏 + 邀请 + 设置 */
             tmoment: {

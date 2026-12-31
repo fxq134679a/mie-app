@@ -356,17 +356,15 @@
     background-color: #ededed;
 }
 
-/* 背景模糊层：壁纸图由 JS 写入 --chat-bg-image（--chat-bg-blur 由 JS 按角色设置注入），
-   外扩 24px 吃掉模糊边缘的透明羽化；0px 时即原图，视觉无变化 */
+/* 聊天壁纸层：壁纸图由 JS 写入 --chat-bg-image，清晰显示不做实时模糊 */
 #chat-room-screen::before {
     content: "";
     position: absolute;
-    top: -24px; right: -24px; bottom: -24px; left: -24px;
+    top: 0; right: 0; bottom: 0; left: 0;
     background-image: var(--chat-bg-image, none);
     background-color: transparent;
     background-size: cover;
     background-position: center;
-    filter: blur(var(--chat-bg-blur, 0px));
     z-index: -1;
     pointer-events: none;
 }
@@ -1668,24 +1666,6 @@
 }
 .message-bubble.received:not(.use-custom-css) .dict-word-selected {
     background: rgba(0, 0, 0, 0.07) !important;
-}
-
-/* 磨砂开关 */
-#chat-room-screen.disable-blur .message-bubble,
-#chat-room-screen.disable-blur .quoted-message,
-#chat-room-screen.disable-blur .withdrawn-content,
-#chat-room-screen.disable-blur .gift-card-description,
-#chat-room-screen.disable-blur .voice-transcript {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-}
-
-/* 默认气泡：纯色底上不做模糊（看不出来还费性能）；设了聊天背景才启用气泡模糊 */
-#chat-room-screen.chat-has-wallpaper:not(.disable-blur) .message-bubble,
-#chat-room-screen.chat-has-wallpaper:not(.disable-blur) .voice-bubble,
-#chat-room-screen.chat-has-wallpaper:not(.disable-blur) .pickup-card {
-    -webkit-backdrop-filter: blur(5px);
-    backdrop-filter: blur(5px);
 }
 
 /* 无头像模式边距调整 */

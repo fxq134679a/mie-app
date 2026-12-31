@@ -881,8 +881,6 @@ function openChatRoom(chatId, type) {
     }
     getReplyBtn.style.display = 'inline-flex';
     setChatRoomBgImage(chat.chatBg || null);
-    // 背景模糊度（角色设置 0~100 → blur px；无壁纸时归零）
-    chatRoomScreen.style.setProperty('--chat-bg-blur', (chat.chatBg ? chatBgBlurPx(chat.chatBgBlur || 0) : 0) + 'px');
     // 带壁纸时底部输入栏/功能面板切换为玻璃质感（css: .chat-has-wallpaper）
     chatRoomScreen.classList.toggle('chat-has-wallpaper', !!chat.chatBg);
     if (typeof csRenderBgStickers === 'function') csRenderBgStickers();
@@ -902,12 +900,6 @@ function openChatRoom(chatId, type) {
         document.documentElement.style.setProperty('--chat-avatar-size', Math.max(24, Math.min(60, avatarSize)) + 'px');
     } else {
         document.documentElement.style.removeProperty('--chat-avatar-size');
-    }
-
-    if (chat.bubbleBlurEnabled === false) {
-        chatRoomScreen.classList.add('disable-blur');
-    } else {
-        chatRoomScreen.classList.remove('disable-blur');
     }
 
     if (chat.showTimestamp) {
