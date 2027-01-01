@@ -69,6 +69,47 @@ function formatQuotedHistoryEntry(chat, chatType, msg, normalText, prefix) {
     return `${pfx}[${chat.remarkName || chat.realName || 'TA'}引用“${quotedContent}”并回复：${replyText}]`;
 }
 
+// 群聊引用回复行解析：[{成员真名}引用“{原文}”并回复：{回复内容}]
+// 兼容模型仿照历史写出“引用某某的消息”“引用我的消息”等等价写法；找不到返回 null。
+function parseGroupQuoteItem(content) {
+    const raw = String(content == null ? '' : content).trim();
+    const m = raw.match(/^\[([^\[\]\r\n]+?)引用[^“"「『\[\]\r\n]{0,40}?[：:]?\s*[“"「『]([\s\S]+?)["”」』]并回复\s*[：:]\s*([\s\S]+?)\]$/);
+    if (!m) return null;
+    const senderName = m[1].trim();
+    const quotedText = m[2].trim();
+    const replyText = m[3].trim();
+    if (!senderName || !quotedText || !replyText) return null;
+    return { senderName, quotedText, replyText };
+}
+
+// 去掉消息外壳：[某某的消息：正文] / [某某的语音：...] → 正文；没有外壳原样返回
+function stripGroupMessageWrapperForQuote(text) {
+    const raw = String(text == null ? '' : text).trim();
+    const m = raw.match(/^\[[^\[\]]*?(?:的消息|的语音|发送的表情包|发来的照片\/视频)[：:]\s*([\s\S]+)\]$/);
+    return m ? m[1].trim() : raw;
+}
+
+// 按名字找群成员：真名/群昵称/原名/原角色备注名都试一遍，避免引用行里的名字写法略有差异就整条丢掉
+function findGroupMemberForQuote(group, name) {
+    const raw = String(name == null ? '' : name).trim();
+    if (!group || !Array.isArray(group.members) || !raw) return null;
+    let m = group.members.find(x => x && (x.realName === raw || x.groupNickname === raw || x.name === raw || x.originalName === raw));
+    if (m) return m;
+    if (typeof db !== 'undefined' && db && Array.isArray(db.characters)) {
+        for (let i = 0; i < group.members.length; i++) {
+            const mem = group.members[i];
+            if (!mem || !mem.originalCharId) continue;
+            const ch = db.characters.find(c => c && c.id === mem.originalCharId);
+            if (ch && (ch.realName === raw || ch.name === raw || ch.remarkName === raw)) return mem;
+        }
+    }
+    return null;
+}
+if (typeof window !== 'undefined') {
+    window.parseGroupQuoteItem = parseGroupQuoteItem;
+    window.stripGroupMessageWrapperForQuote = stripGroupMessageWrapperForQuote;
+}
+
 // --- 星尘雾：【雾】…【/雾】 ---
 // 用全角括号而不是 [ ]，避免被 getMixedContent 的方括号切分逻辑提前截断
 const STARDUST_OPEN = '【雾】';
@@ -360,6 +401,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
     let _replyBatchKey = '';
     if (!isBackground) {
         isGenerating = true;
+        window.__mieGeneratingTarget = chatType + ':' + chatId;
         // 前台触发的这轮回复先登记为「进行中的回复批次」：只有用户真正在聊天页里看到第一条
         // 角色回复气泡时（addMessageBubble 里判断），才把整轮标成已读，后续拆条延迟气泡不再
         // 涨未读/弹通知。若用户在回复落地前就离开聊天页，这轮不预设已读，回复照常累计未读+通知。
@@ -1662,6 +1704,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             if (_mirrorTurn && !_mirrorTurn.isDone()) _mirrorTurn.abort();
         } catch (mirrorErr) { /* 镜像输入框浮窗清理失败不影响正常回复收尾 */ }
         if (!isBackground) {
+            if (window.__mieGeneratingTarget === chatType + ':' + chatId) window.__mieGeneratingTarget = '';
             isGenerating = false;
             if (typeof getReplyBtn !== 'undefined' && getReplyBtn) getReplyBtn.disabled = false;
             if (typeof regenerateBtn !== 'undefined' && regenerateBtn) regenerateBtn.disabled = false;
@@ -2443,6 +2486,12 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
         let remainingMessages = [];
 
         for (const item of messagesToProcess) {
+            if (item.content && item.content.indexOf('颜文字') >= 0 && window.ChatKaomoji && typeof window.ChatKaomoji.resolveMarkers === 'function') {
+                try {
+                    item.content = window.ChatKaomoji.resolveMarkers(item.content, chat);
+                    if (isBareAiMsg(item.content)) continue;
+                } catch (e) { /* ignore */ }
+            }
             if (targetChatType === 'group' && window.GroupActivities && typeof window.GroupActivities.consumeAiMarkers === 'function') {
                 try {
                     item.content = window.GroupActivities.consumeAiMarkers(chat, item.content);
@@ -2710,7 +2759,7 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                 if (groups.length > 0) {
                     // 1. 绑定了分组：只在勾选分组的表情包中查找（与提示词侧列表一致），
                     //    取消勾选的分组立即失效，不再全局兜底
-                    targetSticker = db.myStickers.find(s => groups.includes(s.group) && s.name === stickerName);
+                    targetSticker = db.myStickers.find(s => stickerGroupsOf(s).some(g => groups.includes(g)) && s.name === stickerName);
                 } else {
                     // 2. 未绑定任何分组：不限制，在所有表情包中查找
                     targetSticker = db.myStickers.find(s => s.name === stickerName);
@@ -3271,28 +3320,25 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                 /* 引用回复：[{成员真名}引用“{原文}”并回复：{回复内容}]
                    支持引用用户或其他成员的消息；找到被引用的原文时挂 quote 对象走引用气泡渲染，
                    找不到（AI 改写了原文）时降级为普通消息，不再整条丢弃 */
-                const groupQuoteRegex = /^\[(.+?)引用[“"]([\s\S]+?)["”]并回复：([\s\S]+?)\]$/;
-                const groupQuoteMatch = item.content.match(groupQuoteRegex);
+                const quoteItem = parseGroupQuoteItem(item.content);
 
                 const r = /\[(.*?)((?:的消息|的语音|发送的表情包|发来的照片\/视频))：/;
                 const nameMatch = item.content.match(r);
 
-                if (groupQuoteMatch && !transferMatch) {
-                    const senderName = groupQuoteMatch[1];
-                    const quotedText = groupQuoteMatch[2].trim();
-                    const replyText = groupQuoteMatch[3].trim();
-                    const sender = group.members.find(m => (m.realName === senderName || m.groupNickname === senderName));
+                if (quoteItem && !transferMatch) {
+                    const senderName = quoteItem.senderName;
+                    const quotedText = quoteItem.quotedText;
+                    const replyText = quoteItem.replyText;
+                    const sender = findGroupMemberForQuote(group, senderName);
                     if (sender) {
                         if (typeof window.isGroupMemberMuted === 'function' && window.isGroupMemberMuted(group, sender.id)) continue;
-                        const unwrap = (s) => {
-                            let t = String(s || '').trim();
-                            const m1 = t.match(/^\[.*?[：:]\s*([\s\S]+)\]$/);
-                            if (m1) t = m1[1].trim();
-                            return t;
-                        };
+                        const cleanQuoted = stripGroupMessageWrapperForQuote(quotedText) || quotedText;
                         const originalMessage = group.history.slice().reverse().find(m => {
                             const raw = String(m.content || '').trim();
-                            return raw === quotedText || unwrap(raw) === quotedText;
+                            if (!raw) return false;
+                            if (raw === quotedText || raw === cleanQuoted) return true;
+                            const rawBody = stripGroupMessageWrapperForQuote(raw);
+                            return rawBody === cleanQuoted || rawBody === quotedText;
                         });
                         const replyContent = `[${senderName}的消息：${replyText}]`;
                         let fixedReplyContent = replyContent;
@@ -3313,7 +3359,7 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                             message.quote = {
                                 messageId: originalMessage.id,
                                 senderId: originalMessage.role === 'user' ? 'user_me' : (originalMessage.senderId || ''),
-                                content: quotedText
+                                content: cleanQuoted
                             };
                         }
                         group.history.push(message);

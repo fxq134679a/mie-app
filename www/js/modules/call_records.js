@@ -167,15 +167,22 @@ const CallRecordsModule = {
                             genBtn.disabled = true;
                             genBtn.textContent = '生成中...';
                             try {
-                                if (typeof generateCallSummary === 'function') {
-                                    const summary = await generateCallSummary(chat, rec.context);
+                                if (typeof generateCallSummary === 'function' || typeof generateGroupCallSummary === 'function') {
+                                    let summary = null;
+                                    if (rec.groupVoice && typeof generateGroupCallSummary === 'function') {
+                                        summary = await generateGroupCallSummary(chat, rec.context);
+                                    } else if (typeof generateCallSummary === 'function') {
+                                        summary = await generateCallSummary(chat, rec.context);
+                                    }
                                     if (summary) {
                                         rec.summary = summary;
+                                        if (rec.groupVoice) rec.summaryStatus = 'done';
                                         const summaryMsg = chat.history.find(m => m.callRecordId === rec.id);
                                         if (summaryMsg) {
                                             const d = new Date(rec.startTime);
                                             const ds = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
-                                            summaryMsg.content = `[视频通话记录：${ds}；${this._fmtDuration(rec.duration)}；${summary}]`;
+                                            const recLabel = rec.groupVoice ? '群语音通话记录' : (rec.type === 'video' ? '视频通话记录' : '语音通话记录');
+                                            summaryMsg.content = `[${recLabel}：${ds}；${this._fmtDuration(rec.duration)}；${summary}]`;
                                         }
                                         await saveData();
                                         const sc = document.getElementById(`cr-summary-container-${rec.id}`);

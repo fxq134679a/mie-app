@@ -2296,28 +2296,56 @@ function syncTimestampFold() {
     if (!on) setTimestampFoldOpen(false);
 }
 
-// ===== 角色表情包分组：列表显示已选组数 + 独立勾选页 =====
+// ===== 角色表情包 / 颜文字分类：列表显示已选组数 + 独立勾选页 =====
 let tempSelectedStickerGroups = null; // 打开勾选页时的临时集合，null 表示尚未初始化
+let tempSelectedKaomojiGroups = null;
+let sgModalMode = 'sticker';
 
 function getAllStickerGroups() {
     const known = Array.isArray(db.stickerGroups) ? db.stickerGroups.slice() : [];
     // 分组名去重：分组下有多个表情包时，每个表情包都带着同一个分组名，不去重会把同一个分组渲染成多行
-    const extra = [...new Set((db.myStickers || []).map(s => s && s.group).filter(g => g))]
+    const extra = [...new Set((db.myStickers || []).reduce((arr, s) => arr.concat(stickerGroupsOf(s)), []))]
         .filter(g => !known.includes(g));
     return known.concat(extra);
+}
+
+function getAllKaomojiGroups() {
+    try {
+        if (window.ChatKaomoji && typeof window.ChatKaomoji.getAllCategories === 'function') {
+            return window.ChatKaomoji.getAllCategories();
+        }
+    } catch (e) { /* ignore */ }
+    return [...new Set((db.kaomojiData || []).filter(c => c && !c.hidden).map(c => c.name).filter(Boolean))];
 }
 
 function updateStickerGroupCount(character) {
     const groups = (character && character.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
     // 加载设置时同步初始化临时集合，避免用户未打开勾选页就保存导致清空
     tempSelectedStickerGroups = new Set(groups);
+     const kaoGroups = (character && character.kaomojiGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    tempSelectedKaomojiGroups = new Set(kaoGroups);
 }
 
 function openStickerGroupModal() {
     const character = db.characters.find(c => c.id === currentChatId);
     if (!character) return;
+    sgModalMode = 'sticker';
     const groups = (character.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
     tempSelectedStickerGroups = new Set(groups);
+    const title = document.getElementById('sg-modal-title');
+    if (title) title.textContent = '表情包分组';
+    renderStickerGroupModalList();
+    document.getElementById('sticker-group-modal').classList.add('visible');
+}
+
+function openKaomojiGroupModal() {
+    const character = db.characters.find(c => c.id === currentChatId);
+    if (!character) return;
+    sgModalMode = 'kaomoji';
+    const groups = (character.kaomojiGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    tempSelectedKaomojiGroups = new Set(groups);
+    const title = document.getElementById('sg-modal-title');
+    if (title) title.textContent = '颜文字分类';
     renderStickerGroupModalList();
     document.getElementById('sticker-group-modal').classList.add('visible');
 }
@@ -2329,26 +2357,37 @@ function closeStickerGroupModal() {
 function renderStickerGroupModalList() {
     const list = document.getElementById('sticker-group-modal-list');
     if (!list) return;
-    const all = getAllStickerGroups();
+    const isKao = sgModalMode === 'kaomoji';
+    const all = isKao ? getAllKaomojiGroups() : getAllStickerGroups();
+    const picked = isKao ? tempSelectedKaomojiGroups : tempSelectedStickerGroups;
     if (!all.length) {
-        list.innerHTML = '<div class="sg-empty">暂无表情包分组</div>';
+        list.innerHTML = isKao ? '<div class="sg-empty">暂无颜文字分类</div>' : '<div class="sg-empty">暂无表情包分组</div>';
         return;
     }
     const checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
     const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     list.innerHTML = all.map(g => {
-        const on = tempSelectedStickerGroups.has(g);
-        return `<div class="sg-row${on ? ' checked' : ''}" data-group="${encodeURIComponent(g)}">
+        const on = picked.has(g);
+        let preview = '';
+        if (isKao) {
+            try {
+                preview = (window.ChatKaomoji && typeof window.ChatKaomoji.getCategoryPreview === 'function')
+                    ? window.ChatKaomoji.getCategoryPreview(g, 3).join('  ')
+                    : '';
+            } catch (e) { preview = ''; }
+        }
+        return `<div class="sg-row${on ? ' checked' : ''}${isKao ? ' kao' : ''}" data-group="${encodeURIComponent(g)}">
             <div class="sg-name">${esc(g)}</div>
+            ${isKao ? `<div class="sg-preview">${esc(preview)}</div>` : ''}
             <div class="sg-check">${checkSvg}</div>
         </div>`;
     }).join('');
     list.querySelectorAll('.sg-row').forEach(row => {
         row.addEventListener('click', () => {
             const g = decodeURIComponent(row.dataset.group);
-            if (tempSelectedStickerGroups.has(g)) tempSelectedStickerGroups.delete(g);
-            else tempSelectedStickerGroups.add(g);
-            row.classList.toggle('checked', tempSelectedStickerGroups.has(g));
+            if (picked.has(g)) picked.delete(g);
+            else picked.add(g);
+            row.classList.toggle('checked', picked.has(g));
             if (typeof triggerHapticFeedback === 'function') triggerHapticFeedback('light');
         });
     });
@@ -2356,18 +2395,21 @@ function renderStickerGroupModalList() {
 
 async function saveStickerGroupModal() {
     const character = db.characters.find(c => c.id === currentChatId);
+    const isKao = sgModalMode === 'kaomoji';
     if (character) {
-        character.stickerGroups = Array.from(tempSelectedStickerGroups).join(',');
+        if (isKao) character.kaomojiGroups = Array.from(tempSelectedKaomojiGroups || []).join(',');
+        else character.stickerGroups = Array.from(tempSelectedStickerGroups || []).join(',');
         updateStickerGroupCount(character);
     }
     closeStickerGroupModal();
-    showToast('表情包分组已更新');
+    showToast(isKao ? '颜文字分类已更新' : '表情包分组已更新');
     // 保存不阻塞界面：即使弹出持久化提示，勾选页也能正常关闭并刷新
-    try { if (typeof saveData === 'function') await saveData(); } catch (e) { console.error('保存表情包分组失败', e); }
+    try { if (typeof saveData === 'function') await saveData(); } catch (e) { console.error('保存分组失败', e); }
 }
 
 function bindStickerGroupModal() {
     document.getElementById('edit-char-sticker-groups-btn')?.addEventListener('click', openStickerGroupModal);
+    document.getElementById('edit-char-kaomoji-groups-btn')?.addEventListener('click', openKaomojiGroupModal);
     document.getElementById('sg-modal-cancel')?.addEventListener('click', closeStickerGroupModal);
     document.getElementById('sg-modal-save')?.addEventListener('click', saveStickerGroupModal);
 }

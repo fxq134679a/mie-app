@@ -106,11 +106,19 @@
     function displayOf(msg, chat) {
         chat = chat || chatOf(currentChatId, currentChatType);
         const raw = String(msg.content == null ? '' : msg.content);
+        // 养崽小螃蟹在聊天里的插话：正常显示在左侧，头像用当时的小螃蟹形象（无框）
+        if (msg.isNurseryPet) {
+            return { who: 'ai', text: raw, nurseryPet: { art: msg.petArt || '', name: msg.petName || '小团子' } };
+        }
         // 状态栏卡片：整条不进聊天流，内容只在顶栏状态面板里看（与 B 一致）
         if (msg.isStatusUpdate) return { who: 'hide', text: '' };
         // 原声语音消息（真实录音）
         if (msg.voiceAudio && msg.voiceAudio.data) {
             return { who: msg.role === 'user' ? 'me' : 'ai', voice: msg.voiceAudio, text: '' };
+        }
+        // 表情包消息：直接显示贴纸图片（与 PHONE 模式一致，不显示 [xxx发送的表情包：名字] 文本）
+        if (msg.stickerData) {
+            return { who: msg.role === 'user' ? 'me' : 'ai', imgs: [msg.stickerData] };
         }
         if (msg.role === 'system') return { who: 'sys', text: cleanText(raw) };
         // 角色思维链：面板开启时显示为可展开的 Thinking 条
@@ -237,6 +245,7 @@
         menu: '<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>',
         dots: '<circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.7" fill="currentColor" stroke="none"/>',
         plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+        sticker: '<circle cx="12" cy="12" r="9"/><path d="M8.7 9.7h.01M15.3 9.7h.01" stroke-width="2.5"/><path d="M8.2 13.9c1 1.35 2.25 2.05 3.8 2.05s2.8-.7 3.8-2.05"/>',
         up: '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>',
         stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
         back: '<line x1="15" y1="5" x2="8" y2="12"/><line x1="8" y1="12" x2="15" y2="19"/>',
@@ -259,13 +268,15 @@
             </header>
             <div id="a-log"></div>
             <footer class="a-foot">
-                <div class="a-typing" id="a-typing">对方正在输入…</div>
+                <div class="a-typing" id="a-typing"><span class="a-typing-text">对方正在输入</span><span class="a-typing-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></div>
+                <div id="a-sticker-slot"></div>
                 <div class="a-composer">
             <div id="a-expansion-slot"></div>
             <textarea id="a-box" rows="1" placeholder="说点什么…" autocomplete="off"></textarea>
                     <div class="a-ctlrow">
                         <button class="a-ctl" id="a-plus" title="功能面板">${svg(ICONS.plus)}</button>
                         <button class="a-ctl" id="a-voice" title="语音" aria-label="语音" aria-pressed="false" data-state="idle"><span class="a-voice-mic" aria-hidden="true">${ICONS.voice}</span><span class="a-voice-orb" aria-hidden="true"></span><span class="a-vp-capsule" aria-hidden="true"></span><span class="a-vp-glyph" aria-hidden="true"><span class="a-vp-stop"></span></span><span class="a-vp-time" aria-hidden="true">0:00</span><canvas class="a-vp-wave" aria-hidden="true"></canvas><span class="a-vp-cancel" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6 8.5 12l6 6"/></svg><span>取消</span></span></button>
+                        <button class="a-ctl" id="a-sticker" title="表情" aria-label="表情" aria-pressed="false">${svg(ICONS.sticker)}</button>
                         <span class="a-gap"></span>
                         <span class="a-reply-reserve" aria-hidden="true"></span>
                         <span class="a-sling-slot" id="a-sling-slot"></span>
@@ -332,6 +343,7 @@
             b.blur();
         });
         document.getElementById('a-plus').addEventListener('click', openExpansionPanel);
+        document.getElementById('a-sticker').addEventListener('click', toggleAStickerPanel);
         /* 加号右边的语音快捷按钮：不再打开旧语音弹窗；点击后在原位向右展开 Voice Pill，本地识别直接写入输入框 */
         setupAVoicePill();
         document.querySelector('.a-title').addEventListener('click', openAStatus);
@@ -714,13 +726,17 @@
     }
 
     // ==================== 闪电边框（Claude 模式 · 底栏输入框） ====================
-    // 设置开关 db.aModeElectricBorder；开启后点星芒触发回复时出现 React Bits ElectricBorder，
+    // 开关和参数都按角色保存在角色对象上（chat.aElectricBorder / chat.aElectricOptions），
+    // 开启后点星芒触发回复时出现 React Bits ElectricBorder，只在该角色窗口生效；
     // 同时发送键箭头变停止方块；回复完成/点方块中止/开关关闭后淡出并恢复箭头。
     let aElectricRun = false;
+    let aElectricRunKey = '';
     let aElectricFadeToken = 0;
     let aElectricCtrl = null;
     let aElectricPreviewCtrl = null;
     let aElectricSaveTimer = 0;
+    let aElectricRefreshUI = null;
+    const A_EB_MIGRATED_KEY = 'mie_a_electric_per_char_v1';
     const A_EB_DEFAULTS = Object.freeze({
         color: '#e4e4e7', preset: 'silver', speed: 1, chaos: 0.25, spread: 0.3,
         thickness: 1.5, strands: 2, glow: 0.4, intensity: 0.8, arcs: 0,
@@ -775,16 +791,59 @@
         const hit = A_EB_PRESETS.find(p => p.color.toLowerCase() === c);
         return hit ? hit.id : 'custom';
     }
-    function aElectricGetOptions() {
+    function aElectricMigrateLegacy(chat) {
+        if (!chat || !chat.id) return;
+        let done = false;
+        try { done = localStorage.getItem(A_EB_MIGRATED_KEY) === '1'; } catch (e) { /* ignore */ }
+        if (done) return;
+        try { localStorage.setItem(A_EB_MIGRATED_KEY, '1'); } catch (e) { /* ignore */ }
+        let legacyOn = false;
+        let legacyOpts = null;
+        try {
+            legacyOn = db && db.aModeElectricBorder === true;
+            legacyOpts = (db && db.aModeElectricOptions && typeof db.aModeElectricOptions === 'object') ? db.aModeElectricOptions : null;
+        } catch (e) { /* ignore */ }
+        if (!legacyOn && !legacyOpts) return;
+        if (chat.aElectricBorder === undefined) chat.aElectricBorder = legacyOn;
+        if (!chat.aElectricOptions && legacyOpts) {
+            const o = {
+                color: legacyOpts.color, preset: legacyOpts.preset,
+                interactive: legacyOpts.interactive, intro: legacyOpts.intro
+            };
+            A_EB_SLIDERS.forEach(meta => { if (legacyOpts[meta.key] != null) o[meta.key] = legacyOpts[meta.key]; });
+            chat.aElectricOptions = o;
+        }
+        try {
+            if (db) {
+                db.aModeElectricBorder = false;
+                db.aModeElectricOptions = null;
+            }
+        } catch (e) { /* ignore */ }
+        try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
+    }
+    function aElectricTargetChat(chatArg) {
+        if (chatArg && typeof chatArg === 'object') return chatArg;
+        try {
+            if (currentChatType !== 'private' || !currentChatId) return null;
+            const chat = (db.characters || []).find(c => c && c.id === currentChatId) || null;
+            if (chat) aElectricMigrateLegacy(chat);
+            return chat;
+        } catch (e) { return null; }
+    }
+    function aElectricGetOptions(chatArg) {
         const d = A_EB_DEFAULTS;
-        const raw = (db && db.aModeElectricOptions && typeof db.aModeElectricOptions === 'object') ? db.aModeElectricOptions : {};
+        const chat = aElectricTargetChat(chatArg);
+        const raw = (chat && chat.aElectricOptions && typeof chat.aElectricOptions === 'object') ? chat.aElectricOptions : {};
         const color = /^#[0-9a-f]{6}$/i.test(raw.color || '') ? String(raw.color).toLowerCase() : d.color;
         const preset = typeof raw.preset === 'string' && raw.preset ? raw.preset : aEbPresetForColor(color);
         const out = { color, preset, interactive: raw.interactive === true, intro: raw.intro !== false };
         A_EB_SLIDERS.forEach(meta => { out[meta.key] = aEbNormalizeNum(meta.key, raw[meta.key] != null ? raw[meta.key] : d[meta.key]); });
         return out;
     }
-    function aElectricEnabled() { return db.aModeElectricBorder === true; }
+    function aElectricEnabled(chatArg) {
+        const chat = aElectricTargetChat(chatArg);
+        return !!(chat && chat.aElectricBorder === true);
+    }
     function aElectricSyncPreview(opts) {
         const o = opts || aElectricGetOptions();
         const box = document.getElementById('a-eb-preview');
@@ -821,10 +880,12 @@
             }, 220);
         }
     }
-    function aElectricApplyOptions(patch, immediate) {
-        const next = Object.assign({}, aElectricGetOptions(), patch || {});
+    function aElectricApplyOptions(patch, immediate, chatArg) {
+        const chat = aElectricTargetChat(chatArg);
+        const next = Object.assign({}, aElectricGetOptions(chat), patch || {});
         if (patch && patch.color != null && patch.preset == null) next.preset = aEbPresetForColor(next.color);
-        db.aModeElectricOptions = next;
+        if (chat) chat.aElectricOptions = next;
+        else if (db) db.aModeElectricOptions = next;
         if (aElectricCtrl && typeof aElectricCtrl.setOptions === 'function') {
             try { aElectricCtrl.setOptions(next); } catch (e) { /* ignore */ }
         }
@@ -833,13 +894,35 @@
         return next;
     }
     function aEnsureElectric() {
-        if (aElectricCtrl && aElectricCtrl.canvas && aElectricCtrl.canvas.isConnected) return aElectricCtrl;
         const composer = document.querySelector('#a-app .a-composer');
         if (!composer || !window.AElectricBorder || typeof window.AElectricBorder.create !== 'function') return null;
-        aElectricCtrl = window.AElectricBorder.create(composer, Object.assign({}, aElectricGetOptions(), {
+        const opts = aElectricGetOptions();
+        if (aElectricCtrl && aElectricCtrl.canvas && aElectricCtrl.canvas.isConnected && aElectricCtrl.canvas.parentNode === composer) {
+            try { if (typeof aElectricCtrl.setOptions === 'function') aElectricCtrl.setOptions(opts); } catch (e) { /* ignore */ }
+            return aElectricCtrl;
+        }
+        aElectricCtrl = window.AElectricBorder.create(composer, Object.assign({}, opts, {
             glowColor: null, theme: 'dark'
         }));
         return aElectricCtrl;
+    }
+    function aElectricRefreshSettingUI() {
+        if (typeof aElectricRefreshUI === 'function') {
+            try { aElectricRefreshUI(); } catch (e) { /* ignore */ }
+        }
+    }
+    function aElectricOnChatChanged() {
+        aElectricFadeToken++;
+        aElectricRun = false;
+        aElectricRunKey = '';
+        const composer = document.querySelector('#a-app .a-composer');
+        if (aElectricCtrl) {
+            try { aElectricCtrl.setActive(false); } catch (e) { /* ignore */ }
+            try { if (typeof aElectricCtrl.setOptions === 'function') aElectricCtrl.setOptions(aElectricGetOptions()); } catch (e) { /* ignore */ }
+        }
+        if (composer) composer.classList.remove('a-eb-on');
+        setASendStopIcon(false);
+        aElectricRefreshSettingUI();
     }
 
     // ==================== 底栏语音胶囊（React Bits micro/voice-pill，向右展开）+ 本地听写 ====================
@@ -1810,11 +1893,13 @@ function aSlGlassWanted(o) {
     }
     function stopAElectricRun() {
         if (!aElectricRun) {
+            aElectricRunKey = '';
             // 兜底：即使状态标记丢了也确保按钮/画布复位
             if (document.getElementById('a-send') && document.getElementById('a-send').classList.contains('a-stop-mode')) setAElectricState(false, true);
             return;
         }
         aElectricRun = false;
+        aElectricRunKey = '';
         setAElectricState(false, true);
     }
     function aReplyTriggerBusy() {
@@ -1966,6 +2051,16 @@ function aSlGlassWanted(o) {
         };
         const avatarUrlOf = (msg, who) => {
             if (who === 'me') return myAvatar;
+            if (msg.isNurseryPet) {
+                if (msg.petArt) return msg.petArt;
+                try {
+                    if (window.CrabNurseryCore && chat && (chat.id || currentChatId)) {
+                        const pet = window.CrabNurseryCore.getPet(chat.id || currentChatId);
+                        if (pet) return ((window.CrabNurseryCore.stageInfo(pet, msg.timestamp || Date.now()) || {}).stage || {}).art || '';
+                    }
+                } catch (e) { /* ignore */ }
+                return '';
+            }
             if (currentChatType === 'private') return chat.avatar || '';
             const mem = (chat.members || []).find(x => x.id === msg.senderId);
             return (mem && mem.avatar) || '';
@@ -1994,7 +2089,7 @@ function aSlGlassWanted(o) {
         chat.history.forEach((m, i) => {
             if (i < aRenderFrom) return;
             const inf = aInfoAt(i);
-            if (inf.who !== 'ai' || !(inf.text || inf.imgs || inf.voice || inf.touch)) return;
+            if (inf.who !== 'ai' || inf.nurseryPet || !(inf.text || inf.imgs || inf.voice || inf.touch)) return;
             let lastInRound = true;
             for (let j = i + 1; j < chat.history.length; j++) {
                 const nf = aInfoAt(j);
@@ -2045,7 +2140,8 @@ function aSlGlassWanted(o) {
             const row = document.createElement('div');
             row.dataset.hKey = 'm' + index;
             if (msg.id) row.dataset.mid = String(msg.id);
-            const senderKey = msg.role === 'user' ? 'user' : (msg.senderId || 'assistant');
+            const senderKey = msg.role === 'user' ? 'user'
+                : (msg.isNurseryPet ? ('nursery_pet:' + (msg.petId || '')) : (msg.senderId || 'assistant'));
 
             if (info.who === 'sys') {
                 row.className = 'a-row sys';
@@ -2065,15 +2161,15 @@ function aSlGlassWanted(o) {
             const body = document.createElement('div');
             body.className = 'a-body';
             const avState = avatarStateOf(info.who, isContinuous);
-            row.className = 'a-row' + (info.who === 'me' ? ' me' : '') + (avState !== 'none' ? ' has-av' : '');
-            /* 成员专属头像框：群聊按 senderId 取，自己发送用我的框；私聊角色/我的框 */
+            row.className = 'a-row' + (info.who === 'me' ? ' me' : '') + (info.nurseryPet ? ' pn-chat-row' : '') + (avState !== 'none' ? ' has-av' : '');
+            /* 成员专属头像框：群聊按 senderId 取，自己发送用我的框；私聊角色/我的框；小螃蟹插话不套角色头像框 */
             const memberFrames = (currentChatType === 'group' && chat.memberAvatarFrames) ? chat.memberAvatarFrames : {};
             const msgFrame = (msg.role === 'user') ? (chat.myAvatarFrame || null)
-                : (currentChatType === 'group' ? (memberFrames[msg.senderId] || null) : (chat.avatarFrame || null));
-            const avEl = (state, url, frame) => {
+                : (msg.isNurseryPet ? null : (currentChatType === 'group' ? (memberFrames[msg.senderId] || null) : (chat.avatarFrame || null)));
+            const avEl = (state, url, frame, isPet) => {
                 const hasFrame = frame && (frame.src || frame.mediaId);
                 const a = document.createElement('div');
-                a.className = 'a-avatar' + (state === 'ghost' ? ' ghost' : '') + (hasFrame ? ' has-frame' : '');
+                a.className = 'a-avatar' + (state === 'ghost' ? ' ghost' : '') + (hasFrame ? ' has-frame' : '') + (isPet ? ' pn-chat-av' : '');
                 if (state === 'show' && url) a.style.backgroundImage = 'url("' + String(url).replace(/"/g, '%22') + '")';
                 if (hasFrame) {
                     a.style.setProperty('--frame-dx', (frame.dx || 0) + 'px');
@@ -2122,7 +2218,7 @@ function aSlGlassWanted(o) {
                 lastTalkWho = 'me';
                 row.appendChild(body);
             } else {
-                if (avState !== 'none') row.appendChild(avEl(avState, avatarUrlOf(msg, 'ai'), msgFrame));
+                if (avState !== 'none') row.appendChild(avEl(avState, avatarUrlOf(msg, 'ai'), msgFrame, !!info.nurseryPet));
                 if (info.name) {
                     const n = document.createElement('div');
                     n.className = 'a-who';
@@ -2167,7 +2263,7 @@ function aSlGlassWanted(o) {
                 lastTalkWho = 'ai';
                 row.appendChild(body);
             }
-            if (info.who === 'ai' && window.MieMirrorTyping && typeof window.MieMirrorTyping.createReplayButton === 'function') {
+            if (info.who === 'ai' && !info.nurseryPet && window.MieMirrorTyping && typeof window.MieMirrorTyping.createReplayButton === 'function') {
                 try {
                     const mirrorReplayBtn = window.MieMirrorTyping.createReplayButton(chat, msg);
                     if (mirrorReplayBtn) body.appendChild(mirrorReplayBtn);
@@ -2427,12 +2523,13 @@ function aSlGlassWanted(o) {
         if (typeof getAiReply !== 'function') return;
         if (aElectricEnabled()) {
             aElectricRun = true;
+            aElectricRunKey = key;
             setAElectricState(true, true);
         }
         aReplyPending.add(key);
         const done = () => {
             aReplyPending.delete(key);
-            stopAElectricRun();
+            if (!aElectricRunKey || aElectricRunKey === key) stopAElectricRun();
             try {
                 /* 用户中途停止生成 / 接口失败：最后一条仍是用户消息，手动收起「正在输入」与小人打字态 */
                 const list = chatType === 'group' ? (db.groupChats || []) : (db.characters || []);
@@ -2458,6 +2555,9 @@ function aSlGlassWanted(o) {
         showTyping();
         try {
             const r = getAiReply(chatId, chatType);
+            if (chatType === 'group' && typeof window.noteGroupReplyTriggerClick === 'function') {
+                window.noteGroupReplyTriggerClick(chatId, r);
+            }
             if (r && typeof r.then === 'function') {
                 r.then(done, (e) => {
                     console.error('[AMode] reply failed:', e);
@@ -2474,6 +2574,46 @@ function aSlGlassWanted(o) {
 
     // ==================== 「+」功能面板（复用 B 的展开面板） ====================
     let panelHome = null;
+    function aPanelIsOpenInSlot() {
+        const panel = document.getElementById('chat-expansion-panel');
+        const slot = document.getElementById('a-expansion-slot');
+        const stkSlot = document.getElementById('a-sticker-slot');
+        return !!(panel && (panel.parentNode === slot || panel.parentNode === stkSlot) && panel.classList.contains('visible'));
+    }
+    function syncAStickerBtn() {
+        const btn = document.getElementById('a-sticker');
+        if (!btn) return;
+        const panel = document.getElementById('chat-expansion-panel');
+        const area = document.getElementById('panel-sticker-area');
+        const open = aPanelIsOpenInSlot();
+        const stickerShown = open && !!(area && area.style.display !== 'none');
+        btn.classList.toggle('on', open);
+        btn.classList.toggle('active', stickerShown);
+        btn.setAttribute('aria-pressed', stickerShown ? 'true' : 'false');
+        if (panel) panel.classList.toggle('a-sticker-open', stickerShown);
+    }
+    function toggleAStickerPanel() {
+        const panel = document.getElementById('chat-expansion-panel');
+        const stkSlot = document.getElementById('a-sticker-slot');
+        const fnSlot = document.getElementById('a-expansion-slot');
+        if (!panel || !stkSlot || !fnSlot || typeof showPanel !== 'function') return;
+        if (!aPanelIsOpenInSlot()) return;
+        const area = document.getElementById('panel-sticker-area');
+        const stickerShown = !!(area && area.style.display !== 'none');
+        if (stickerShown) {
+            showPanel('none');
+            syncAStickerBtn();
+            return;
+        }
+        if (!panelHome) panelHome = panel.parentNode;
+        const box = document.getElementById('a-box');
+        if (box) { try { box.blur(); } catch (e) { /* ignore */ } }
+        try { currentStickerMode = 'sticker'; } catch (e) { /* ignore */ }
+        // 表情/颜文字面板搬到输入栏外面（底栏上方独立浮卡），不挤在输入条玻璃壳里
+        stkSlot.appendChild(panel);
+        showPanel('sticker');
+        syncAStickerBtn();
+    }
     function openExpansionPanel() {
         const panel = document.getElementById('chat-expansion-panel');
         const slot = document.getElementById('a-expansion-slot');
@@ -2482,11 +2622,13 @@ function aSlGlassWanted(o) {
         // 已开着就收起（再点一次 + 收回）
         if (panel.classList.contains('visible') && panel.parentNode === slot) {
             showPanel('none');
+            syncAStickerBtn();
             return;
         }
         if (!panelHome) panelHome = panel.parentNode;
         slot.appendChild(panel);
         showPanel('function');
+        syncAStickerBtn();
     }
     // 点空白处收起：点在 A 界面里但不在这块面板/加号上
     function setupPanelBlankClose() {
@@ -2494,7 +2636,7 @@ function aSlGlassWanted(o) {
             if (!document.body.classList.contains('a-mode')) return;
             const panel = document.getElementById('chat-expansion-panel');
             if (!panel || !panel.classList.contains('visible')) return;
-            if (panel.contains(e.target) || e.target.closest('#a-plus')) return;
+            if (panel.contains(e.target) || e.target.closest('#a-plus') || e.target.closest('#a-sticker')) return;
             if (typeof showPanel === 'function') showPanel('none');
         }, true);
     }
@@ -2503,10 +2645,16 @@ function aSlGlassWanted(o) {
         if (!panel) return;
         new MutationObserver(() => {
             const slot = document.getElementById('a-expansion-slot');
-            if (!panel.classList.contains('visible') && slot && panel.parentNode === slot && panelHome) {
+            const stkSlot = document.getElementById('a-sticker-slot');
+            if (!panel.classList.contains('visible') && panelHome && (panel.parentNode === slot || panel.parentNode === stkSlot)) {
                 panelHome.insertBefore(panel, panelHome.firstChild);
             }
+            syncAStickerBtn();
         }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+        const area = document.getElementById('panel-sticker-area');
+        if (area) {
+            new MutationObserver(() => syncAStickerBtn()).observe(area, { attributes: true, attributeFilter: ['style', 'class'] });
+        }
     }
 
     // ==================== 设置（B 的聊天设置页） ====================
@@ -2664,6 +2812,7 @@ function aSlGlassWanted(o) {
             loadSettingsToSidebar();
             setupASettingSections();
             aWarmFor = key;
+            try { aElectricRefreshSettingUI(); } catch (e) { /* ignore */ }
             try { if (window.AGlassPanels) window.AGlassPanels.refresh(); } catch (e) { /* ignore */ }
         } catch (e) { console.warn('[AMode] warm settings failed', e && e.message); }
     }
@@ -2696,6 +2845,7 @@ function aSlGlassWanted(o) {
             }
             setTimeout(() => {
                 try { setupASettingSections(); } catch (e) { console.warn('[AMode] settings layout failed', e); }
+                try { aElectricRefreshSettingUI(); } catch (e) { /* ignore */ }
                 try { refreshChatBg(); } catch (e) { /* ignore */ }
                 try { if (window.AGlassPanels) window.AGlassPanels.refresh(); } catch (e) { /* ignore */ }
             }, 0);
@@ -2714,6 +2864,7 @@ function aSlGlassWanted(o) {
             }
             // 已预热过：分类 / 行 / 玻璃画布都已就绪，直接进（不再搬 DOM、不再重建）
             switchScreen('chat-settings-screen');
+            try { aElectricRefreshSettingUI(); } catch (e) { /* ignore */ }
             try { if (window.AGlassPanels) window.AGlassPanels.refresh(); } catch (e) { /* ignore */ }
             setTimeout(() => { try { if (window.AGlassPanels) window.AGlassPanels.refresh(); } catch (e) { /* ignore */ } }, 80);
         } else if (currentChatType === 'group' && typeof loadGroupSettingsToSidebar === 'function') {
@@ -2817,6 +2968,7 @@ function aSlGlassWanted(o) {
     function openAChat(id, type) {
         currentChatId = id;
         currentChatType = type;
+        aElectricOnChatChanged();
         aResetPage();
         rememberChat(id, type);
         closeAStatus();
@@ -2837,7 +2989,8 @@ function aSlGlassWanted(o) {
         if (window.MieStardust) setTimeout(() => window.MieStardust.attach('a'), 120);
         // 空闲时把 Claude 模式的「角色设置」整页提前搭好（切到 Claude 模式 / 换角色都会走这里）
         scheduleWarmSettings();
-        // 进角色聊天不再弹开屏（#a-splash 相关代码保留但不再触发）
+        // 每次进入角色聊天界面都显示开屏
+        scheduleSplash();
     }
 
     // 功能面板文字颜色（角色设置里自定义，'' = 跟随默认）
@@ -2900,8 +3053,19 @@ function aSlGlassWanted(o) {
         document.body.classList.toggle('a-chat-on', on);
         try { if (window.SnowPostA && SnowPostA.sync) SnowPostA.sync(); } catch (e) { /* ignore */ }
         if (on) {
+            // A 壳子真正显形后再放开启动前对原主屏的遮挡，避免首次启动先闪一下 PHONE 主屏
+            document.documentElement.classList.remove('a-boot');
             updateAHeader();
             scheduleSync();
+            if (splashPending) {
+                splashPending = false;
+                clearTimeout(splashTimer);
+                if (shouldShowSplashNow()) {
+                    splashTimer = setTimeout(() => {
+                        if (document.body.classList.contains('a-chat-on') && shouldShowSplashNow()) showSplash();
+                    }, 0);
+                }
+            }
         } else closeAStatus();   // 浮层是 body 上的固定层，A 壳一收就得跟着收
         // 壳一显形/一收起就让螃蟹重算该不该按住：设置页里点返回时它不然会先闪出来再弹走
         if (changed && window.AMaple && window.AMaple.sync) {
@@ -3012,77 +3176,373 @@ function aSlGlassWanted(o) {
 
     /* 没有锁屏/时间页：切到 Claude 模式直接进最近在聊的那个角色 */
     function enterApp() {
-        if (lockUnlocked) return;
+        if (lockUnlocked) return false;
         lockUnlocked = true;
         if (lockClockTimer) { clearInterval(lockClockTimer); lockClockTimer = null; }
         const lock = document.getElementById('a-lock');
         if (lock) lock.remove();
         const recent = findLastChat() || findMostRecentChat();
-        if (recent) openAChat(recent.id, recent.type);
+        if (recent) { openAChat(recent.id, recent.type); return true; }
+        return false;
     }
 
-    // ==================== A 模式开屏（他/我头像 + 开屏语） ====================
+    // ==================== A 模式开屏（他/我头像 + 开屏语 + 语录库） ====================
+    const A_SPLASH_CONFIG_KEY = 'mie_a_splash_v2';
+    const A_SPLASH_LEGACY_MARK = 'mie_a_splash_legacy_migrated';
+    const SPLASH_FALLBACK_QUOTE = '今天也会是温柔的一天';
+    const SPLASH_PERIODS = [
+        { id: 'morning', label: '早晨', range: '05:00～10:59', start: 5, end: 11 },
+        { id: 'noon', label: '中午', range: '11:00～13:59', start: 11, end: 14 },
+        { id: 'afternoon', label: '下午', range: '14:00～16:59', start: 14, end: 17 },
+        { id: 'dusk', label: '傍晚', range: '17:00～18:59', start: 17, end: 19 },
+        { id: 'evening', label: '晚上', range: '19:00～22:59', start: 19, end: 23 },
+        { id: 'late', label: '深夜／凌晨', range: '23:00～04:59', start: 23, end: 5 },
+        { id: 'daily', label: '日常与关系互动', range: '任意时段', start: -1, end: -1 },
+    ];
+    // 一年里的常见节日（勾选后才会额外生成；“在一起纪念日”按情侣空间绑定日期动态加入）
+    const SPLASH_HOLIDAY_GROUPS = [
+        { group: '传统节日', items: ['腊八节', '小年', '除夕', '春节', '元宵节', '龙抬头', '清明节', '端午节', '七夕节', '中元节', '中秋节', '重阳节', '冬至'] },
+        { group: '公历节日', items: ['元旦', '情人节', '妇女节', '植树节', '愚人节', '劳动节', '青年节', '母亲节', '520', '儿童节', '父亲节', '建党节', '建军节', '教师节', '国庆节', '万圣夜', '平安夜', '圣诞节', '跨年'] },
+        { group: '其他节日', items: ['感恩节'] },
+    ];
+    const SPLASH_SOLAR_FIXED = {
+        '01-01': '元旦', '02-14': '情人节', '03-08': '妇女节', '03-12': '植树节',
+        '04-01': '愚人节', '05-01': '劳动节', '05-04': '青年节', '05-20': '520',
+        '06-01': '儿童节', '07-01': '建党节', '08-01': '建军节', '09-10': '教师节',
+        '10-01': '国庆节', '10-31': '万圣夜', '12-24': '平安夜', '12-25': '圣诞节', '12-31': '跨年',
+    };
+    const SPLASH_LUNAR_FIXED = {
+        '1-1': '春节', '1-15': '元宵节', '2-2': '龙抬头', '5-5': '端午节',
+        '7-7': '七夕节', '7-15': '中元节', '8-15': '中秋节', '9-9': '重阳节',
+        '12-8': '腊八节', '12-23': '小年',
+    };
     let splashGone = false;
+    let splashTimer = null;
+    let splashHideTimer = null;
+    let splashCleanTimer = null;
+    let splashPending = false;
+    let splashShownRun = false;
+    let splashShownDay = '';
+    let splashRuntimeExport = null;
+
+    function splashLocalDayKey(d) {
+        const dt = d instanceof Date ? d : new Date(d || Date.now());
+        return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    }
+    function splashConfigRead() {
+        try {
+            const c = JSON.parse(localStorage.getItem(A_SPLASH_CONFIG_KEY) || '{}');
+            return c && typeof c === 'object' ? c : {};
+        } catch (e) { return {}; }
+    }
+    function splashTriggerGet() {
+        const t = splashConfigRead().trigger;
+        return (t === 'chat' || t === 'off' || t === 'app') ? t : 'app';
+    }
+    function splashTriggerSet(t) {
+        const v = (t === 'chat' || t === 'off') ? t : 'app';
+        const cfg = splashConfigRead();
+        cfg.trigger = v;
+        try { localStorage.setItem(A_SPLASH_CONFIG_KEY, JSON.stringify(cfg)); } catch (e) { /* ignore */ }
+        return v;
+    }
+    function shouldShowSplashNow() {
+        const trig = splashTriggerGet();
+        if (trig === 'off') return false;
+        if (trig === 'chat') return true;
+        return !splashShownRun || splashShownDay !== splashLocalDayKey(new Date());
+    }
+    function markSplashShown() {
+        splashShownRun = true;
+        splashShownDay = splashLocalDayKey(new Date());
+    }
+    function currentPeriodCode(d) {
+        const h = (d instanceof Date ? d : new Date()).getHours();
+        if (h >= 5 && h < 11) return 'morning';
+        if (h >= 11 && h < 14) return 'noon';
+        if (h >= 14 && h < 17) return 'afternoon';
+        if (h >= 17 && h < 19) return 'dusk';
+        if (h >= 19 && h < 23) return 'evening';
+        return 'late';
+    }
+    let _splashLunarFmt = null;
+    function splashLunarParts(d) {
+        try {
+            if (!_splashLunarFmt) _splashLunarFmt = new Intl.DateTimeFormat('en-u-ca-chinese', { year: 'numeric', month: 'numeric', day: 'numeric' });
+            const parts = _splashLunarFmt.formatToParts(d instanceof Date ? d : new Date(d));
+            let month = 0, day = 0;
+            for (const p of parts) {
+                if (p.type === 'month') { const m = /(\d+)/.exec(p.value || ''); if (m) month = parseInt(m[1], 10); }
+                else if (p.type === 'day') { const m = /(\d+)/.exec(p.value || ''); if (m) day = parseInt(m[1], 10); }
+            }
+            return { month, day };
+        } catch (e) { return { month: 0, day: 0 }; }
+    }
+    function splashSolarTermDay(year, kind) {
+        const y = year % 100;
+        if (kind === 'qingming') return Math.floor(y * 0.2422 + 4.81) - Math.floor(y / 4);
+        if (kind === 'dongzhi') return Math.floor(y * 0.2422 + 21.94) - Math.floor(y / 4);
+        return 0;
+    }
+    function splashWeekdayOfMonth(year, monthIndex, weekday, nth) {
+        const first = new Date(year, monthIndex, 1);
+        const offset = (weekday - first.getDay() + 7) % 7;
+        return 1 + offset + (nth - 1) * 7;
+    }
+    function splashHolidayList(chat) {
+        const groups = SPLASH_HOLIDAY_GROUPS.map(g => ({ group: g.group, items: g.items.slice() }));
+        try {
+            if (chat && splashCoupleInfo(chat)) {
+                groups[groups.length - 1].items.push('在一起纪念日');
+            }
+        } catch (e) { /* ignore */ }
+        return groups;
+    }
+    function splashHolidayNamesOn(d, chat) {
+        const dt = d instanceof Date ? d : new Date(d || Date.now());
+        const out = [];
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        const solar = SPLASH_SOLAR_FIXED[mm + '-' + dd];
+        if (solar) out.push(solar);
+        const y = dt.getFullYear();
+        if (dt.getMonth() === 3 && dt.getDate() === splashSolarTermDay(y, 'qingming')) out.push('清明节');
+        if (dt.getMonth() === 11 && dt.getDate() === splashSolarTermDay(y, 'dongzhi')) out.push('冬至');
+        if (dt.getMonth() === 4 && dt.getDate() === splashWeekdayOfMonth(y, 4, 0, 2)) out.push('母亲节');
+        if (dt.getMonth() === 5 && dt.getDate() === splashWeekdayOfMonth(y, 5, 0, 3)) out.push('父亲节');
+        if (dt.getMonth() === 10 && dt.getDate() === splashWeekdayOfMonth(y, 10, 4, 4)) out.push('感恩节');
+        const lunar = splashLunarParts(dt);
+        const lm = lunar.month + '-' + lunar.day;
+        if (SPLASH_LUNAR_FIXED[lm]) out.push(SPLASH_LUNAR_FIXED[lm]);
+        try {
+            const tm = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1);
+            const tl = splashLunarParts(tm);
+            if (tl.month === 1 && tl.day === 1) out.push('除夕');
+        } catch (e) { /* ignore */ }
+        try {
+            const couple = chat && splashCoupleInfo(chat);
+            if (couple) {
+                const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(couple.since);
+                if (m && Number(m[1]) < y && Number(m[2]) === dt.getMonth() + 1 && Number(m[3]) === dt.getDate()) out.push('在一起纪念日');
+            }
+        } catch (e) { /* ignore */ }
+        return out.filter((v, i, a) => v && a.indexOf(v) === i);
+    }
+
+    function splashQuoteId() {
+        return 'sq_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+    function splashMakeQuote(text, by, period, holiday) {
+        return {
+            id: splashQuoteId(),
+            text: String(text == null ? '' : text).trim(),
+            by: by === 'me' ? 'me' : 'friend',
+            period: period || 'any',
+            holiday: holiday || '',
+            ts: Date.now(),
+        };
+    }
+    function splashSaveSoon() {
+        try {
+            if (typeof saveData === 'function') {
+                const r = saveData();
+                if (r && typeof r.catch === 'function') r.catch(() => {});
+            }
+        } catch (e) { /* ignore */ }
+    }
+    function splashLegacyCustomQuotes() {
+        try {
+            const raw = localStorage.getItem('mie_splash_config_v1');
+            if (!raw) return [];
+            const c = JSON.parse(raw);
+            const qs = Array.isArray(c && c.quotes) ? c.quotes.filter(q => typeof q === 'string' && q.trim()) : [];
+            if (!qs.length) return [];
+            const def = (window.MistSplashDefaults && Array.isArray(window.MistSplashDefaults.quotes)) ? window.MistSplashDefaults.quotes : [];
+            const same = qs.length === def.length && qs.every((q, i) => q === def[i]);
+            return same ? [] : qs;
+        } catch (e) { return []; }
+    }
+    // 每个角色一本语录库：没有就首次建档；兼容旧的单句开屏语和旧的全局自定义语录
+    function ensureQuoteLibrary(chat) {
+        if (!chat) return [];
+        let changed = false;
+        if (!Array.isArray(chat.splashQuotes)) {
+            const list = [];
+            if (typeof chat.splashQuote === 'string' && chat.splashQuote.trim()) {
+                list.push(splashMakeQuote(chat.splashQuote, 'friend', 'daily', ''));
+            }
+            let legacy = splashLegacyCustomQuotes();
+            if (legacy.length) {
+                let claimed = false;
+                try { claimed = localStorage.getItem(A_SPLASH_LEGACY_MARK) === '1'; } catch (e) { /* ignore */ }
+                if (!claimed) {
+                    try { localStorage.setItem(A_SPLASH_LEGACY_MARK, '1'); } catch (e) { /* ignore */ }
+                } else {
+                    legacy = [];
+                }
+            }
+            legacy.forEach((q) => {
+                const t = q.trim();
+                if (t && !list.some(it => it.text === t)) list.push(splashMakeQuote(t, 'me', 'any', ''));
+            });
+            chat.splashQuotes = list;
+            const hLen = Array.isArray(chat.history) ? chat.history.length : 0;
+            chat.splashHarvestCursor = Math.max(0, hLen - 1);
+            changed = true;
+        } else {
+            const seen = new Set();
+            const clean = [];
+            chat.splashQuotes.forEach((it) => {
+                if (typeof it === 'string') { it = splashMakeQuote(it, 'friend', 'daily', ''); changed = true; }
+                if (!it || typeof it !== 'object') { changed = true; return; }
+                if (!it.id) { it.id = splashQuoteId(); changed = true; }
+                if (typeof it.text !== 'string' || !it.text.trim()) { changed = true; return; }
+                it.text = it.text.trim();
+                if (it.by !== 'me' && it.by !== 'friend') { it.by = 'friend'; changed = true; }
+                if (!it.period) { it.period = it.by === 'me' ? 'any' : 'daily'; changed = true; }
+                if (it.holiday == null) { it.holiday = ''; changed = true; }
+                if (seen.has(it.id)) { it.id = splashQuoteId(); changed = true; }
+                seen.add(it.id);
+                clean.push(it);
+            });
+            if (clean.length !== chat.splashQuotes.length) { chat.splashQuotes = clean; changed = true; }
+            if (typeof chat.splashHarvestCursor !== 'number') {
+                chat.splashHarvestCursor = Array.isArray(chat.history) ? chat.history.length : 0;
+                changed = true;
+            }
+        }
+        if (changed) splashSaveSoon();
+        splashRuntimeExport = chat.splashQuotes;
+        return chat.splashQuotes;
+    }
+    function pickQuoteFromPool(pool, lastId) {
+        if (!Array.isArray(pool) || !pool.length) return null;
+        let choices = pool.filter(q => q && q.id !== lastId);
+        if (!choices.length) choices = pool;
+        return choices[Math.floor(Math.random() * choices.length)] || null;
+    }
+    // 开屏选句：先看今天现实节日，再看当前时段，最后兜底日常 / 任意 / 全部
+    function pickSplashQuote(chat, opts) {
+        const o = opts || {};
+        const now = o.now instanceof Date ? o.now : new Date(o.now || Date.now());
+        const items = chat ? ensureQuoteLibrary(chat) : [];
+        const done = (item, source) => {
+            if (item && o.commit && chat && item.id) {
+                if (chat.splashLastQuoteId !== item.id) {
+                    chat.splashLastQuoteId = item.id;
+                    splashSaveSoon();
+                }
+            }
+            return { text: item ? item.text : SPLASH_FALLBACK_QUOTE, item: item || null, source: source };
+        };
+        if (!chat) return done(null, 'fallback');
+        const holidays = splashHolidayNamesOn(now, chat);
+        if (holidays.length) {
+            const pool = items.filter(q => q && q.holiday && holidays.indexOf(q.holiday) >= 0);
+            const hit = pickQuoteFromPool(pool, chat.splashLastQuoteId);
+            if (hit) return done(hit, 'holiday');
+        }
+        const period = currentPeriodCode(now);
+        const timePool = items.filter(q => q && !q.holiday && (q.period === period || q.period === 'any'));
+        const timeHit = pickQuoteFromPool(timePool, chat.splashLastQuoteId);
+        if (timeHit) return done(timeHit, 'period');
+        const dailyPool = items.filter(q => q && !q.holiday && (q.period === 'daily' || q.period === 'any' || !q.period));
+        const dailyHit = pickQuoteFromPool(dailyPool, chat.splashLastQuoteId);
+        if (dailyHit) return done(dailyHit, 'daily');
+        const plainPool = items.filter(q => q && !q.holiday);
+        const anyHit = pickQuoteFromPool(plainPool, chat.splashLastQuoteId);
+        if (anyHit) return done(anyHit, 'all');
+        return done(null, 'fallback');
+    }
+    // 进聊天后 320ms 弹开屏；首次启动时聊天页可能还在懒加载，等 A 壳子真正显形再弹
+    function scheduleSplash() {
+        clearTimeout(splashTimer);
+        splashPending = false;
+        if (!shouldShowSplashNow()) return;
+        splashTimer = setTimeout(() => {
+            if (!shouldShowSplashNow()) return;
+            if (document.body.classList.contains('a-chat-on')) {
+                showSplash();
+            } else {
+                splashPending = true;
+            }
+        }, 320);
+    }
     // AI 可在聊天中用 [角色名更新开屏语：xxx] 更新开屏语（隐藏指令）
     const SPLASH_CMD = /\[(?:[^\[\]]{0,30}?)更新开屏语[：:]([\s\S]*?)\]/;
     function harvestSplashQuote(chat) {
         if (!chat || !Array.isArray(chat.history)) return;
-        for (let i = chat.history.length - 1; i >= 0; i--) {
-            const c = chat.history[i] && chat.history[i].content;
-            const m = (typeof c === 'string' ? c : '').match(SPLASH_CMD);
-            if (m) {
-                const q = m[1].trim();
-                if (q && chat.splashQuote !== q) {
-                    chat.splashQuote = q;
-                    if (typeof saveData === 'function') { try { saveData(); } catch (e) { /* ignore */ } }
+        const lib = ensureQuoteLibrary(chat);
+        const h = chat.history;
+        const start = (typeof chat.splashHarvestCursor === 'number') ? chat.splashHarvestCursor : h.length;
+        if (start >= h.length) return;
+        let changed = false;
+        const re = new RegExp(SPLASH_CMD.source, 'g');
+        for (let i = start; i < h.length; i++) {
+            const m = h[i];
+            if (!m || m.role === 'user') continue;
+            const c = m.content;
+            const text = typeof c === 'string' ? c : '';
+            if (!text) continue;
+            re.lastIndex = 0;
+            let hit;
+            while ((hit = re.exec(text))) {
+                const q = (hit[1] || '').trim();
+                if (q && q.length <= 80 && !lib.some(it => it.text === q)) {
+                    lib.push(splashMakeQuote(q, 'friend', 'daily', ''));
+                    changed = true;
                 }
-                break;
             }
         }
+        chat.splashHarvestCursor = h.length;
+        if (changed) splashSaveSoon();
     }
-    function splashQuote(chat) {
-        // 角色自己写过的开屏语优先
-        if (chat && typeof chat.splashQuote === 'string' && chat.splashQuote.trim()) {
-            return chat.splashQuote.trim();
-        }
-        let quotes = null;
+    // 情侣空间绑定信息：spaces 里存了各角色各自的绑定关系（多角色互不影响），兼容旧的单角色 charId/since
+    function splashCoupleInfo(chat) {
+        if (!chat || !chat.id || chat.altOf) return null;
         try {
-            const c = JSON.parse(localStorage.getItem('mie_splash_config_v1') || '{}');
-            if (Array.isArray(c.quotes)) {
-                quotes = c.quotes.filter((q) => typeof q === 'string' && q.trim());
-            }
-        } catch (e) { /* ignore */ }
-        if ((!quotes || !quotes.length) && window.MistSplashDefaults && Array.isArray(window.MistSplashDefaults.quotes)) {
-            quotes = window.MistSplashDefaults.quotes.filter((q) => typeof q === 'string' && q.trim());
+            const cs = db && db.coupleSpace;
+            if (!cs || typeof cs !== 'object') return null;
+            const id = String(chat.id);
+            const spaces = (cs.spaces && typeof cs.spaces === 'object' && !Array.isArray(cs.spaces)) ? cs.spaces : null;
+            const sp = spaces && spaces[id] && typeof spaces[id] === 'object' ? spaces[id] : null;
+            const active = String(cs.charId || '') === id;
+            if (!sp && !active) return null;
+            return { since: String((sp && sp.since) || (active && cs.since) || '').trim() };
+        } catch (e) { return null; }
+    }
+    // 未绑定情侣空间：统计「有给这个角色发过消息」的天数（同一天发多条只算一天，没发消息的日子不算）
+    function splashChatDayCount(chat) {
+        const seen = new Set();
+        const h = (chat && Array.isArray(chat.history)) ? chat.history : [];
+        for (let i = 0; i < h.length; i++) {
+            const m = h[i];
+            if (!m || m.role !== 'user') continue;
+            let t = Number(m.timestamp || m.time || 0);
+            if (!isFinite(t) || t <= 0) continue;
+            if (t < 1e11) t *= 1000;   // 兼容早期秒级时间戳
+            const d = new Date(t);
+            if (isNaN(d.getTime())) continue;
+            seen.add(d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate());
         }
-        if (!quotes || !quotes.length) quotes = ['想我了吗？'];
-        return quotes[Math.floor(Math.random() * quotes.length)];
+        return seen.size;
     }
     function splashDays(chat) {
         try {
-            // 从创建角色（加好友）那天开始算
-            let ts = 0;
-            if (chat) {
-                if (chat.friendSince) ts = Number(chat.friendSince) || 0;
-                if (!ts) {
-                    const m = String(chat.id || '').match(/^char_(\d+)$/);
-                    if (m) ts = Number(m[1]) || 0;
+            const couple = splashCoupleInfo(chat);
+            if (couple) {
+                // 绑定了情侣空间：从绑定当天（since）算第 1 天
+                const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(couple.since);
+                let days = 1;
+                if (m) {
+                    const base = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+                    const now = new Date();
+                    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+                    days = Math.max(1, Math.floor((today - base) / 86400000) + 1);
                 }
-                if (!ts && chat.createdAt) ts = Number(chat.createdAt) || 0;
+                return '在一起第 ' + days + ' 天';
             }
-            if (!ts) {
-                // 兜底：最早一条消息的时间
-                const h = chat && (chat.history || []);
-                let oldest = Infinity;
-                for (const m of h) {
-                    const t = Number(m.timestamp || m.time || 0);
-                    if (t > 0 && t < oldest) oldest = t;
-                }
-                if (isFinite(oldest) && oldest > 0) ts = oldest;
-            }
-            if (!ts) return '';
-            const days = Math.max(1, Math.floor((Date.now() - ts) / 86400000) + 1);
-            return '在一起第 ' + days + ' 天';
+            return '一起聊了 ' + splashChatDayCount(chat) + ' 天';
         } catch (e) { return ''; }
     }
     function paintSplashFaces(chat) {
@@ -3104,8 +3564,10 @@ function aSlGlassWanted(o) {
     }
     function showSplash() {
         if (!document.body.classList.contains('a-mode')) return;
+        if (!shouldShowSplashNow()) return;
         const chat = chatOf(currentChatId, currentChatType);
         harvestSplashQuote(chat);
+        const picked = pickSplashQuote(chat, { commit: true });
         let root = document.getElementById('a-splash');
         if (!root) {
             root = document.createElement('div');
@@ -3122,11 +3584,14 @@ function aSlGlassWanted(o) {
             document.body.appendChild(root);
         }
         splashGone = false;
+        clearTimeout(splashHideTimer);
+        clearTimeout(splashCleanTimer);
         paintSplashFaces(chat);
         const hello = root.querySelector('#a-sp-hello');
         const days = root.querySelector('#a-sp-days');
-        if (hello) hello.textContent = splashQuote(chat);
+        if (hello) hello.textContent = picked.text;
         if (days) days.textContent = splashDays(chat);
+        markSplashShown();
         document.body.classList.add('a-splash-on');
         root.classList.remove('out');
         root.classList.add('show');
@@ -3137,8 +3602,10 @@ function aSlGlassWanted(o) {
             if (splashGone) return;
             splashGone = true;
             root.classList.add('out');
-            setTimeout(() => document.body.classList.remove('a-splash-on'), 620);
-            setTimeout(() => {
+            clearTimeout(splashHideTimer);
+            clearTimeout(splashCleanTimer);
+            splashHideTimer = setTimeout(() => document.body.classList.remove('a-splash-on'), 620);
+            splashCleanTimer = setTimeout(() => {
                 root.classList.remove('show', 'in', 'out');
             }, 1000);
         };
@@ -3775,7 +4242,7 @@ function injectALookSettings() {
         glassSel.value = glassVal() >= 92 ? 'clear' : 'frost';
         bubbleToggle.checked = db.aModeBubble !== 'off';
         titleCenterToggle.checked = db.aModeTitleCenter !== false;
-        electricToggle.checked = db.aModeElectricBorder === true;
+        let ebCharId = '';
 
         function syncEbForm(o) {
             ebPreset.value = o.preset;
@@ -3794,9 +4261,29 @@ function injectALookSettings() {
             ebInteractive.checked = o.interactive === true;
             ebIntro.checked = o.intro !== false;
         }
+        function syncElectricUI() {
+            const chat = aElectricTargetChat();
+            const cid = chat ? String(chat.id) : '';
+            ebCharId = cid;
+            electricToggle.dataset.charId = cid;
+            electricToggle.checked = !!(chat && chat.aElectricBorder === true);
+            const opts = aElectricGetOptions(chat);
+            syncEbForm(opts);
+            if (aElectricPreviewCtrl && document.getElementById('a-eb-preview')) aElectricSyncPreview(opts);
+        }
+        function currentEbChat() {
+            const chat = aElectricTargetChat();
+            if (!chat) return null;
+            if (ebCharId !== String(chat.id)) {
+                syncElectricUI();
+                return null;
+            }
+            return chat;
+        }
+        aElectricRefreshUI = syncElectricUI;
         aLookModalHooks.set(ebModal, {
             onOpen() {
-                syncEbForm(aElectricGetOptions());
+                syncElectricUI();
                 ebPanel.classList.add('open');
                 ebPanel.setAttribute('aria-hidden', 'false');
                 electricRow.classList.add('a-eb-open');
@@ -3814,19 +4301,21 @@ function injectALookSettings() {
                 if (pv) pv.classList.remove('a-eb-on');
             }
         });
-        syncEbForm(ebOpts);
+        syncElectricUI();
         // 点「闪电边框」整行（开关以外）→ 弹出参数弹窗；开关打开时自动弹出，关闭时收起弹窗
         electricRow.addEventListener('click', (e) => {
             if (e.target && e.target.closest && e.target.closest('.kkt-switch')) return;
             aLookModalSetOpen(ebModal, true);
         });
         ebPreset.addEventListener('change', () => {
+            if (!currentEbChat()) return;
             const p = A_EB_PRESETS.find(x => x.id === ebPreset.value);
             if (!p) return;
             const next = aElectricApplyOptions({ preset: p.id, color: p.color }, true);
             syncEbForm(next);
         });
         const onEbColor = (immediate) => {
+            if (!currentEbChat()) return;
             const col = String(ebColor.value || '').toLowerCase();
             const next = aElectricApplyOptions({ color: col }, immediate);
             syncEbForm(next);
@@ -3838,6 +4327,7 @@ function injectALookSettings() {
             const meta = A_EB_SLIDER_MAP[key];
             if (!meta) return;
             const apply = (immediate) => {
+                if (!currentEbChat()) return;
                 const val = aEbNormalizeNum(key, inp.value);
                 const out = ebPanel.querySelector(`[data-eb-val="${key}"]`);
                 if (out) out.textContent = aEbFormatVal(meta, val);
@@ -3847,17 +4337,27 @@ function injectALookSettings() {
             inp.addEventListener('input', () => apply(false));
             inp.addEventListener('change', () => apply(true));
         });
-        ebInteractive.addEventListener('change', () => aElectricApplyOptions({ interactive: ebInteractive.checked === true }, true));
-        ebIntro.addEventListener('change', () => aElectricApplyOptions({ intro: ebIntro.checked !== false }, true));
+        ebInteractive.addEventListener('change', () => {
+            if (!currentEbChat()) return;
+            aElectricApplyOptions({ interactive: ebInteractive.checked === true }, true);
+        });
+        ebIntro.addEventListener('change', () => {
+            if (!currentEbChat()) return;
+            aElectricApplyOptions({ intro: ebIntro.checked !== false }, true);
+        });
 
         electricToggle.addEventListener('change', async () => {
-            db.aModeElectricBorder = electricToggle.checked === true;
+            const chat = currentEbChat();
+            if (!chat) return;
+            chat.aElectricBorder = electricToggle.checked === true;
             if (!electricToggle.checked) {
-                stopAElectricRun();
+                const key = currentChatType + ':' + currentChatId;
+                if (aElectricRun && aElectricRunKey === key) stopAElectricRun();
                 aLookModalSetOpen(ebModal, false);
             } else {
                 aLookModalSetOpen(ebModal, true);
-                if (aElectricRun) setAElectricState(true, true);
+                const key = currentChatType + ':' + currentChatId;
+                if (aElectricRun && aElectricRunKey === key) setAElectricState(true, true);
             }
             try { await saveData(); } catch (e) { console.error('[AMode] save failed:', e); }
         });
@@ -4411,15 +4911,19 @@ function injectALookSettings() {
         setupPanelBlankClose();
         injectALookSettings();
         watchASettingScreen();
-        enterApp();   // 不再弹锁屏（时间页），直接进聊天
+        const openedChat = enterApp();   // 不再弹锁屏（时间页），直接进聊天
         relocatePageModals();
         try { if (window.APetX && APetX.boot) APetX.boot(); } catch (e) { /* ignore */ }
         try { if (window.CrabRunwayA && CrabRunwayA.boot) CrabRunwayA.boot(); } catch (e) { console.warn('[AMode] 小螃蟹跑道挂载失败', e); }
         try { if (window.SnowPostA && SnowPostA.boot) SnowPostA.boot(); } catch (e) { console.warn('[AMode] 圣诞雪景挂载失败', e); }
         try { if (window.AMaple && AMaple.boot) AMaple.boot(); } catch (e) { console.warn('[AMode] 螃蟹挂载失败', e); }
         updateOverlay();
-        // A 界面已搭好并显形，放开启动前对原主屏的遮挡
-        document.documentElement.classList.remove('a-boot');
+        // A 界面已搭好：有聊天时等 A 壳子真正显形（updateOverlay）再放开遮挡，防止懒加载期间闪 PHONE 主屏；
+        // 没有聊天 / 懒加载失败时兜底放开，避免一直白屏
+        if (!openedChat) document.documentElement.classList.remove('a-boot');
+        else setTimeout(() => {
+            if (!document.body.classList.contains('a-chat-on')) document.documentElement.classList.remove('a-boot');
+        }, 5000);
     }
 
     /* A 模式下把页面级弹窗（语音/转账/礼物/剧情等）搬进 #a-app：
@@ -4437,7 +4941,24 @@ function injectALookSettings() {
 
     window.AMode = {
         isEnabled, toggle, init, showLockScreen, openDrawer, closeDrawer, openChatsSheet,
+        splashDaysText: splashDays,
+        splashPeriods: SPLASH_PERIODS,
+        splashPeriodNow(date) { return currentPeriodCode(date || new Date()); },
+        splashTrigger: splashTriggerGet,
+        setSplashTrigger: splashTriggerSet,
+        splashShouldShowNow: shouldShowSplashNow,
+        splashHolidayGroups: splashHolidayList,
+        splashHolidayNamesOn: splashHolidayNamesOn,
+        splashQuoteLib: ensureQuoteLibrary,
+        splashMakeQuote,
+        splashPickQuote: pickSplashQuote,
+        splashSaveSoon,
+        splashFallbackQuote: SPLASH_FALLBACK_QUOTE,
         get currentChatId() { return currentChatId; },
+        isViewingChat(id) {
+            return !!(isEnabled() && appVisible() && currentChatType === 'private' && String(currentChatId) === String(id));
+        },
+        refreshChat() { aSyncDirty = true; scheduleSync(); },
         applyAFeatureLabelColor,
         refreshChatBg, previewChatBgBlur,
     };

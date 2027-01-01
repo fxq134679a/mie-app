@@ -25,26 +25,147 @@ const KAOMOJI_DATA = [
   {"name":"丑陋","items":["༼´༎ຶ𓂏༎ຶ༽","（༎ຶ-༎ຶ）","ꈨຶꎁຶ","(;´༎ຶД༎ຶ`)","༎ຶ༎ຶ","(;´༎༎ຶ`)","༼༎ຶ෴༎ຶ","（𓁹𓁹）","༼;´༎ຶ   ༎ຶ","༗.̫̮ ༗","𓃟❤︎","༼༎ຶ_༎ຶ༽ᕗ","（𓁹𓁹)","༼   ༎ຶ ෴ ༎ຶ༽","( ఠൠఠ )ﾉ","༼   ༎ຶ༎ຶ༽","༼ ༎ຶ ෴ ༎ຶ༽","༼    *꒪ั꒪ั*༽༽༾","(◉◞હ̱◟◉)༿"]}
 ];
 
+// 表情支持多分组：新数据用 groups 数组，旧数据只有 group 字符串时自动兼容
+function stickerGroupsOf(s) {
+    if (!s) return [];
+    if (Array.isArray(s.groups)) return s.groups.filter(g => typeof g === 'string' && g);
+    return s.group ? [s.group] : [];
+}
+function stickerInGroup(s, g) {
+    const gs = stickerGroupsOf(s);
+    return g ? gs.includes(g) : gs.length === 0;
+}
+function setStickerGroups(s, arr) {
+    if (!s) return;
+    const gs = [];
+    (Array.isArray(arr) ? arr : []).forEach(g => {
+        if (typeof g === 'string' && g && gs.indexOf(g) < 0) gs.push(g);
+    });
+    s.groups = gs;
+    s.group = gs[0] || '';
+}
+
 // 颜文字正式存在 db.kaomojiData 里（用户可增删），上面那份只是第一次进来时的出厂种子
+// 每条颜文字带稳定 id；同一条可同时挂在多个分类里（各分类里放同一 id 的副本），分类全删时放进隐藏暂存分类，仍会出现在「全部」
+let _kaoIdSalt = 0;
+function _kaoHash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36);
+}
+function kaoNewItem(text, desc) {
+    const t = String(text == null ? '' : text);
+    const d = String(desc == null ? '' : desc);
+    const id = 'k_' + Date.now().toString(36) + '_' + (_kaoIdSalt++).toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    return { id, t, d };
+}
+function _kaoNormalizeItem(x, catIdx, itemIdx) {
+    const t = kaoText(x);
+    const d = kaoDesc(x);
+    const id = (x && typeof x === 'object' && x.id) ? String(x.id)
+        : ('k_' + _kaoHash(t + '\u0001' + d + '\u0001' + catIdx + '\u0001' + itemIdx));
+    if (x && typeof x === 'object' && x.id && x.t !== undefined) return x;
+    return { id, t, d };
+}
 function kaoList() {
     if (!Array.isArray(db.kaomojiData) || db.kaomojiData.length === 0) {
         db.kaomojiData = KAOMOJI_DATA.map(k => ({ name: k.name, items: [...k.items] }));
     }
-    return db.kaomojiData;
+    const raw = db.kaomojiData;
+    raw.forEach((cat, ci) => {
+        if (!cat || typeof cat !== 'object') return;
+        if (!Array.isArray(cat.items)) cat.items = [];
+        cat.items = cat.items.map((x, ii) => (x && typeof x === 'object' && x.id && x.t !== undefined)
+            ? x : _kaoNormalizeItem(x, ci, ii));
+    });
+    return raw;
 }
 
-// 一条颜文字可以是纯文本，也可以是 { d: 描述, t: 文本 }
+// 一条颜文字是 { id, d: 描述, t: 文本 }；旧数据兼容纯文本
 function kaoText(x) { return (x && typeof x === 'object') ? String(x.t || '') : String(x == null ? '' : x); }
 function kaoDesc(x) { return (x && typeof x === 'object') ? String(x.d || '') : ''; }
+
+function kaoVisibleCats() {
+    return kaoList().filter(c => c && !c.hidden);
+}
+function kaoPushCat(cat) {
+    const raw = kaoList();
+    const hi = raw.findIndex(c => c && c.hidden);
+    if (hi >= 0) raw.splice(hi, 0, cat);
+    else raw.push(cat);
+    return cat;
+}
+function kaoUnfiledCat(create) {
+    const raw = kaoList();
+    let u = raw.find(c => c && c.hidden);
+    if (!u && create) {
+        u = { name: '', hidden: true, items: [] };
+        raw.push(u);
+    }
+    return u || null;
+}
+function kaoAllEntries() {
+    const seen = new Set();
+    const out = [];
+    kaoList().forEach(c => {
+        if (!c || !Array.isArray(c.items)) return;
+        c.items.forEach(x => {
+            const id = x && x.id ? String(x.id) : ('t:' + kaoText(x));
+            if (seen.has(id)) return;
+            seen.add(id);
+            out.push({ id, item: x });
+        });
+    });
+    return out;
+}
+function kaoItemCats(id) {
+    const out = [];
+    kaoVisibleCats().forEach(c => {
+        if ((c.items || []).some(x => x && x.id === id)) out.push(c.name);
+    });
+    return out;
+}
+function kaoFindById(id) {
+    for (const c of kaoList()) {
+        if (!c || !Array.isArray(c.items)) continue;
+        const idx = c.items.findIndex(x => x && x.id === id);
+        if (idx >= 0) return { cat: c, index: idx, item: c.items[idx] };
+    }
+    return null;
+}
+function kaoAddToCat(cat, item) {
+    if (!cat || !item) return false;
+    if (!Array.isArray(cat.items)) cat.items = [];
+    const id = item.id ? String(item.id) : '';
+    if (id && cat.items.some(x => x && x.id === id)) return false;
+    const copy = { id: id || kaoNewItem(kaoText(item), kaoDesc(item)).id, t: kaoText(item), d: kaoDesc(item) };
+    cat.items.push(copy);
+    return true;
+}
+function kaoRemoveIdFromCat(cat, id) {
+    if (!cat || !Array.isArray(cat.items)) return null;
+    const idx = cat.items.findIndex(x => x && x.id === id);
+    if (idx < 0) return null;
+    return cat.items.splice(idx, 1)[0];
+}
+function kaoRemoveIdEverywhere(id) {
+    if (!id) return;
+    kaoList().forEach(c => {
+        if (!c || !Array.isArray(c.items)) return;
+        c.items = c.items.filter(x => !x || x.id !== id);
+    });
+}
 
 function saveKaomoji() {
     try { saveData(); } catch (e) { /* 存不上也不影响当前会话 */ }
 }
 
-// 全部分类打散混在一起
+// 全部分类打散混在一起（同一条只出现一次，包含分类删完暂存在隐藏区的条目）
 function kaoAllMixed() {
-    const out = [];
-    kaoList().forEach(k => k.items.forEach(t => out.push(kaoText(t))));
+    const out = kaoAllEntries().map(e => kaoText(e.item));
     for (let i = out.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [out[i], out[j]] = [out[j], out[i]];
@@ -81,7 +202,11 @@ function isJjwxcStickerGroup(g) {
 }
 
 function stickerGroupList() {
-    return [...new Set(db.myStickers.map(s => s.group).filter(g => g))];
+    const out = [];
+    (db.myStickers || []).forEach(s => stickerGroupsOf(s).forEach(g => {
+        if (out.indexOf(g) < 0) out.push(g);
+    }));
+    return out;
 }
 
 function stickerDefaultCategory() {
@@ -122,8 +247,9 @@ function kaomojiItemsToShow() {
         if (!kaomojiMixedPool.length) refreshKaomojiPool();
         return kaomojiMixedPool;
     }
-    const cat = kaoList()[currentKaomojiCat];
-    return cat ? cat.items.map(kaoText) : [];
+    const raw = kaoList();
+    const cat = raw[currentKaomojiCat];
+    return cat && !cat.hidden ? cat.items.map(kaoText) : [];
 }
 
 async function setupStickerSystem() {
@@ -192,7 +318,7 @@ function kaoPopIsOpen() {
 }
 
 function kaoCountTotal() {
-    return kaoList().reduce((n, k) => n + k.items.length, 0);
+    return kaoAllEntries().length;
 }
 
 function kaoPopChip(text, count) {
@@ -222,6 +348,7 @@ function fillKaomojiPopup() {
     chips.appendChild(mixed);
 
     kaoList().forEach((cat, idx) => {
+        if (!cat || cat.hidden) return;
         const btn = kaoPopChip(cat.name, cat.items.length);
         if (currentKaomojiCat === idx) btn.classList.add('on');
         btn.addEventListener('click', () => {
@@ -289,10 +416,12 @@ function renderStickerCategories() {
     let categories = [];
     if (currentStickerMode === 'kaomoji') {
         const list = kaoList();
-        if (currentKaomojiCat < -1 || currentKaomojiCat >= list.length) currentKaomojiCat = -1;
+        if (currentKaomojiCat < -1 || currentKaomojiCat >= list.length || (currentKaomojiCat >= 0 && list[currentKaomojiCat] && list[currentKaomojiCat].hidden)) currentKaomojiCat = -1;
         categories = [
             { id: 'kao:-1', name: '全部' },
-            ...list.map((cat, idx) => ({ id: 'kao:' + idx, name: cat.name || ('分组' + (idx + 1)) }))
+            ...list.map((cat, idx) => (cat && !cat.hidden)
+                ? { id: 'kao:' + idx, name: cat.name || ('分组' + (idx + 1)) }
+                : null).filter(Boolean)
         ];
     } else {
         const groups = stickerGroupList();
@@ -301,7 +430,7 @@ function renderStickerCategories() {
         categories.push({ id: STK_FAV_ID, name: '收藏', fav: true });
         if (jj) categories.push({ id: jj, name: '晋江', builtin: true });
         created.forEach(g => categories.push({ id: g, name: g }));
-        if (db.myStickers.some(s => !s.group)) categories.push({ id: 'ungrouped', name: '未分类' });
+        if (db.myStickers.some(s => !stickerGroupsOf(s).length)) categories.push({ id: 'ungrouped', name: '未分类' });
         if (!categories.some(c => c.id === currentStickerCategory)) {
             currentStickerCategory = stickerDefaultCategory();
         }
@@ -339,13 +468,15 @@ function renderStickerGrid() {
             const kaoItem = e.target.closest ? e.target.closest('.kaomoji-item') : null;
             if (kaoItem) {
                 const k = kaoItem.dataset.kao || '';
-                const input = document.getElementById('message-input');
+                const aBox = document.body.classList.contains('a-mode') ? document.getElementById('a-box') : null;
+                const input = aBox || document.getElementById('message-input');
                 if (!input) return;
                 const start = input.selectionStart || 0;
                 const end = input.selectionEnd || 0;
                 const value = input.value;
                 input.value = value.substring(0, start) + k + value.substring(end);
                 input.selectionStart = input.selectionEnd = start + k.length;
+                try { input.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* ignore */ }
                 input.focus();
                 return;
             }
@@ -405,9 +536,9 @@ function renderStickerGrid() {
     if (currentStickerCategory === STK_FAV_ID) {
         stickersToShow = db.myStickers.filter(s => s && s.fav);
     } else if (currentStickerCategory === 'ungrouped') {
-        stickersToShow = db.myStickers.filter(s => !s.group);
+        stickersToShow = db.myStickers.filter(s => !stickerGroupsOf(s).length);
     } else {
-        stickersToShow = db.myStickers.filter(s => s.group === currentStickerCategory);
+        stickersToShow = db.myStickers.filter(s => stickerGroupsOf(s).includes(currentStickerCategory));
     }
 
     const isJj = isJjwxcStickerGroup(currentStickerCategory);
@@ -426,7 +557,7 @@ function renderStickerGrid() {
 
     const sig = stickersToShow.map(s => {
         const data = s.data || '';
-        return (s.id || '') + '|' + (s.name || '') + '|' + (s.group || '') + '|' + (s.fav ? '1' : '0') + '|' + data.length + '|' + data.slice(0, 24);
+        return (s.id || '') + '|' + (s.name || '') + '|' + stickerGroupsOf(s).join(',') + '|' + (s.fav ? '1' : '0') + '|' + data.length + '|' + data.slice(0, 24);
     }).join('\u0001');
     showCachedNodes('stk:' + currentStickerCategory, sig, () => {
         const nodes = [];

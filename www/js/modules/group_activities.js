@@ -7,6 +7,8 @@
     let pollModal = null;
     let openSolitaireMid = null;
     let pollOptionSeq = 0;
+    let modalVvBound = false;
+    let modalVvRaf = 0;
 
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -419,6 +421,78 @@
     }
 
     // ==================== 创建弹窗 ====================
+    /* 手机软键盘会盖住 fixed 底部弹窗：用 visualViewport 把弹窗限制在真正可见的区域（键盘上方），
+       并在输入框聚焦后把当前输入行滚进卡片可见范围 */
+    function syncModalViewport() {
+        if (!pollModal) return;
+        const vv = window.visualViewport;
+        const w = Math.max(1, Math.round((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || 0));
+        const h = Math.max(1, Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 0));
+        const top = Math.max(0, Math.round((vv && vv.offsetTop) || 0));
+        const left = Math.max(0, Math.round((vv && vv.offsetLeft) || 0));
+        pollModal.style.setProperty('--ga-vv-w', w + 'px');
+        pollModal.style.setProperty('--ga-vv-h', h + 'px');
+        pollModal.style.setProperty('--ga-vv-top', top + 'px');
+        pollModal.style.setProperty('--ga-vv-left', left + 'px');
+    }
+
+    function keepActiveFieldVisible() {
+        if (!pollModal || !pollModal.classList.contains('visible')) return;
+        const card = pollModal.querySelector('.ga-modal-card');
+        const active = document.activeElement;
+        if (!card || !active || active === card || !card.contains(active)) return;
+        const cr = card.getBoundingClientRect();
+        const ar = active.getBoundingClientRect();
+        const pad = 14;
+        if (ar.bottom > cr.bottom - pad) {
+            card.scrollTop += ar.bottom - cr.bottom + pad;
+        } else if (ar.top < cr.top + pad) {
+            card.scrollTop -= (cr.top + pad - ar.top);
+        }
+    }
+
+    function refreshModalViewport() {
+        syncModalViewport();
+        if (modalVvRaf) cancelAnimationFrame(modalVvRaf);
+        modalVvRaf = requestAnimationFrame(function () {
+            modalVvRaf = 0;
+            syncModalViewport();
+            keepActiveFieldVisible();
+        });
+    }
+
+    function kickModalViewport() {
+        refreshModalViewport();
+        [60, 180, 360, 650].forEach(function (ms) {
+            setTimeout(refreshModalViewport, ms);
+        });
+    }
+
+    function bindModalViewport() {
+        if (modalVvBound) return;
+        modalVvBound = true;
+        const vv = window.visualViewport;
+        window.addEventListener('resize', refreshModalViewport);
+        window.addEventListener('orientationchange', function () {
+            setTimeout(refreshModalViewport, 260);
+        });
+        if (vv) {
+            vv.addEventListener('resize', refreshModalViewport);
+            vv.addEventListener('scroll', refreshModalViewport);
+        }
+        document.addEventListener('focusin', function (e) {
+            if (!pollModal || !pollModal.classList.contains('visible') || !pollModal.contains(e.target)) return;
+            setTimeout(refreshModalViewport, 30);
+            setTimeout(refreshModalViewport, 180);
+            setTimeout(refreshModalViewport, 420);
+        });
+        document.addEventListener('focusout', function (e) {
+            if (!pollModal || !pollModal.contains(e.target)) return;
+            setTimeout(refreshModalViewport, 120);
+            setTimeout(refreshModalViewport, 360);
+        });
+    }
+
     function ensureModal() {
         if (pollModal && document.body.contains(pollModal)) return pollModal;
         pollModal = document.createElement('div');
@@ -428,6 +502,7 @@
         pollModal.addEventListener('click', function (e) {
             if (e.target === pollModal) closeModal();
         });
+        bindModalViewport();
         return pollModal;
     }
 
@@ -547,9 +622,12 @@
             try { await saveData(); } catch (e) { /* ignore */ }
             if (typeof renderChatList === 'function') renderChatList();
         });
+        syncModalViewport();
         modal.classList.add('visible');
+        kickModalViewport();
         setTimeout(function () {
             try { const q = modal.querySelector('#ga-poll-q'); if (q) q.focus(); } catch (e) {}
+            kickModalViewport();
         }, 60);
     }
 
@@ -609,9 +687,12 @@
             try { await saveData(); } catch (e) { /* ignore */ }
             if (typeof renderChatList === 'function') renderChatList();
         });
+        syncModalViewport();
         modal.classList.add('visible');
+        kickModalViewport();
         setTimeout(function () {
             try { const t = modal.querySelector('#ga-sol-title'); if (t) t.focus(); } catch (e) {}
+            kickModalViewport();
         }, 60);
     }
 

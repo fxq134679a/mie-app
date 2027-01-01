@@ -627,7 +627,9 @@ function _mieBuildChatPreviewText(chat, summary) {
     let lastMessageText = '开始聊天吧...';
     const lastMsg = summary.lastMsgRef;
     if (lastMsg) {
-        if (lastMsg.isCardDeck || lastMsg.isCardDraw) {
+        if (lastMsg.groupVoiceLog) {
+            lastMessageText = '[群语音通话]';
+        } else if (lastMsg.isCardDeck || lastMsg.isCardDraw) {
             lastMessageText = '[抽卡]';
         } else if (lastMsg.isMagicCard) {
             lastMessageText = '[魔法卡]';

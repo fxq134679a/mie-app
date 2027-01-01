@@ -14,7 +14,7 @@ const STORAGE_KEY_GROUPS = {
     chats: ['mailboxLetters', 'mailboxDrafts', 'mailboxLettersRead', 'chatPresets'],
     chars: ['worldBooks', 'worldBookTimedState', 'myPersonaPresets', 'activePersonaId', 'homeSignature',
         'userProfile', 'myName', 'myNickname', 'myAvatar', 'myGender', 'myWxId', 'userName', 'userGender', 'presetGlobalVars'],
-    media: ['myStickers', 'peekImagePool', 'jjwxcStickerPack', 'stickerGroups', 'galleryPresets'],
+    media: ['myStickers', 'peekImagePool', 'jjwxcStickerPack', 'bibiStickerPack', 'stickerGroups', 'galleryPresets'],
     theme: ['wallpaper', 'bubbleCssPresets', 'globalCss', 'globalCssPresets', 'moreProfileCardBg', 'themeSettings',
         'themePresets', 'customIcons', 'iconPresets', 'fontUrl', 'fontPresets', 'userFont', 'journalFont',
         'journalFontSize', 'journalPageMode', 'journalRoleFonts', 'homeArrange', 'homeLayoutOrder', 'homeLayoutPages',
@@ -441,6 +441,7 @@ const IMPORT_HANDLED_KEYS = new Set([
     'myPersonaPresets', 'homeSignature', 'activePersonaId',
     'wallpaper', 'bubbleCssPresets', 'globalCss', 'globalCssPresets', 'globalCssDayPreset', 'globalCssNightPreset',
     'notificationCss', 'notificationCssPresets', 'myStickers', 'moreProfileCardBg',
+    'kaomojiData', 'stickerGroups', 'wxEmojiRecent', 'bibiStickerPack', 'jjwxcStickerPack',
     'themeSettings', 'themePresets', 'fontUrl', 'fontPresets', 'xAvatarSettings',
     // 非数据键
     '_exportVersion', '__chunks__', 'version', 'timestamp', 'modules', 'dexie',
@@ -685,6 +686,15 @@ function detectImportItems(mods) {
     const bgCount = exCount('pageBackgrounds');
     const coupleCount = exCount('coupleWidget');
     const jiliCount = exCount('jili');
+    // 更多页面：表情包（自建/导入 + 分组/收藏/最近使用）+ 颜文字分类与内容 + 内置表情包安装标记
+    const kaoCount = Array.isArray(mods.kaomojiData)
+        ? mods.kaomojiData.reduce((n, g) => n + (g && Array.isArray(g.items) ? g.items.length : 0), 0)
+        : 0;
+    const morePageCount = len('myStickers') + kaoCount + len('stickerGroups')
+        + (Array.isArray(mods.wxEmojiRecent) ? mods.wxEmojiRecent.length : 0);
+    const morePageDetected = morePageCount > 0
+        || !!(mods.bibiStickerPack && mods.bibiStickerPack.installed)
+        || !!(mods.jjwxcStickerPack && mods.jjwxcStickerPack.installed);
     // 备份里未被专门逻辑处理的 db 键（新模块数据、钱包/信箱/社区等）走通用导入
     const genericKeyCount = Object.keys(mods).filter(k => !IMPORT_HANDLED_KEYS.has(k) && k !== 'dexie').length;
     return [
@@ -692,7 +702,8 @@ function detectImportItems(mods) {
         { key: 'chats', icon: '💬', name: '聊天记录', count: historyMsgs, unit: '条消息', detected: historyMsgs > 0 },
         { key: 'worldbooks', icon: '🌍', name: '世界书', count: len('worldBooks'), unit: '条', detected: len('worldBooks') > 0 },
         { key: 'personas', icon: '🪪', name: '用户设定', count: len('myPersonaPresets') || (has('homeSignature') ? 1 : 0), unit: '项', detected: len('myPersonaPresets') > 0 || has('homeSignature') },
-        { key: 'wallpapers', icon: '🎨', name: '壁纸与外观', count: len('myStickers') + len('themePresets') + len('bubbleCssPresets'), unit: '项', detected: len('myStickers') > 0 || len('themePresets') > 0 || len('bubbleCssPresets') > 0 || has('wallpaper') },
+        { key: 'wallpapers', icon: '🎨', name: '壁纸与外观', count: len('themePresets') + len('bubbleCssPresets'), unit: '项', detected: len('themePresets') > 0 || len('bubbleCssPresets') > 0 || has('wallpaper') },
+        { key: 'morePage', icon: '😀', name: '表情包与颜文字', count: morePageCount, unit: '项', detected: morePageDetected },
         { key: 'fonts', icon: '🔤', name: '字体', count: len('fontPresets') || (has('fontUrl') ? 1 : 0), unit: '项', detected: len('fontPresets') > 0 || has('fontUrl') },
         { key: 'fontfiles', icon: '🔠', name: '字体文件', count: dCount(['customFonts']), unit: '个', detected: dCount(['customFonts']) > 0 },
         { key: 'avatarFrames', icon: '🖼️', name: '头像框与媒体素材', count: avatarFrameCount, unit: '个', detected: avatarFrameCount > 0 },
@@ -879,10 +890,21 @@ async function executeImportMerge(mods, sel) {
             if (mods.globalCssNightPreset !== undefined) db.globalCssNightPreset = mods.globalCssNightPreset || '';
             if (mods.notificationCss !== undefined) db.notificationCss = mods.notificationCss;
             if (mods.notificationCssPresets) db.notificationCssPresets = mods.notificationCssPresets;
-            if (mods.myStickers) db.myStickers = mods.myStickers;
             if (mods.moreProfileCardBg !== undefined) db.moreProfileCardBg = mods.moreProfileCardBg;
             if (mods.themeSettings) db.themeSettings = mods.themeSettings;
             if (mods.themePresets) db.themePresets = mods.themePresets;
+        });
+    }
+
+    // 4.5 更多页面：表情包与颜文字（单独一项导入，避免只勾「壁纸与外观」时漏掉颜文字/分组）
+    if (sel.morePage) {
+        runModule('表情包与颜文字', () => {
+            if (Array.isArray(mods.myStickers)) db.myStickers = mods.myStickers;
+            if (Array.isArray(mods.kaomojiData)) db.kaomojiData = mods.kaomojiData;
+            if (Array.isArray(mods.stickerGroups)) db.stickerGroups = mods.stickerGroups;
+            if (Array.isArray(mods.wxEmojiRecent)) db.wxEmojiRecent = mods.wxEmojiRecent;
+            if (mods.bibiStickerPack !== undefined) db.bibiStickerPack = mods.bibiStickerPack;
+            if (mods.jjwxcStickerPack !== undefined) db.jjwxcStickerPack = mods.jjwxcStickerPack;
         });
     }
 
@@ -1059,24 +1081,42 @@ function openImportPickerModal(rawData) {
         const items = detectImportItems(mods);
         const anyDetected = items.some(i => i.detected);
         const overlay = document.createElement('div');
+        overlay.id = 'imp-picker-overlay';
         overlay.className = 'modal-overlay visible';
-        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:10001;display:flex;align-items:center;justify-content:center;';
+        overlay.style.cssText = 'position:fixed;inset:0;background:#f4f4f4;z-index:10001;display:flex;align-items:center;justify-content:center;';
         overlay.innerHTML = `
-        <div class="modal-window" style="width:380px;max-width:92%;max-height:84vh;display:flex;flex-direction:column;background:var(--panel-bg,#fff);padding:20px;border-radius:18px;box-shadow:0 12px 32px rgba(0,0,0,0.18);box-sizing:border-box;">
-            <h3 style="margin:0 0 6px 0;font-size:calc(18px * var(--app-font-scale, 1));color:var(--text-primary,#1a1a1a);">选择要导入的内容</h3>
-            <div style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;margin-bottom:12px;line-height:1.5;">已自动检测这份备份里的数据，勾选想要导入的部分。<br>现有数据不会被删除——角色/群聊按 ID 智能合并，并保留聊天记录与相册。</div>
+        <style>
+            #imp-picker-overlay .ios-checkbox { --checkbox-size: 20px; --checkbox-color: #111; --checkbox-bg: #e5e5e5; --checkbox-border: #111; margin: 0; filter: grayscale(1); }
+            #imp-picker-overlay .ios-checkbox.blue { --checkbox-color: #111; --checkbox-bg: #e5e5e5; --checkbox-border: #111; }
+            #imp-picker-overlay .imp-picker-btn {
+                flex: 1 1 0; width: auto; min-width: 0; margin: 0 !important;
+                padding: 10px; border-radius: 12px; box-sizing: border-box;
+                font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 400; line-height: 1.2;
+                display: flex; align-items: center; justify-content: center;
+                cursor: pointer; box-shadow: none !important; transition: none !important;
+                -webkit-appearance: none; appearance: none;
+            }
+            #imp-picker-overlay #imp-picker-cancel { background: #f2f2f2 !important; color: #111 !important; border: 1px solid #d4d4d4 !important; }
+            #imp-picker-overlay #imp-picker-cancel:hover,
+            #imp-picker-overlay #imp-picker-cancel:active { background: #e9e9e9 !important; color: #111 !important; border-color: #c8c8c8 !important; box-shadow: none !important; }
+            #imp-picker-overlay #imp-picker-confirm { background: #111 !important; color: #fff !important; border: 1px solid #111 !important; }
+            #imp-picker-overlay #imp-picker-confirm:hover,
+            #imp-picker-overlay #imp-picker-confirm:active { background: #222 !important; color: #fff !important; border-color: #222 !important; box-shadow: none !important; }
+        </style>
+        <div class="modal-window" style="width:380px;max-width:92%;max-height:84vh;display:flex;flex-direction:column;background:#fff;color:#111;padding:22px 20px 18px;border-radius:18px;border:1px solid #e6e6e6;box-shadow:0 12px 32px rgba(0,0,0,0.14);box-sizing:border-box;">
+            <h3 style="margin:0 0 16px 0;font-size:calc(18px * var(--app-font-scale, 1));font-weight:500;color:#111;text-align:center;letter-spacing:0.02em;">选择要导入的内容</h3>
             <div id="imp-picker-list" style="flex:1;min-height:0;overflow:auto;">
                 ${items.map(it => `
-                <label style="display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:10px;background:#f7f7fa;margin-bottom:6px;${it.detected ? 'cursor:pointer;' : 'opacity:0.45;'}">
-                    <input type="checkbox" data-imp-key="${it.key}" ${it.detected ? 'checked' : 'disabled'} style="width:17px;height:17px;flex:none;accent-color:var(--primary-color,#07c160);">
-                    <span style="font-size:calc(18px * var(--app-font-scale, 1));flex:none;">${it.icon}</span>
-                    <span style="flex:1;font-size:calc(14px * var(--app-font-scale, 1));color:var(--text-primary,#1a1a1a);">${it.name}</span>
-                    <span style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;flex:none;">${it.detected ? (it.count + ' ' + it.unit) : '备份中没有'}</span>
+                <label style="display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;background:#fff;border:1px solid #e8e8e8;margin-bottom:8px;${it.detected ? 'cursor:pointer;' : 'opacity:0.38;cursor:default;'}">
+                    <input type="checkbox" data-imp-key="${it.key}" ${it.detected ? 'checked' : 'disabled'} style="width:17px;height:17px;flex:none;accent-color:#111;">
+                    <span class="imp-emoji-icon" style="font-size:calc(18px * var(--app-font-scale, 1));flex:none;filter:grayscale(1);opacity:0.72;">${it.icon}</span>
+                    <span class="imp-name" style="flex:1;font-size:calc(14px * var(--app-font-scale, 1));font-weight:400;color:#111;">${it.name}</span>
+                    <span class="imp-count" style="font-size:calc(12px * var(--app-font-scale, 1));font-weight:400;color:#888;flex:none;">${it.detected ? (it.count + ' ' + it.unit) : '备份中没有'}</span>
                 </label>`).join('')}
             </div>
-            <div style="display:flex;gap:10px;margin-top:14px;">
-                <button type="button" id="imp-picker-cancel" class="btn btn-secondary" style="flex:1;padding:10px;border-radius:12px;">取消</button>
-                <button type="button" id="imp-picker-confirm" class="btn btn-primary" style="flex:1;padding:10px;border-radius:12px;${anyDetected ? '' : 'opacity:0.5;pointer-events:none;'}">开始导入</button>
+            <div style="display:flex;align-items:stretch;gap:10px;margin-top:16px;">
+                <button type="button" id="imp-picker-cancel" class="imp-picker-btn">取消</button>
+                <button type="button" id="imp-picker-confirm" class="imp-picker-btn" style="${anyDetected ? '' : 'opacity:0.35;pointer-events:none;'}">开始导入</button>
             </div>
         </div>`;
         document.body.appendChild(overlay);

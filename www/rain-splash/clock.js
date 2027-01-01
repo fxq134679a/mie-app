@@ -1,4 +1,4 @@
-// 雨滴开屏的锁屏时钟：沿用「美化 → 开屏动画 → 锁屏时钟」的开关与颜色
+// 雨滴开屏的锁屏时钟：使用独立于涟漪开屏的「雨滴玻璃时钟」开关与颜色
 // 样式为 iOS 锁屏普通文字时钟（实心 SF Pro 粗体，无液态玻璃/折射/高光）
 (function () {
   'use strict';
@@ -7,15 +7,15 @@
   var cfg = {};
   try { cfg = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}') || {}; } catch (e) { }
 
-  if (!cfg || cfg.clockOn !== true) return;
+  if (!cfg || cfg.rainClockOn !== true) return;
 
   var clockEl = document.getElementById('rain-clock');
   var dateEl = document.getElementById('rain-clock-date');
   var timeEl = document.getElementById('rain-clock-time');
   if (!clockEl || !dateEl || !timeEl) return;
 
-  var clockHex = typeof cfg.clockColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(cfg.clockColor.trim())
-    ? cfg.clockColor.trim().toUpperCase() : '';
+  var clockHex = typeof cfg.rainClockColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(cfg.rainClockColor.trim())
+    ? cfg.rainClockColor.trim().toUpperCase() : '';
   if (clockHex) {
     // 稍微透一点：实心色转 82% 不透明度
     timeEl.style.color = 'rgba(' +

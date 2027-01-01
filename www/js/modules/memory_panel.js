@@ -94,7 +94,7 @@
         const body = $('mem-panel-body');
         if (!body) return;
         panelEl.querySelectorAll('.mem-panel-tabs button').forEach(b => b.classList.toggle('is-on', b.dataset.tab === activeTab));
-        if (!chat) { body.innerHTML = '<div class="mem-empty">先打开一个角色的总结页</div>'; return; }
+        if (!chat) { body.innerHTML = '<div class="mem-empty">先打开一个角色或群聊的总结页</div>'; return; }
         if (!core()) { body.innerHTML = '<div class="mem-empty">记忆模块还没加载好</div>'; return; }
         if (activeTab === 'facts') body.innerHTML = renderFacts(chat);
         else if (activeTab === 'self') body.innerHTML = renderSelf(chat);
@@ -444,17 +444,18 @@
         const ac = core0.autoSumCfg(chat);
         const ad = core0.autoSumDue(chat);
         const acState = ac.on
-            ? (ad.due ? '到点了，下次检查就自动写' : (ac.kind === 'count' ? ('还差 ' + Math.max(0, ac.every - ad.pending) + ' 条') : (ad.waitMs > 0 ? ('还有 ' + Math.ceil(ad.waitMs / 3600000) + ' 小时到点') : '时间到了，等新消息')))
+            ? (ad.due ? '到点了，下次检查就自动写' : (ac.kind === 'count' ? ('还差 ' + Math.max(0, ac.every - ad.pending) + ' 条') : (ac.kind === 'round' ? ('还差 ' + Math.max(0, ac.every - (ad.rounds || 0)) + ' 轮') : (ad.waitMs > 0 ? ('还有 ' + Math.ceil(ad.waitMs / 3600000) + ' 小时到点') : '时间到了，等新消息'))))
             : '自动总结关着';
-        let html = `<div class="mem-note-sub">自动总结：新消息攒够就自动写一篇总结（走「生成总结」同一套；只在打开这个角色的页面时检查）</div>
+        let html = `<div class="mem-note-sub">自动总结：新消息攒够就自动写一篇总结（走「生成总结」同一套；只在打开当前角色/群聊的页面时检查）</div>
         <div class="mem-row-actions">
             <label class="mem-switch"><input type="checkbox" id="mem-autosum-on" data-act="autosum-on" ${ac.on ? 'checked' : ''}><span></span>自动总结</label>
             <select class="mem-num-input" data-act="autosum-kind" style="flex:0 0 96px">
                 <option value="count" ${ac.kind === 'count' ? 'selected' : ''}>按条数</option>
+                <option value="round" ${ac.kind === 'round' ? 'selected' : ''}>按轮</option>
                 <option value="day" ${ac.kind === 'day' ? 'selected' : ''}>每天</option>
                 <option value="h12" ${ac.kind === 'h12' ? 'selected' : ''}>每 12 小时</option>
             </select>
-            ${ac.kind === 'count' ? `<span class="mem-switch">满 <input class="mem-num-input" id="mem-autosum-every" data-act="autosum-every" type="number" min="2" max="200" value="${ac.every}"> 条新消息</span>` : '<span class="mem-note-sub">新消息至少 2 条才写</span>'}
+            ${ac.kind === 'count' ? `<span class="mem-switch">满 <input class="mem-num-input" id="mem-autosum-every" data-act="autosum-every" type="number" min="2" max="200" value="${ac.every}"> 条新消息</span>` : (ac.kind === 'round' ? `<span class="mem-switch">每 <input class="mem-num-input" id="mem-autosum-every" data-act="autosum-every" type="number" min="1" max="200" value="${ac.every}"> 轮</span>` : '<span class="mem-note-sub">新消息至少 2 条才写</span>')}
         </div>
         <div class="mem-note-sub">已总结到第 ${Math.max(0, ad.start - 1)} 条，${ad.pending ? ('还有 ' + ad.pending + ' 条新消息没总结') : '没有新消息'} · ${acState}</div>
         

@@ -5,7 +5,7 @@
     var CORE = window.CrabNurseryCore;
     if (!CORE) return;
 
-    var pageEl = null, confirmEl = null, floatLayer = null;
+    var pageEl = null, confirmEl = null, floatLayer = null, hintEl = null;
     var currentChatId = null, currentPet = null;
     var pageTimer = null, globalTimer = null, chatTimer = null;
     var bubbleMoment = '', bubbleTimer = null;
@@ -386,14 +386,16 @@
             '<div id="pn-mention-suggest" class="pn-mention-suggest" role="listbox" aria-label="艾特小螃蟹">' +
             '  <button type="button" class="pn-mention-item"><img class="pn-mention-av" alt=""><span class="pn-mention-name"></span></button>' +
             '</div>' +
+            '<button type="button" id="pn-chat-hint" class="pn-chat-hint" aria-label="打开养崽" hidden><img class="pn-chat-hint-av" alt=""><span class="pn-chat-hint-txt"></span></button>' +
             '<div id="pn-float-layer"></div>';
         while (styleHost.firstChild) document.body.appendChild(styleHost.firstChild);
         pageEl = $('crab-nursery-page');
         confirmEl = $('pn-confirm-modal');
         floatLayer = $('pn-float-layer');
+        hintEl = $('pn-chat-hint');
         bindEvents();
         initMentionSuggest();
-        window.addEventListener('resize', function () { syncFloatLayer(); positionMentionBox(); });
+        window.addEventListener('resize', function () { syncFloatLayer(); positionMentionBox(); syncChatHint(); });
     }
 
     function bindEvents() {
@@ -430,8 +432,12 @@
         $('pn-name-input').addEventListener('change', function () {
             if (!currentPet) return;
             var v = this.value.trim();
-            if (v) { CORE.rename(currentPet, v); renderHeader(); renderHero(); }
+            if (v) { CORE.rename(currentPet, v); renderHeader(); renderHero(); syncChatHint(); }
             else this.value = currentPet.name || '';
+        });
+        $('pn-chat-hint').addEventListener('click', function () {
+            var cid = this.getAttribute('data-chat-id');
+            if (cid) open(cid, 'private');
         });
         $('pn-name-input').addEventListener('blur', function () { this.dispatchEvent(new Event('change')); });
         $('pn-album-link').addEventListener('click', function () { closeSettings(); openAlbum(); });
@@ -1023,6 +1029,90 @@
             return String(window.currentChatId);
         } catch (e) { return ''; }
     }
+    // 当前真正打开的角色私聊（PHONE / 微信 C / Claude A 三种模式），用于放养崽状态小提示
+    function activeNurseryChat() {
+        try {
+            var b = document.body;
+            var cApp = document.getElementById('c-app');
+            if (b.classList.contains('c-mode') && cApp && cApp.classList.contains('on')) {
+                if (!window.CMode || typeof window.CMode.isViewingChat !== 'function') return null;
+                var cid = window.CMode.currentChatId || window.currentChatId;
+                if (cid && window.currentChatType === 'private' && window.CMode.isViewingChat(cid)) return { id: String(cid), mode: 'c' };
+                return null;
+            }
+            var aApp = document.getElementById('a-app');
+            if (b.classList.contains('a-mode') && aApp && aApp.classList.contains('on')) {
+                if (b.classList.contains('a-chat-on') && window.currentChatType === 'private' && window.currentChatId) return { id: String(window.currentChatId), mode: 'a' };
+                return null;
+            }
+            var room = document.getElementById('chat-room-screen');
+            if (phoneModeNow() && room && room.classList.contains('active') && !room.classList.contains('multi-select-active') && window.currentChatType === 'private' && window.currentChatId) {
+                return { id: String(window.currentChatId), mode: 'b' };
+            }
+        } catch (e) { }
+        return null;
+    }
+    function placeChatHint(mode) {
+        if (!hintEl) return;
+        if (mode === 'a') {
+            var aApp = document.getElementById('a-app');
+            if (aApp) {
+                if (hintEl.parentNode !== aApp) aApp.appendChild(hintEl);
+                aApp.classList.add('pn-chat-hint-on');
+            }
+            return;
+        }
+        var oldA = document.getElementById('a-app');
+        if (oldA) oldA.classList.remove('pn-chat-hint-on');
+        if (mode === 'c') {
+            var cv = document.getElementById('c-cv');
+            var list = document.getElementById('c-list');
+            if (cv && list && list.parentNode === cv) cv.insertBefore(hintEl, list);
+            else if (cv) cv.appendChild(hintEl);
+            return;
+        }
+        var content = document.querySelector('#chat-room-screen .content');
+        var area = document.getElementById('message-area');
+        if (content && area && area.parentNode === content) content.insertBefore(hintEl, area);
+        else if (content) content.insertBefore(hintEl, content.firstChild);
+    }
+    function hideChatHint() {
+        if (!hintEl) return;
+        if (!hintEl.hidden) hintEl.hidden = true;
+        if (hintEl.style.display !== 'none') hintEl.style.display = 'none';
+        var aApp = document.getElementById('a-app');
+        if (aApp && aApp.classList.contains('pn-chat-hint-on')) aApp.classList.remove('pn-chat-hint-on');
+    }
+    function syncChatHint() {
+        if (!hintEl) hintEl = $('pn-chat-hint');
+        if (!hintEl || !CORE) return;
+        var ctx = activeNurseryChat();
+        if (ctx && ctx.mode === 'c') {
+            var cv = document.getElementById('c-cv');
+            if (cv && cv.classList.contains('c-ms-on')) ctx = null;
+        }
+        var pet = ctx ? CORE.getPet(ctx.id) : null;
+        var now = Date.now();
+        var hint = pet ? CORE.chatHint(pet, now) : null;
+        if (!ctx || !pet || !hint) { hideChatHint(); return; }
+        placeChatHint(ctx.mode);
+        var img = hintEl.querySelector('.pn-chat-hint-av');
+        var txt = hintEl.querySelector('.pn-chat-hint-txt');
+        var art = petChatArt(pet, now);
+        if (img) {
+            if (art) {
+                if (img.getAttribute('src') !== art) img.setAttribute('src', art);
+                img.hidden = false;
+            } else img.hidden = true;
+        }
+        if (txt) txt.textContent = hint.text;
+        if (hintEl.getAttribute('data-chat-id') !== ctx.id) hintEl.setAttribute('data-chat-id', ctx.id);
+        if (hintEl.getAttribute('data-kind') !== hint.key) hintEl.setAttribute('data-kind', hint.key);
+        var cls = 'pn-chat-hint tone-' + (hint.tone || 'calm');
+        if (hintEl.className !== cls) hintEl.className = cls;
+        if (hintEl.hidden) hintEl.hidden = false;
+        if (hintEl.style.display) hintEl.style.display = '';
+    }
     function syncFloatLayer() {
         if (!floatLayer) buildDOM();
         if (!floatLayer) return;
@@ -1073,6 +1163,7 @@
         });
         var show = phoneModeNow() && pets.length > 0;
         floatLayer.classList.toggle('pn-show', show);
+        syncChatHint();
         // 标记当前页面的崽不在页面打开时也隐藏由 CSS 控制
     }
     function bindFloatDrag(node, chatId) {
@@ -1184,9 +1275,13 @@
         save();
         var viewingC = false;
         try { viewingC = !!(window.CMode && typeof window.CMode.isViewingChat === 'function' && window.CMode.isViewingChat(char.id) === true); } catch (e) { }
+        var viewingA = false;
+        try { viewingA = !!(window.AMode && typeof window.AMode.isViewingChat === 'function' && window.AMode.isViewingChat(char.id) === true); } catch (e) { }
         var viewingPhone = petChatIsViewingPhone(char.id);
         if (viewingC) {
             try { window.CMode.refreshChat(); } catch (e) { }
+        } else if (viewingA) {
+            try { window.AMode.refreshChat(); } catch (e) { }
         } else if (viewingPhone) {
             var area = document.getElementById('message-area');
             if (area && typeof createMessageBubbleElement === 'function') {
@@ -1568,11 +1663,13 @@
     chatTimer = setInterval(function () {
         if (document.hidden) return;
         tickPetChatSpeak(Date.now());
+        syncChatHint();
     }, 1500);
     document.addEventListener('visibilitychange', function () {
         if (!document.hidden) {
             tickFloats();
             tickPetChatSpeak(Date.now());
+            syncChatHint();
             if (pageEl && pageEl.classList.contains('open') && currentPet) tickActive();
         }
     });
@@ -1583,6 +1680,7 @@
         openForChat: function (chatId) { open(chatId, 'private'); },
         hasPet: function (chatId) { return !!CORE.getPet(chatId); },
         syncFloat: syncFloatLayer,
+        syncChatHint: syncChatHint,
         _debug: {
             currentPet: function () { return currentPet; },
             confirm: confirmCreate,

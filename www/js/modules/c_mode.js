@@ -2109,7 +2109,7 @@
             me: {
                 nickname: (firstChar && firstChar.myName) ? firstChar.myName : 'user',
                 persona: firstChar ? firstChar.myPersona : '',
-                avatar: firstChar ? firstChar.myAvatar : 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg'
+                avatar: (firstChar && firstChar.myAvatar) || (typeof window.defaultCharAvatar === 'function' ? window.defaultCharAvatar() : '')
             },
             members: chosen.map(char => ({
                 id: `member_${char.id}`,
@@ -2359,7 +2359,7 @@
                     myName: myName || 'user',
                     myRemarkName: '',
                     myPersona: '',
-                    myAvatar: 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg',
+                    myAvatar: (typeof window.defaultCharAvatar === 'function' ? window.defaultCharAvatar() : ''),
                     theme: 'white_pink',
                     maxMemory: 100,
                     chatBg: '',
@@ -3598,7 +3598,7 @@
         const list = db.myStickers || [];
         if (cat === 'recent') return list.slice().sort((a, b) => (b.lastUsedTime || 0) - (a.lastUsedTime || 0)).slice(0, 20);
         if (cat === 'fav') return list.filter(s => s.fav);
-        return list.filter(s => s.group === cat);
+        return list.filter(s => stickerGroupsOf(s).includes(cat));
     }
     function wxFavNames() { return Array.isArray(db.cWxFavEmojis) ? db.cWxFavEmojis : []; }
     function toggleWxFav(name) {
@@ -3652,10 +3652,11 @@
         }
     }
     function emPackGridHtml(items) {
-        return '<div class="c-em-packgrid">' + items.map((s, i) =>
+        const showDesc = db.cStickerShowDesc !== false;
+        return '<div class="c-em-packgrid' + (showDesc ? '' : ' c-em-packgrid-nodesc') + '">' + items.map((s, i) =>
             '<button class="c-em-packcell" data-i="' + i + '">' +
             '<img src="' + esc(s.data || s.url || '') + '" alt="" draggable="false">' +
-            '<span>' + esc(s.name || '') + '</span></button>'
+            (showDesc ? '<span>' + esc(s.name || '') + '</span>' : '') + '</button>'
         ).join('') + '</div>';
     }
     function bindEmPackCells(body, items) {
@@ -3673,7 +3674,7 @@
         if (!cats || !body) return;
         const list = db.myStickers || [];
         const groups = [];
-        list.forEach(s => { const g = s.group || ''; if (g && groups.indexOf(g) < 0) groups.push(g); });
+        list.forEach(s => stickerGroupsOf(s).forEach(g => { if (g && groups.indexOf(g) < 0) groups.push(g); }));
         const wx = (window.WxEmoji && window.WxEmoji.count()) ? window.WxEmoji : null;
         const valid = emCat === 'search' || emCat === 'fav' || (emCat === 'wx' && wx) || (groups.indexOf(emCat) >= 0);
         if (!emCat || !valid) emCat = wx ? 'wx' : (groups[0] || 'fav');
@@ -3684,7 +3685,7 @@
         if (wx) ch += chip('wx', IC.smile, 'ic');
         ch += chip('fav', EM_IC_HEART, 'ic');
         groups.forEach(g => {
-            const first = list.filter(s => (s.group || '') === g)[0];
+            const first = list.filter(s => stickerGroupsOf(s).includes(g))[0];
             ch += chip(g, first ? '<img src="' + esc(first.data || first.url || '') + '" alt="">' : '📁', 'group');
         });
         cats.innerHTML = ch;
@@ -3704,7 +3705,7 @@
         buildEmPackBody(body, emCat, list);
     }
     function buildEmPackBody(body, group, list) {
-        const items = list.filter(s => (s.group || '') === group);
+        const items = list.filter(s => stickerGroupsOf(s).includes(group));
         let html = '<div class="c-em-packhead"><span class="c-em-packname">' + esc(group || '') + '</span></div>';
         if (!items.length) html += '<div class="c-em-empty">这个表情包里还没有表情</div>';
         else html += emPackGridHtml(items);
@@ -3748,7 +3749,7 @@
             const q = emSearchQ.trim().toLowerCase();
             if (!q) { res.innerHTML = ''; return; }
             const list = db.myStickers || [];
-            const stk = list.filter(s => String(s.name || '').toLowerCase().includes(q) || String(s.group || '').toLowerCase().includes(q));
+            const stk = list.filter(s => String(s.name || '').toLowerCase().includes(q) || stickerGroupsOf(s).join(' ').toLowerCase().includes(q));
             let html = '';
             if (wx) {
                 const idx = [];
@@ -4496,7 +4497,7 @@
 
         // 表情包分组
         let stkGroups = [];
-        try { stkGroups = [...new Set((db.myStickers || []).map(s => s.group || '未分类'))].filter(Boolean); } catch (e) { stkGroups = []; }
+        try { stkGroups = [...new Set((db.myStickers || []).reduce((all, s) => all.concat(stickerGroupsOf(s)), []))]; } catch (e) { stkGroups = []; }
         const picked = String(g.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
         dispHtml += '<div class="c-gs-block"><div class="c-gs-blockhd"><span class="c-gs-lb">可用表情包分组</span></div>';
         if (stkGroups.length) {
@@ -4504,6 +4505,22 @@
                 '<button type="button" class="c-gs-chip' + (picked.includes(gr) ? ' on' : '') + '" data-act="cgs-sticker" data-g="' + esc(gr) + '">' + esc(gr) + '</button>').join('') + '</div>';
         } else {
             dispHtml += '<span class="c-gs-muted">暂无表情包分组</span>';
+        }
+        dispHtml += '</div>';
+
+        // 颜文字分类
+        let kaoGroups = [];
+        try {
+            if (window.ChatKaomoji && typeof window.ChatKaomoji.getAllCategories === 'function') kaoGroups = window.ChatKaomoji.getAllCategories();
+            else kaoGroups = [...new Set((db.kaomojiData || []).filter(c => c && !c.hidden).map(c => c.name).filter(Boolean))];
+        } catch (e) { kaoGroups = []; }
+        const pickedKao = String(g.kaomojiGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+        dispHtml += '<div class="c-gs-block"><div class="c-gs-blockhd"><span class="c-gs-lb">可用颜文字分类</span></div>';
+        if (kaoGroups.length) {
+            dispHtml += '<div class="c-gs-chips">' + kaoGroups.map(gr =>
+                '<button type="button" class="c-gs-chip' + (pickedKao.includes(gr) ? ' on' : '') + '" data-act="cgs-kaomoji" data-g="' + esc(gr) + '">' + esc(gr) + '</button>').join('') + '</div>';
+        } else {
+            dispHtml += '<span class="c-gs-muted">暂无颜文字分类</span>';
         }
         dispHtml += '</div></div>';
 
@@ -4637,6 +4654,17 @@
         const i = list.indexOf(gr);
         if (i >= 0) list.splice(i, 1); else list.push(gr);
         g.stickerGroups = list.join(',');
+        el.classList.toggle('on', list.includes(gr));
+        cgsSave();
+    }
+    function cgsToggleKaomoji(el) {
+        const g = cgsGroup(); if (!g) return;
+        const gr = el.dataset.g || '';
+        if (!gr) return;
+        const list = String(g.kaomojiGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+        const i = list.indexOf(gr);
+        if (i >= 0) list.splice(i, 1); else list.push(gr);
+        g.kaomojiGroups = list.join(',');
         el.classList.toggle('on', list.includes(gr));
         cgsSave();
     }
@@ -5572,6 +5600,7 @@
 
     function cRoleDataHtml(chat) {
         const stkCount = String(chat.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean).length;
+        const kaoCount = String(chat.kaomojiGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean).length;
         const wbBound = (chat.worldBookIds || []).filter(id => {
             const b = (db.worldBooks || []).find(x => x && x.type === 'entry' && x.id === id);
             return !!b;
@@ -5607,6 +5636,7 @@
             '</div>' +
             '<div class="c-gs-grp">' +
                 crsLinkRow('表情包', stkCount ? ('已选 ' + stkCount + ' 组') : '未选择', 'rsd-stickers') +
+                crsLinkRow('颜文字', kaoCount ? ('已选 ' + kaoCount + ' 个分类') : '未选择', 'rsd-kaomoji') +
                 crsLinkRow('关联世界书', wbBound ? ('已关联 ' + wbBound + ' 条') : '未关联', 'rsd-wb') +
                 crsLinkRow('人设预设', personaCount ? (personaCount + ' 个') : '暂无', 'rsd-persona') +
             '</div>' +
@@ -5687,7 +5717,7 @@
         let all = [];
         try {
             if (typeof getAllStickerGroups === 'function') all = getAllStickerGroups();
-            else all = [...new Set((db.myStickers || []).map(s => s.group || '未分类'))].filter(Boolean);
+            else all = [...new Set((db.myStickers || []).reduce((arr, s) => arr.concat(stickerGroupsOf(s)), []))];
         } catch (e) { all = []; }
         const picked = new Set(String(chat.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean));
         const html = '<div class="c-gs-editwrap">' + (all.length
@@ -5711,6 +5741,48 @@
                 }
                 openCRoleDataPage();
                 cToast('表情包分组已更新');
+            }
+        });
+    }
+
+    function openCRoleKaomojiPicker() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        let all = [];
+        try {
+            if (window.ChatKaomoji && typeof window.ChatKaomoji.getAllCategories === 'function') all = window.ChatKaomoji.getAllCategories();
+            else all = [...new Set((db.kaomojiData || []).filter(c => c && !c.hidden).map(c => c.name).filter(Boolean))];
+        } catch (e) { all = []; }
+        const picked = new Set(String(chat.kaomojiGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean));
+        const previewOf = (name) => {
+            try {
+                if (window.ChatKaomoji && typeof window.ChatKaomoji.getCategoryPreview === 'function') {
+                    return window.ChatKaomoji.getCategoryPreview(name, 3).join('  ');
+                }
+            } catch (e) { /* ignore */ }
+            return '';
+        };
+        const html = '<div class="c-gs-editwrap">' + (all.length
+            ? '<div class="c-gs-wbwrap">' + all.map(g =>
+                '<button type="button" class="c-gs-wbrow kao' + (picked.has(g) ? ' on' : '') + '" data-group="' + esc(g) + '">' +
+                '<span class="c-gs-wbnm">' + esc(g) + '</span><span class="c-gs-wbprev">' + esc(previewOf(g)) + '</span><span class="c-gs-check"></span></button>').join('') + '</div>'
+            : '<div class="c-none">暂无颜文字分类</div>') + '</div>';
+        openCPage({
+            title: '颜文字', back: true, chatDetail: true, roleData: true, okText: '完成',
+            html,
+            onBack: () => openCRoleDataPage(),
+            onOpen: body => {
+                body.querySelectorAll('.c-gs-wbrow').forEach(row => row.addEventListener('click', () => row.classList.toggle('on')));
+            },
+            onOk: body => {
+                const ids = [...body.querySelectorAll('.c-gs-wbrow.on')].map(r => r.dataset.group);
+                const cc = chatOf(currentChatId, currentChatType);
+                if (cc) {
+                    cc.kaomojiGroups = ids.join(',');
+                    try { saveData().catch(() => { }); } catch (e) { /* ignore */ }
+                }
+                openCRoleDataPage();
+                cToast('颜文字分类已更新');
             }
         });
     }
@@ -7935,6 +8007,7 @@
             if (hv) hv.classList.toggle('on', p === 'home');
             closeSheets();
             updateOverlay();
+            try { if (window.CrabNursery && typeof window.CrabNursery.syncChatHint === 'function') window.CrabNursery.syncChatHint(); } catch (e) { /* ignore */ }
             return;
         }
         if (cRouteTimer) { clearTimeout(cRouteTimer); cRouteTimer = 0; }
@@ -7974,6 +8047,7 @@
         }
         closeSheets();
         updateOverlay();
+        try { if (window.CrabNursery && typeof window.CrabNursery.syncChatHint === 'function') window.CrabNursery.syncChatHint(); } catch (e) { /* ignore */ }
     }
 
     function openCHome() {
@@ -8174,6 +8248,7 @@
             else if (act === 'cgs-css') openCGCssPage();
             else if (act === 'cgs-wb') openCGWorldBooks();
             else if (act === 'cgs-sticker') cgsToggleSticker(el);
+        else if (act === 'cgs-kaomoji') cgsToggleKaomoji(el);
             else if (act === 'cgs-model-fetch') cgsModelFetch(el);
             else if (act === 'cgs-clear') cgsClearHistory();
             else if (act === 'cdp-msg') cdpBackToChat();
@@ -8190,6 +8265,7 @@
             else if (act === 'rs-remark') openCRemarkEditor();
             else if (act === 'rsd-av') pickCRoleAvatar(el.dataset.k);
             else if (act === 'rsd-stickers') openCRoleStickerPicker();
+        else if (act === 'rsd-kaomoji') openCRoleKaomojiPicker();
             else if (act === 'rsd-wb') openCRoleWorldBooks();
             else if (act === 'rsd-persona') openCRolePersonaPresets();
             else if (act === 'rset-toggle') rsToggleField(el);
@@ -8357,6 +8433,7 @@
         try { applyCRoleBubbleFont(chat); } catch (e) { /* ignore */ }
         cOpenScroll = true;       // 进聊天先落到底部最新消息
         scheduleSync(true);
+        try { if (window.CrabNursery && typeof window.CrabNursery.syncChatHint === 'function') window.CrabNursery.syncChatHint(); } catch (e) { /* ignore */ }
     }
 
     // ==================== 渲染（purr 的 bubble + render：整列表重建 + 保底滚动） ====================
@@ -8936,7 +9013,12 @@
         }
         showTyping();
         try {
-            getAiReply(currentChatId, currentChatType, false);
+            const _relGid = currentChatId;
+            const _relIsGroup = currentChatType === 'group';
+            const _replyPromise = getAiReply(currentChatId, currentChatType, false);
+            if (_relIsGroup && typeof window.noteGroupReplyTriggerClick === 'function') {
+                window.noteGroupReplyTriggerClick(_relGid, _replyPromise);
+            }
         } catch (e) {
             console.error('[CMode] trigger failed:', e);
             hideTyping();
@@ -9134,6 +9216,7 @@
         get cTheme() { return cTheme(); },
         setCTheme,
         get currentChatId() { return currentChatId; },
+        refreshStickerPanel() { if (sheetCur === 'em') buildEmSheet(); },
         // null = C 界面没开，未读归 B 管；true/false = 用户此刻是否正盯着这个对话
         isViewingChat(id) {
             if (!isEnabled()) return null;

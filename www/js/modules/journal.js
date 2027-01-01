@@ -9,12 +9,127 @@ let jrSearchChatId = null;
 
 /* ---- 数据分家：总结（memoryJournals）和日记（roleDiaries）是两个独立功能 ----
    · 总结：客观总结聊天内容，每轮生成、会被角色读取注入上下文 → chat.memoryJournals
-   · 日记：角色以自己的口吻写给用户看的，不进入 AI 上下文 → chat.roleDiaries
+   · 日记：角色以自己的口吻写给自己的私人日记，不进入 AI 上下文 → chat.roleDiaries
    书架/月份视图/日记 App 一律走 roleDiaries；总结列表页走 memoryJournals。 */
 function odDiaryStore(chat) {
     if (!chat) return [];
     if (!Array.isArray(chat.roleDiaries)) chat.roleDiaries = [];
     return chat.roleDiaries;
+}
+
+/* ---- 日记手绘小表情（铅笔涂鸦小图标）：只有角色开了开关才在写日记时使用 ----
+   正文里存 {{生气}} / {{黑线}} / {{困}} / {{感叹号}} / {{问号}}，
+   阅读时替换成手绘小图标。 */
+const OD_DIARY_EMOTE_ICONS = {
+    '生气': {
+        tone: 'anger', tilt: '-4.2deg',
+        body: `<path class="lobe" d="M38.2 10.8 C37.4 15.8 37.4 20.4 41.2 22.8 C44.4 24.8 48.4 23.6 52.4 23.2"/>
+               <path class="lobe" d="M8.6 16.2 C14.6 15.8 19.2 20.2 18.0 25.8 C16.8 31.2 12.8 33.4 8.2 37.4"/>
+               <path class="lobe" d="M56.8 38.2 C52.2 38.0 48.0 41.2 48.0 46.8 C48.0 49.2 48.2 51.2 47.8 52.6"/>
+               <path class="lobe" d="M15.0 51.2 C17.2 45.8 20.6 43.1 24.6 43.4 C28.8 43.7 31.8 46.8 33.6 53.0"/>`
+    },
+    '黑线': {
+        tone: 'default', tilt: '2.4deg',
+        body: `<path class="main" d="M12 11 C11 24 13 35 12 47"/>
+               <path class="main" d="M20 9 C21 26 19 40 20 53"/>
+               <path class="main" d="M28 12 C27 22 29 32 28 43"/>
+               <path class="main" d="M36 10 C35 27 37 39 36 51"/>
+               <path class="main" d="M44 13 C45 24 43 34 44 45"/>
+               <path class="main" d="M52 11 C51 20 53 29 52 39"/>`
+    },
+    '困': {
+        tone: 'default', tilt: '2.4deg',
+        body: `<path class="thin" d="M12.6 46.2 C14.6 45.9 16.8 46.1 18.9 45.8 C17.2 48.1 15.5 50.3 13.8 52.6 C15.8 52.4 17.8 52.7 19.8 52.4"/>
+               <path class="main" d="M22.4 31.1 C25.5 30.4 29.1 30.9 32.4 30.3 C29.9 33.5 27.2 36.5 24.5 39.8 C27.8 40.1 31.3 39.5 34.6 40.2"/>
+               <path class="thick" d="M35.2 8.6 C40.1 7.6 45.3 8.4 50.9 7.5 C46.5 13.1 41.7 18.8 37.2 24.4 C42.3 25 47.7 24.2 53 25"/>`
+    },
+    '感叹号': {
+        tone: 'default', tilt: '-3deg',
+        body: `<path class="mark" d="M32.8 6.2 C35.2 14.6 34.4 27.6 31.4 41.0 C30.6 43.0 28.2 43.0 27.4 41.0 C26.6 29.8 28.2 17.0 29.6 7.4 C30.1 5.4 32.0 5.2 32.8 6.2 Z"/>
+               <ellipse class="dot" cx="30.2" cy="49.2" rx="3.4" ry="3.8"/>`
+    },
+    '问号': {
+        tone: 'default', tilt: '3deg',
+        body: `<path class="bold" d="M16.4 18.0 C17.6 10.4 24.4 6.0 32.2 7.0 C40.4 8.0 45.6 13.8 44.2 20.8 C42.8 27.2 36.0 30.0 32.6 34.8 C31.4 36.8 30.8 39.0 30.6 41.4"/>
+               <circle class="dot" cx="30.0" cy="49.0" r="3.3"/>`
+    }
+};
+const OD_DIARY_EMOTE_RE = /\{\{\s*(生气|黑线|困|感叹号|问号)\s*\}\}/g;
+
+function odDiaryEmoteNameOfUnit(unit) {
+    const m = /^\{\{\s*(生气|黑线|困|感叹号|问号)\s*\}\}$/.exec(String(unit || ''));
+    return m ? m[1] : '';
+}
+
+function odEnsureDiaryEmoteDefs() {
+    if (document.getElementById('od-diary-emote-defs')) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'od-diary-emote-defs';
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;';
+    wrap.innerHTML = '<svg width="0" height="0" aria-hidden="true"><defs><filter id="odDiaryEmoteRough" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.74" numOctaves="2" seed="19" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>';
+    document.body.appendChild(wrap);
+}
+
+function odDiaryEmoteHtml(name) {
+    const ic = OD_DIARY_EMOTE_ICONS[name];
+    if (!ic) return '';
+    if (ic.kao) {
+        return `<span class="od-emote od-emote-kao od-emote-${ic.tone}" style="--od-emote-tilt:${ic.tilt}" role="img" aria-label="${name}">${odEscapeDiaryHtml(ic.kao)}</span>`;
+    }
+    const content = `<g filter="url(#odDiaryEmoteRough)" class="ghost">${ic.body}</g><g filter="url(#odDiaryEmoteRough)">${ic.body}</g>`;
+    return `<span class="od-emote od-emote-${ic.tone}" style="--od-emote-tilt:${ic.tilt}" role="img" aria-label="${name}"><svg viewBox="6 5 52 52" aria-hidden="true">${content}</svg></span>`;
+}
+function odEscapeDiaryHtml(text) {
+    return String(text == null ? '' : text)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/* 把日记正文安全地转成 HTML：普通文字转义，表情标记换成内联手绘图标或手绘颜文字 */
+function odRenderDiaryTextHTML(text) {
+    const raw = String(text == null ? '' : text);
+    if (!raw) return '';
+    const re = /\{\{\s*(生气|黑线|困|感叹号|问号)\s*\}\}/g;
+    let out = '', last = 0, m, found = false;
+    while ((m = re.exec(raw))) {
+        found = true;
+        if (m.index > last) out += odEscapeDiaryHtml(raw.slice(last, m.index));
+        out += odDiaryEmoteHtml(m[1]);
+        last = m.index + m[0].length;
+    }
+    if (!found) return odEscapeDiaryHtml(raw);
+    if (last < raw.length) out += odEscapeDiaryHtml(raw.slice(last));
+    odEnsureDiaryEmoteDefs();
+    return out;
+}
+
+/* 去掉表情标记后的纯文字（统计字数用） */
+function odDiaryPlainText(text) {
+    return String(text == null ? '' : text).replace(/\{\{\s*(?:生气|黑线|困|感叹号|问号)\s*\}\}/g, '');
+}
+
+/* 把正文拆成“单字 / 整个表情标记”的单位，分页时不会把一个表情从中间切断 */
+function odDiarySplitUnits(text) {
+    const raw = String(text == null ? '' : text);
+    const re = /\{\{\s*(生气|黑线|困|感叹号|问号)\s*\}\}/g;
+    const units = [];
+    let last = 0, m;
+    while ((m = re.exec(raw))) {
+        for (let i = last; i < m.index; i++) units.push(raw[i]);
+        units.push(m[0]);
+        last = m.index + m[0].length;
+    }
+    for (let i = last; i < raw.length; i++) units.push(raw[i]);
+    return units;
+}
+
+/* 卡片预览截断：表情算 1 个字符，不把 {{生气}} 截成半截 */
+function odDiarySlicePreview(text, max) {
+    const units = odDiarySplitUnits(text);
+    let out = '';
+    for (let i = 0; i < units.length && i < max; i++) out += units[i];
+    return out;
 }
 
 /* ---- 总结进度：已总结的条数 / 下一条该从哪开始 ----
@@ -142,6 +257,143 @@ function jdParseMetaBlock(text) {
     return { imp: imp, emo: emo, topics: topics, kw: kw, threads: threads, timeline: timeline, promises: promises, mood: mood };
 }
 
+/* ================= 总结选项（对齐糯叽叽：私聊 / 群聊共用） =================
+   存在 chat.summaryOptions 里，按角色 / 按群各自保存，互不影响。 */
+function journalSummaryOptions(chat) {
+    const s = (chat && chat.summaryOptions) || {};
+    const wc = parseInt(s.wordCount, 10);
+    return {
+        customInstructions: String(s.customInstructions || '').trim().slice(0, 500),
+        wordCount: (Number.isFinite(wc) && wc > 0) ? Math.min(2000, wc) : 0,
+        eventSplit: !!s.eventSplit,
+        useJailbreak: !!s.useJailbreak,
+        jailbreakIds: Array.isArray(s.jailbreakIds) ? s.jailbreakIds.map(String) : []
+    };
+}
+
+function journalJailbreakEntries() {
+    const out = [];
+    const books = (typeof db !== 'undefined' && db && Array.isArray(db.worldBooks)) ? db.worldBooks : [];
+    books.forEach(b => {
+        if (!b || b.type === 'folder') return;
+        const isJb = b.entryType === 'jailbreak' || b.wbType === 'jailbreak';
+        if (!isJb || b.disable === true || b.enabled === false) return;
+        const content = String(b.content || '').trim();
+        if (!content) return;
+        out.push({
+            id: String(b.id || ''),
+            name: String(b.name || '未命名破限'),
+            bookName: String(b.category || '未分类'),
+            content: content
+        });
+    });
+    return out;
+}
+
+function journalJailbreakText(options) {
+    if (!options || !options.useJailbreak) return '';
+    const ids = Array.isArray(options.jailbreakIds) ? options.jailbreakIds.map(String) : [];
+    if (!ids.length) return '';
+    const idSet = new Set(ids);
+    return journalJailbreakEntries().filter(e => e.id && idSet.has(e.id)).map(e => e.content).join('\n\n');
+}
+
+function journalSummaryOptionExtras(options) {
+    const o = options || {};
+    let out = '';
+    if (o.customInstructions) out += `【用户自定义总结要求】\n${o.customInstructions}\n\n`;
+    if (o.wordCount) out += `【字数要求】总结正文${o.eventSplit ? '每篇' : ''}控制在约 ${o.wordCount} 字左右。\n\n`;
+    return out;
+}
+
+function journalEventSplitBlock(options) {
+    if (!options || !options.eventSplit) return '';
+    const wordRule = options.wordCount ? `\n每篇总结的正文约 ${options.wordCount} 字。` : '';
+    return `【按事件切分输出（重要）】
+这段聊天里如果有多件可以分开的事，请拆成 1~5 篇独立的事件总结；如果只有一件事，就输出 1 篇。不要把几件不同的事硬混在同一篇里。
+只输出下面的 XML，不要输出其他任何文字：
+<events>
+<event>
+<title>事件标题（日期·核心事件）</title>
+<content>这件事的总结正文</content>
+<meta>{"imp":3,"emo":"平静","topics":["主题"],"keywords":["关键词"]}</meta>
+</event>
+</events>
+（每个 event 都要有 title、content、meta；meta 至少写 imp、emo、topics、keywords；事件按时间先后排列。）${wordRule}\n\n`;
+}
+
+function journalAppendBeforeLog(prompt, block) {
+    if (!block) return prompt;
+    const text = String(prompt || '');
+    const markers = ['聊天记录如下：', '待合并的日记内容如下：', '待整理的总结如下：'];
+    for (const marker of markers) {
+        const idx = text.indexOf(marker);
+        if (idx >= 0) return text.slice(0, idx) + block + text.slice(idx);
+    }
+    return text + '\n\n' + block;
+}
+
+function journalXmlTag(block, tag) {
+    const m = String(block || '').match(new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/' + tag + '>', 'i'));
+    return m ? m[1].trim() : '';
+}
+
+function journalParseSummaryEntries(raw, options) {
+    const text = String(raw || '');
+    const entries = [];
+    const cleanContent = b => String(b || '').replace(/<[^>]+>/g, '').trim();
+
+    // 1) 标准事件切分：<events><event>...</event></events>
+    const evBlocks = [];
+    const evRe = /<event(?:\s[^>]*)?>([\s\S]*?)<\/event>/gi;
+    let m;
+    while ((m = evRe.exec(text))) evBlocks.push(m[1]);
+    if (evBlocks.length) {
+        evBlocks.forEach((b, i) => {
+            const title = journalXmlTag(b, 'title') || `事件 ${i + 1}`;
+            const content = journalXmlTag(b, 'content') || cleanContent(b);
+            const meta = jdParseMetaBlock(b);
+            if (content) entries.push({ title, content, meta });
+        });
+        if (entries.length) return entries.slice(0, 5);
+    }
+
+    // 2) 模型偶尔不包 <event>，只连续输出多组 <title><content>
+    const titleMatches = [];
+    const tRe = /<title>([\s\S]*?)<\/title>/gi;
+    while ((m = tRe.exec(text))) titleMatches.push({ title: m[1].trim(), start: m.index, end: tRe.lastIndex });
+    if (titleMatches.length > 1) {
+        titleMatches.forEach((t, i) => {
+            const segEnd = (i + 1 < titleMatches.length) ? titleMatches[i + 1].start : text.length;
+            const seg = text.slice(t.end, segEnd);
+            const content = journalXmlTag(seg, 'content');
+            const meta = jdParseMetaBlock(seg);
+            if (content) entries.push({ title: t.title || `事件 ${i + 1}`, content, meta });
+        });
+        if (entries.length) return entries.slice(0, 5);
+    }
+
+    // 3) 单篇普通输出
+    const tm = text.match(/<title>([\s\S]*?)<\/title>/i);
+    const cm = text.match(/<content>([\s\S]*?)<\/content>/i);
+    return [{
+        title: tm ? tm[1].trim() : '无标题日记',
+        content: cm ? cm[1].trim() : '内容为空。',
+        meta: jdParseMetaBlock(text)
+    }];
+}
+
+if (typeof window !== 'undefined') {
+    window.JournalSummaryOptions = {
+        of: journalSummaryOptions,
+        jailbreakEntries: journalJailbreakEntries,
+        jailbreakText: journalJailbreakText,
+        extras: journalSummaryOptionExtras,
+        eventSplitBlock: journalEventSplitBlock,
+        parseEntries: journalParseSummaryEntries
+    };
+}
+
 async function jdSaveTags() {
     const chat = jdChatNow();
     const journal = jdJournalNow();
@@ -245,6 +497,13 @@ function setupMemoryJournalScreen() {
     const journalStyleRadios = document.querySelectorAll('input[name="journal-style-mode"]');
     const customStyleContainer = document.getElementById('journal-custom-style-container');
     const journalStyleWorldBookList = document.getElementById('journal-style-worldbook-list');
+    const journalStyleLabelDefault = document.getElementById('journal-style-label-default');
+    const journalStyleLabelSummary = document.getElementById('journal-style-label-summary');
+    const journalCustomInstructionsInput = document.getElementById('journal-custom-instructions');
+    const journalWordCountInput = document.getElementById('journal-word-count');
+    const journalEventSplitInput = document.getElementById('journal-event-split');
+    const journalUseJailbreakInput = document.getElementById('journal-use-jailbreak');
+    const journalJailbreakList = document.getElementById('journal-jailbreak-list');
     // 新增：多选管理相关元素
     const manageBtn = document.getElementById('journal-manage-btn');
     const cancelManageBtn = document.getElementById('journal-cancel-manage-btn');
@@ -415,7 +674,7 @@ function setupMemoryJournalScreen() {
             cancelManageBtn.style.display = 'none';
             multiSelectBar.style.display = 'none';
             generateNewJournalBtn.style.display = 'flex';
-            if (bindWorldBookBtn && currentChatType === 'private') bindWorldBookBtn.style.display = 'flex';
+            if (bindWorldBookBtn) bindWorldBookBtn.style.display = 'flex';
             if (journalFab) journalFab.style.display = 'block';
 
             cards.forEach(card => {
@@ -573,8 +832,75 @@ function setupMemoryJournalScreen() {
     }
 
 
+    function renderJournalStyleWorldBooks(selectedIds) {
+        const el = journalStyleWorldBookList;
+        if (!el) return;
+        const books = (db && db.worldBooks) || [];
+        if (typeof renderCategorizedWorldBookList === 'function') {
+            renderCategorizedWorldBookList(el, books, selectedIds || [], 'journal-style-wb-select');
+            return;
+        }
+        // worldbook.js 是懒加载的：没加载过时自己渲染一份，避免弹窗打不开
+        const entries = books.filter(b => b && b.type !== 'folder' && b.disable !== true && b.enabled !== false && b.content);
+        if (!entries.length) {
+            el.innerHTML = '<li style="color:#888;text-align:center;padding:12px;list-style:none;">暂无世界书条目</li>';
+            return;
+        }
+        const picked = new Set((selectedIds || []).map(String));
+        el.innerHTML = entries.map(b => `
+            <li style="list-style:none;margin:0;padding:0;">
+                <label style="display:flex;align-items:center;gap:8px;padding:6px 4px;cursor:pointer;font-size:calc(13px * var(--app-font-scale, 1));color:#222;">
+                    <input type="checkbox" class="item-checkbox" value="${jdEsc(b.id)}" ${picked.has(String(b.id)) ? 'checked' : ''}>
+                    <span>${jdEsc(b.name || '未命名')}${b.category ? `<span style="color:#999;"> · ${jdEsc(b.category)}</span>` : ''}</span>
+                </label>
+            </li>`).join('');
+    }
+
+    function renderJournalJailbreakOptions(selectedIds) {
+        if (!journalJailbreakList) return;
+        const entries = journalJailbreakEntries();
+        if (!entries.length) {
+            journalJailbreakList.innerHTML = '<div style="color:#999;font-size:calc(12px * var(--app-font-scale, 1));text-align:center;padding:4px 0;">还没有破限类世界书条目</div>';
+            return;
+        }
+        const picked = new Set((selectedIds || []).map(String));
+        journalJailbreakList.innerHTML = entries.map(e => `
+            <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:calc(12px * var(--app-font-scale, 1));line-height:1.45;color:#333;">
+                <input type="checkbox" class="journal-jb-cb" value="${jdEsc(e.id)}" ${picked.has(String(e.id)) ? 'checked' : ''} style="margin-top:2px;">
+                <span>${jdEsc(e.name)}<span style="color:#999;"> · ${jdEsc(e.bookName)}</span></span>
+            </label>`).join('');
+    }
+
+    function fillJournalSummaryModal(chat) {
+        const isGroup = currentChatType === 'group';
+        if (journalStyleLabelDefault) journalStyleLabelDefault.textContent = isGroup ? '默认风格（群聊客观摘要）' : '默认风格 (第一人称流水账)';
+        if (journalStyleLabelSummary) journalStyleLabelSummary.textContent = isGroup ? '摘要总结（按时间顺序客观记录）' : '摘要总结 (第三人称客观记录)';
+
+        const currentMode = (chat.journalStyleSettings && chat.journalStyleSettings.mode) || 'default';
+        const radio = document.querySelector(`input[name="journal-style-mode"][value="${currentMode}"]`);
+        if (radio) radio.checked = true;
+        if (customStyleContainer) customStyleContainer.style.display = (currentMode === 'custom') ? 'flex' : 'none';
+        renderJournalStyleWorldBooks((chat.journalStyleSettings && chat.journalStyleSettings.customWorldBookIds) || []);
+
+        const opt = journalSummaryOptions(chat);
+        if (journalCustomInstructionsInput) journalCustomInstructionsInput.value = opt.customInstructions;
+        if (journalWordCountInput) journalWordCountInput.value = opt.wordCount ? String(opt.wordCount) : '';
+        if (journalEventSplitInput) journalEventSplitInput.checked = opt.eventSplit;
+        if (journalUseJailbreakInput) journalUseJailbreakInput.checked = opt.useJailbreak;
+        if (journalJailbreakList) journalJailbreakList.style.display = opt.useJailbreak ? 'flex' : 'none';
+        renderJournalJailbreakOptions(opt.jailbreakIds);
+    }
+
+    if (journalUseJailbreakInput && journalJailbreakList) {
+        journalUseJailbreakInput.addEventListener('change', () => {
+            journalJailbreakList.style.display = journalUseJailbreakInput.checked ? 'flex' : 'none';
+        });
+    }
+
     bindWorldBookBtn.addEventListener('click', () => {
-        const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
+        const chat = (currentChatType === 'private')
+            ? db.characters.find(c => c.id === currentChatId)
+            : db.groups.find(g => g.id === currentChatId);
         if (!chat) return;
         if (currentChatType === 'private') {
             // 智能迁移
@@ -582,23 +908,19 @@ function setupMemoryJournalScreen() {
             if (migrationMsg) {
                 showToast(migrationMsg);
             }
-
-            // 设置 Radio 状态
-            const currentMode = chat.journalStyleSettings.mode || 'default';
-            const radio = document.querySelector(`input[name="journal-style-mode"][value="${currentMode}"]`);
-            if (radio) radio.checked = true;
-
-            // 显示/隐藏自定义列表
-            customStyleContainer.style.display = (currentMode === 'custom') ? 'flex' : 'none';
-
-            // 渲染世界书列表 (总是渲染，以便切换时可用)
-            renderCategorizedWorldBookList(journalStyleWorldBookList, db.worldBooks, chat.journalStyleSettings.customWorldBookIds || [], 'journal-style-wb-select');
-            
-            journalStyleModal.classList.add('visible');
-        } else {
-            showToast('群聊暂不支持自定义风格设置');
+        } else if (!chat.journalStyleSettings) {
+            chat.journalStyleSettings = { mode: 'default', customWorldBookIds: [] };
         }
+        fillJournalSummaryModal(chat);
+        journalStyleModal.classList.add('visible');
     });
+
+    const journalStyleCloseBtn = document.getElementById('journal-style-close-btn');
+    if (journalStyleCloseBtn && journalStyleModal) {
+        journalStyleCloseBtn.addEventListener('click', () => {
+            journalStyleModal.classList.remove('visible');
+        });
+    }
 
     // Radio 切换事件
     journalStyleRadios.forEach(radio => {
@@ -607,21 +929,36 @@ function setupMemoryJournalScreen() {
         });
     });
 
-    // 保存按钮点击事件
+    // 保存按钮点击事件（私聊 / 群聊共用同一套总结设置）
     saveJournalStyleBtn.addEventListener('click', async () => {
-        const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : null;
+        const chat = (currentChatType === 'private')
+            ? db.characters.find(c => c.id === currentChatId)
+            : db.groups.find(g => g.id === currentChatId);
         if (!chat) return;
 
-        const selectedMode = document.querySelector('input[name="journal-style-mode"]:checked').value;
+        const checkedMode = document.querySelector('input[name="journal-style-mode"]:checked');
+        const selectedMode = checkedMode ? checkedMode.value : 'default';
         const selectedIds = Array.from(journalStyleWorldBookList.querySelectorAll('.item-checkbox:checked')).map(input => input.value);
-
+        
         chat.journalStyleSettings = {
             mode: selectedMode,
             customWorldBookIds: selectedIds
         };
         
         // 同步更新旧字段以保持潜在的向后兼容性
-        chat.journalWorldBookIds = selectedIds;
+        if (currentChatType === 'private') chat.journalWorldBookIds = selectedIds;
+
+        const wcVal = journalWordCountInput ? parseInt(journalWordCountInput.value, 10) : 0;
+        const jbIds = journalJailbreakList
+            ? Array.from(journalJailbreakList.querySelectorAll('input[type="checkbox"]:checked')).map(el => String(el.value))
+            : [];
+        chat.summaryOptions = {
+            customInstructions: journalCustomInstructionsInput ? String(journalCustomInstructionsInput.value || '').trim().slice(0, 500) : '',
+            wordCount: (Number.isFinite(wcVal) && wcVal > 0) ? Math.min(2000, wcVal) : 0,
+            eventSplit: !!(journalEventSplitInput && journalEventSplitInput.checked),
+            useJailbreak: !!(journalUseJailbreakInput && journalUseJailbreakInput.checked),
+            jailbreakIds: jbIds
+        };
 
         await saveData();
         journalStyleModal.classList.remove('visible');
@@ -633,9 +970,28 @@ function setupMemoryJournalScreen() {
     const odSettingsBtn = document.getElementById('od-journal-settings-btn');
     const odAutoModal = document.getElementById('od-auto-journal-modal');
     const odAutoSwitch = document.getElementById('od-auto-switch');
+    const odAutoEmojiSwitch = document.getElementById('od-auto-emoji-switch');
     const odAutoFreqArea = document.getElementById('od-auto-freq-area');
     const odDaysGrid = document.getElementById('od-days-grid');
     const odAutoCloseBtn = document.getElementById('od-auto-close-btn');
+    const odWriteConfirmModal = document.getElementById('od-write-confirm-modal');
+    const odWriteConfirmCancel = document.getElementById('od-write-confirm-cancel');
+    const odWriteConfirmOk = document.getElementById('od-write-confirm-ok');
+    let odWriteConfirmResolve = null;
+    function odAskWriteDiaryConfirm() {
+        if (!odWriteConfirmModal) return Promise.resolve(confirm('确定让他写一篇日记吗？'));
+        return new Promise(resolve => {
+            if (odWriteConfirmResolve) odWriteConfirmResolve(false);
+            odWriteConfirmResolve = resolve;
+            odWriteConfirmModal.classList.add('visible');
+        });
+    }
+    function odResolveWriteDiaryConfirm(ok) {
+        if (odWriteConfirmModal) odWriteConfirmModal.classList.remove('visible');
+        const resolve = odWriteConfirmResolve;
+        odWriteConfirmResolve = null;
+        if (resolve) resolve(!!ok);
+    }
 
     // 日期格子 1~31 只建一次
     if (odDaysGrid && !odDaysGrid.childElementCount) {
@@ -660,35 +1016,48 @@ function setupMemoryJournalScreen() {
         const s = odAutoGet();
         if (!s) return;
         odAutoSwitch.checked = !!s.enabled;
+        const c = db.characters.find(x => x.id === odAutoCharId);
+        if (odAutoEmojiSwitch) odAutoEmojiSwitch.checked = !!(c && c.diaryEmojiEnabled);
         odAutoFreqArea.style.display = s.enabled ? 'block' : 'none';
         document.querySelectorAll('.od-freq-pill').forEach(p => p.classList.toggle('on', p.dataset.mode === s.mode));
         odDaysGrid.style.display = s.mode === 'custom' ? 'grid' : 'none';
         odDaysGrid.querySelectorAll('.od-day-chip').forEach(ch => ch.classList.toggle('on', (s.days || []).includes(+ch.dataset.day)));
     }
 
-    // 笔图标：让角色写一篇日记（按天取材：今天→最后聊天的那天→那天条数少就合并 2~3 天）
-    odPenBtn.addEventListener('click', async () => {
+    // 写日记 / 日记设置：聊天入口与主屏日记 App 顶栏共用
+    async function odWriteDiaryNow() {
         if (currentChatType !== 'private' || isGenerating) return;
         const chat = db.characters.find(c => c.id === currentChatId);
         if (!chat) return;
         const total = (chat.history || []).length;
         if (total < 2) { showToast('还没有足够的聊天记录，先和 TA 聊聊天吧'); return; }
-        if (!confirm('确定要让 TA 现在写一篇日记吗？')) return;
+        if (!(await odAskWriteDiaryConfirm())) return;
         await generateDiary();
-    });
-
-    // 设置图标：打开日记设置弹窗
-    odSettingsBtn.addEventListener('click', () => {
+        const ds = document.getElementById('diary-screen');
+        if (ds && ds.classList.contains('active') && window.DiaryApp) window.DiaryApp.render();
+    }
+    function odOpenDiarySettings() {
         if (currentChatType !== 'private') return;
         const chat = db.characters.find(c => c.id === currentChatId);
         if (!chat) return;
         odAutoCharId = chat.id;
         odAutoRender();
         odAutoModal.classList.add('visible');
+    }
+    [odPenBtn, document.getElementById('diary-pen-journal-btn')].forEach(btn => {
+        if (btn) btn.addEventListener('click', odWriteDiaryNow);
+    });
+    [odSettingsBtn, document.getElementById('diary-journal-settings-btn')].forEach(btn => {
+        if (btn) btn.addEventListener('click', odOpenDiarySettings);
     });
     odAutoCloseBtn.addEventListener('click', () => odAutoModal.classList.remove('visible'));
     odAutoModal.addEventListener('click', (e) => {
         if (e.target === odAutoModal) odAutoModal.classList.remove('visible');
+    });
+    if (odWriteConfirmCancel) odWriteConfirmCancel.addEventListener('click', () => odResolveWriteDiaryConfirm(false));
+    if (odWriteConfirmOk) odWriteConfirmOk.addEventListener('click', () => odResolveWriteDiaryConfirm(true));
+    if (odWriteConfirmModal) odWriteConfirmModal.addEventListener('click', (e) => {
+        if (e.target === odWriteConfirmModal) odResolveWriteDiaryConfirm(false);
     });
 
     odAutoSwitch.addEventListener('change', async () => {
@@ -697,6 +1066,12 @@ function setupMemoryJournalScreen() {
         s.enabled = odAutoSwitch.checked;
         await saveData();
         odAutoRender();
+    });
+    if (odAutoEmojiSwitch) odAutoEmojiSwitch.addEventListener('change', async () => {
+        const c = db.characters.find(x => x.id === odAutoCharId);
+        if (!c) return;
+        c.diaryEmojiEnabled = odAutoEmojiSwitch.checked;
+        await saveData();
     });
     document.querySelectorAll('.od-freq-pill').forEach(p => p.addEventListener('click', async () => {
         const s = odAutoGet();
@@ -1277,7 +1652,7 @@ function renderJournalList() {
         if (odActions0) odActions0.style.display = 'none';
         const switchBtn0 = document.getElementById('journal-switch-char-btn');
         if (switchBtn0) switchBtn0.style.display = 'none'; // 群聊总结就是本群的，不能切换
-        if (bindBtn) bindBtn.style.display = 'none';
+        if (bindBtn) bindBtn.style.display = '';
         const fabEl0 = document.getElementById('journal-fab');
         if (fabEl0) fabEl0.style.display = 'block'; // FAB 是总结操作（手动添加/多选/合并），总结页要放
         if (title) { title.style.display = ''; title.textContent = '智能总结'; }
@@ -1295,7 +1670,7 @@ function renderJournalList() {
     // 私聊分三路：
     // ① 从聊天功能栏「总结」进来 → 总结/日记卡片页（iOS 液态玻璃风），标题与右上角按钮齐全
     // ② 从聊天功能栏「日记」进来 → 这个角色的 Our Diaries 书架 + 右上角笔（写日记/设置）
-    // ③ 从日记 App 进来 → Our Diaries 书架（浅蓝灰底，右上角按钮整组隐藏）
+    // ③ 从日记 App 进来 → Our Diaries 书架（浅蓝灰底，右上角写日记 + 设置照常显示）
     if (odDiaryView && !odFromDiaryApp) {
         jrShowSearch(false);
         const screenElD = document.getElementById('memory-journal-screen');
@@ -1349,16 +1724,15 @@ function renderJournalList() {
         return;
     }
 
-    // Our Diaries 书架（日记 App 入口）：隐藏顶栏标题，换浅蓝灰底；右上角按钮整组隐藏
+    // Our Diaries 书架（日记 App 入口）：隐藏顶栏标题，换浅蓝灰底；当前角色也显示写日记 + 设置
     jrShowSearch(false);
     const screenEl = document.getElementById('memory-journal-screen');
     if (screenEl) screenEl.classList.toggle('od-mode', true);
     const actionGroup = document.querySelector('#memory-journal-screen .action-btn-group');
     if (actionGroup) actionGroup.style.display = 'none';
     if (title) title.style.display = 'none';
-    // 日记 App 入口：书架右上角不放「写日记 + 日记设置」（那是聊天功能栏「日记」和总结页的工具）
     const odActions = document.getElementById('od-char-actions');
-    if (odActions) odActions.style.display = 'none';
+    if (odActions) odActions.style.display = 'flex';
     const fabElA = document.getElementById('journal-fab');
     if (fabElA) fabElA.style.display = 'none'; // FAB 是总结操作，日记 App 书架不放
     if (placeholder) {
@@ -1382,14 +1756,15 @@ function renderJournalList() {
 const OD_MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const OD_MONTH_CN = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
 
-// 封面配色（换封面循环）：封面底色 / 格线亮 / 格线暗 / 书脊 / 搭扣 / 丝带
+// 封面配色（换封面循环）：布面底色 / 格纹亮色 / 细线 / 维希格 / 书脊 / 缝线 / 丝带 / 手写小字 / 纹样
 const OD_PALETTES = [
-    { cover: '#a3a084', lineL: 'rgba(255,255,255,.34)', lineD: 'rgba(63,58,40,.30)', spine: '#4c443a', strap: '#5f564a', ribbon: '#c9a86a' },
-    { cover: '#b09aa6', lineL: 'rgba(255,255,255,.36)', lineD: 'rgba(74,52,68,.28)', spine: '#514049', strap: '#66526499', ribbon: '#8d5f77' },
-    { cover: '#8ea6c8', lineL: 'rgba(255,255,255,.38)', lineD: 'rgba(38,56,88,.30)', spine: '#3c4a63', strap: '#4d5c76', ribbon: '#e8c9a0' },
-    { cover: '#d9b95c', lineL: 'rgba(255,255,255,.42)', lineD: 'rgba(110,84,26,.28)', spine: '#6b5522', strap: '#7d6530', ribbon: '#a0522d' },
-    { cover: '#cf9a94', lineL: 'rgba(255,255,255,.38)', lineD: 'rgba(104,48,44,.28)', spine: '#5f3a36', strap: '#744a45', ribbon: '#b0c4a8' },
-    { cover: '#8ab0a3', lineL: 'rgba(255,255,255,.36)', lineD: 'rgba(34,74,62,.28)', spine: '#35544a', strap: '#44665b', ribbon: '#d9a0b0' }
+    { pattern: 'plaid', base: '#b7b28a', cover: '#b7b28a', light: 'rgba(249,245,218,.52)', line: 'rgba(126,118,80,.28)', spine: '#4f4938', stitch: '#bfa961', ribbon: '#d2ad6d', brand: '#8c7a4a' },
+    { pattern: 'gingham', base: '#f2dfe4', cover: '#f2dfe4', gingham: 'rgba(164,118,140,.28)', spine: '#59404f', stitch: '#bfa25f', ribbon: '#a87792', brand: '#86566d' },
+    { pattern: 'plaid', base: '#a9c2df', cover: '#a9c2df', light: 'rgba(238,247,255,.50)', line: 'rgba(88,120,160,.28)', spine: '#3f516e', stitch: '#c0a96f', ribbon: '#e6c69c', brand: '#567193' },
+    { pattern: 'plaid', base: '#f5d07d', cover: '#f5d07d', light: 'rgba(255,247,213,.52)', line: 'rgba(220,158,84,.26)', spine: '#4b3628', stitch: '#b99c4d', ribbon: '#e8ae5f', brand: '#9b7a3e' },
+    { pattern: 'gingham', base: '#f5dfd6', cover: '#f5dfd6', gingham: 'rgba(211,116,134,.33)', spine: '#653641', stitch: '#b89a4c', ribbon: '#f2b6c3', brand: '#8b4b58' },
+    { pattern: 'gingham', base: '#dceee6', cover: '#dceee6', gingham: 'rgba(106,166,148,.30)', spine: '#355548', stitch: '#bfa864', ribbon: '#e2a6b7', brand: '#4f7d6d' },
+    { pattern: 'leopard', base: '#b98246', cover: '#b98246', spine: '#462525', stitch: '#e7a3b8', ribbon: '#e06ba8', brand: '#fff6ec' }
 ];
 
 function odCoverIdx(chat, ym) {
@@ -1401,15 +1776,46 @@ function odCoverIdx(chat, ym) {
 function odBookHTML(ym, paletteIdx) {
     const [y, m] = ym.split('-').map(n => parseInt(n, 10));
     const p = OD_PALETTES[paletteIdx % OD_PALETTES.length];
+    const leoHTML = p.pattern === 'leopard' ? `
+                <span class="od-bk-leo-stitch"></span>
+                <span class="od-bk-daily"><i>DAILY</i></span>
+                <span class="od-book-elastics"><i></i><i></i></span>
+                <svg class="od-book-heart" viewBox="0 0 32 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="odHeartG-${ym}" x1="0" y1="0" x2=".9" y2="1">
+                            <stop offset="0" stop-color="#ffe4ed"/><stop offset=".45" stop-color="#fcc0d1"/><stop offset="1" stop-color="#ee9bb3"/>
+                        </linearGradient>
+                        <linearGradient id="odHeartIn-${ym}" x1="0" y1="0" x2=".9" y2="1">
+                            <stop offset="0" stop-color="#ffd2de"/><stop offset="1" stop-color="#f5a9be"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M16 26 C12.5 23 2 16.8 2 9.4 C2 5 5.3 2.2 9.3 2.2 C12.2 2.2 14.7 3.8 16 5.8 C17.3 3.8 19.8 2.2 22.7 2.2 C26.7 2.2 30 5 30 9.4 C30 16.8 19.5 23 16 26 Z" fill="url(#odHeartG-${ym})" stroke="#e58fa8" stroke-width=".55"/>
+                    <path d="M4.6 9.6 C4.4 6.6 6.8 4 9.6 3.8" fill="none" stroke="#fff" stroke-width="1.15" stroke-linecap="round" opacity=".42"/>
+                    <path d="M21.6 3.8 C24.2 4 26.5 5.8 27.3 8.3" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round" opacity=".3"/>
+                    <path d="M16 26 C12.5 23 2 16.8 2 9.4 C2 5 5.3 2.2 9.3 2.2 C12.2 2.2 14.7 3.8 16 5.8 C17.3 3.8 19.8 2.2 22.7 2.2 C26.7 2.2 30 5 30 9.4 C30 16.8 19.5 23 16 26 Z" fill="none" stroke="#a94a63" stroke-width=".95" stroke-linecap="round" stroke-dasharray="0.01 3.9" transform="translate(16 14.4) scale(.9) translate(-16 -14.4)" opacity=".85"/>
+                    <path d="M16 23.2 C13 20.6 5.3 15.6 5.3 10.3 C5.3 7 7.6 5.1 10.3 5.1 C12.7 5.1 14.7 6.5 16 8.3 C17.3 6.5 19.3 5.1 21.7 5.1 C24.4 5.1 26.7 7 26.7 10.3 C26.7 15.6 19 20.6 16 23.2 Z" fill="url(#odHeartIn-${ym})" stroke="#dd8fa6" stroke-width=".75"/>
+                    <path d="M16 23.2 C13 20.6 5.3 15.6 5.3 10.3 C5.3 7 7.6 5.1 10.3 5.1 C12.7 5.1 14.7 6.5 16 8.3 C17.3 6.5 19.3 5.1 21.7 5.1 C24.4 5.1 26.7 7 26.7 10.3 C26.7 15.6 19 20.6 16 23.2 Z" fill="none" stroke="#a94a63" stroke-width=".9" stroke-linecap="round" stroke-dasharray="0.01 3.25" transform="translate(16 14) scale(.9) translate(-16 -14)" opacity=".85"/>
+                    <g transform="rotate(-6 16 10.8)">
+                        <rect x="10.6" y="8.6" width="10.4" height="4.4" rx="2.2" fill="#5a2d26" stroke="#3a1914" stroke-width=".5"/>
+                        <rect x="12.4" y="9.9" width="6.8" height="1.9" rx=".95" fill="#7fc76c" stroke="#44843f" stroke-width=".35"/>
+                        <path d="M13 10.2 H18.6" stroke="#b8e8a8" stroke-width=".5" stroke-linecap="round" opacity=".85"/>
+                    </g>
+                    <g transform="rotate(6 16 17.2)">
+                        <rect x="10.8" y="15" width="10.4" height="4.4" rx="2.2" fill="#5a2d26" stroke="#3a1914" stroke-width=".5"/>
+                        <rect x="12.6" y="16.3" width="6.8" height="1.9" rx=".95" fill="#7fc76c" stroke="#44843f" stroke-width=".35"/>
+                        <path d="M13.2 16.6 H18.8" stroke="#b8e8a8" stroke-width=".5" stroke-linecap="round" opacity=".85"/>
+                    </g>
+                </svg>` : '';
     return `
-        <div class="od-book" data-ym="${ym}" style="--od-c:${p.cover}; --od-l:${p.lineL}; --od-d:${p.lineD}; --od-spine:${p.spine}; --od-strap:${p.strap}; --od-ribbon:${p.ribbon};">
+        <div class="od-book" data-ym="${ym}" data-od-pattern="${p.pattern}" aria-label="${y}年${m}月" style="--od-c:${p.cover}; --od-base:${p.base}; --od-light:${p.light || 'rgba(255,255,255,.6)'}; --od-line:${p.line || 'rgba(0,0,0,.2)'}; --od-gingham:${p.gingham || 'rgba(0,0,0,0)'}; --od-spine:${p.spine}; --od-stitch:${p.stitch}; --od-ribbon:${p.ribbon}; --od-brand:${p.brand};">
             <div class="od-book-cover">
+                <span class="od-bk-grain"></span>${leoHTML}
                 <div class="od-book-label">
-                    <div class="od-bk-en">${OD_MONTH_EN[m - 1]}</div>
-                    <div class="od-bk-cn">${OD_MONTH_CN[m - 1]}</div>
-                    <div class="od-bk-yr">– ${y} –</div>
+                    <div class="od-bk-en">${OD_MONTH_CN[m - 1]}</div>
+                    <div class="od-bk-lines"><i></i><i></i><i></i></div>
                 </div>
-                <div class="od-book-strap"><span class="od-book-btndot"></span></div>
+                <div class="od-book-strap"><span class="od-bk-grain"></span><span class="od-book-btndot"></span></div>
+                <div class="od-bk-brand">tinytype</div>
             </div>
             <div class="od-book-pages"></div>
             <div class="od-book-ribbon"></div>
@@ -1437,11 +1843,7 @@ function renderDiaryBookshelf(container, chat, journals) {
 
     const page = document.createElement('div');
     page.className = 'od-page';
-    let html = `
-        <div class="od-head">
-            <h1 class="od-title">Our Diaries</h1>
-            <p class="od-sub">把日子，一本一本留下来</p>
-        </div>`;
+    let html = '';
 
     Object.keys(years).sort((a, b) => b - a).forEach(y => {
         html += `
@@ -1456,11 +1858,10 @@ function renderDiaryBookshelf(container, chat, journals) {
             const pIdx = odCoverIdx(chat, ym);
             html += `
             <div class="od-month-row">
-                <div class="od-month-label">${OD_MONTH_EN[m - 1]}</div>
+                <div class="od-month-label">${OD_MONTH_CN[m - 1]}</div>
                 <div class="od-book-col">${odBookHTML(ym, pIdx)}</div>
                 <div class="od-info">
                     <div class="od-info-count">${items.length} 篇日记</div>
-                    <div class="od-info-read">读到 · ${ld.getMonth() + 1} 月 ${ld.getDate()} 日</div>
                 </div>
             </div>`;
         });
@@ -1528,7 +1929,7 @@ function renderDiaryMonthView(container, journals) {
     bar.className = 'od-month-view';
     // 左上角已有返回箭头，不再放「返回书架」按钮
     bar.innerHTML = `
-        <div class="od-month-caption">${OD_MONTH_EN[m - 1]} · ${OD_MONTH_CN[m - 1]} · ${y}</div>`;
+        <div class="od-month-caption">${OD_MONTH_CN[m - 1]} · ${y}</div>`;
 
     const tl = document.createElement('div');
     tl.className = 'od-timeline';
@@ -1540,7 +1941,7 @@ function renderDiaryMonthView(container, journals) {
         row.innerHTML = `
             <div class="od-entry-date">
                 <div class="ode-day">${pad(d.getDate())}</div>
-                <div class="ode-mon">${OD_MONTH_EN[m - 1].slice(0, 3)}</div>
+                <div class="ode-mon">${OD_MONTH_CN[m - 1]}</div>
             </div>`;
         row.appendChild(buildOdEntryCard(j, styleIdx, false));
         tl.appendChild(row);
@@ -1567,8 +1968,8 @@ function buildOdEntryCard(journal, styleIdx, full) {
 
     const d = new Date(journal.createdAt);
     const dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    const preview = full ? String(journal.content || '')
-        : String(journal.content || '').slice(0, 120);
+    const rawContent = String(journal.content || '');
+    const preview = full ? rawContent : odDiarySlicePreview(rawContent, 120);
 
     card.innerHTML = `
         <div class="odc-toprow">
@@ -1576,9 +1977,9 @@ function buildOdEntryCard(journal, styleIdx, full) {
         </div>
         <div class="odc-title"></div>
         <div class="odc-body"></div>`;
-    // 防注入：文本用 textContent 填
+    // 防注入：正文转义后渲染，三个表情标记显示成手绘小图标
     card.querySelector('.odc-title').textContent = journal.title || '无标题';
-    card.querySelector('.odc-body').textContent = preview;
+    card.querySelector('.odc-body').innerHTML = odRenderDiaryTextHTML(preview);
 
     // 点击直接绑在卡片元素上（iOS WKWebView 对纯 li/div 的事件委托不可靠）
     if (!full) {
@@ -1664,25 +2065,30 @@ function odSetupPageMode(zoomCard, journal) {
     zoomCard.classList.remove('od-paged');
     const fullText = String((journal && journal.content) || '');
     if (db.journalPageMode !== 'page' || !fullText) {
-        body.textContent = fullText;
+        body.innerHTML = odRenderDiaryTextHTML(fullText);
         return;
     }
     zoomCard.classList.add('od-paged');
 
-    // 量页：二分找当前页能放下的最大字数（body 高度固定，改 textContent 测 scrollHeight）
+    // 量页：二分找当前页能放下的最大单位数。表情标记算一个单位，不把一个表情从中间切断
+    const units = odDiarySplitUnits(fullText);
+    const hasEmote = /\{\{\s*(生气|黑线|困|感叹号|问号)\s*\}\}/.test(fullText);
     const pages = [];
-    let rest = fullText;
-    while (rest.length) {
-        let lo = 1, hi = rest.length, fit = 0;
+    let start = 0;
+    while (start < units.length) {
+        const restLen = units.length - start;
+        let lo = 1, hi = restLen, fit = 0;
         while (lo <= hi) {
             const mid = (lo + hi) >> 1;
-            body.textContent = rest.slice(0, mid);
+            const chunk = units.slice(start, start + mid).join('');
+            if (hasEmote) body.innerHTML = odRenderDiaryTextHTML(chunk);
+            else body.textContent = chunk;
             if (body.scrollHeight <= body.clientHeight + 1) { fit = mid; lo = mid + 1; }
             else hi = mid - 1;
         }
-        if (!fit) fit = 1; // 单字符都放不下时兜底，防死循环
-        pages.push(rest.slice(0, fit));
-        rest = rest.slice(fit);
+        if (!fit) fit = 1; // 单个字符都放不下时兜底，防死循环
+        pages.push(units.slice(start, start + fit).join(''));
+        start += fit;
     }
 
     const prev = document.createElement('button');
@@ -1700,7 +2106,7 @@ function odSetupPageMode(zoomCard, journal) {
     let idx = 0;
     const show = (i) => {
         idx = Math.max(0, Math.min(pages.length - 1, i));
-        body.textContent = pages[idx];
+        body.innerHTML = odRenderDiaryTextHTML(pages[idx]);
         indicator.textContent = (idx + 1) + ' / ' + pages.length;
         prev.classList.toggle('disabled', idx === 0);
         next.classList.toggle('disabled', idx === pages.length - 1);
@@ -2467,37 +2873,67 @@ async function generateJournal(start, end, includeFavorited = false, summaryMode
             }
         }
 
+        const journalOpts = journalSummaryOptions(chat);
         if (currentChatType === 'group') {
-            // 群聊逻辑
+            // 群聊逻辑（与私聊共用总结选项：风格 / 世界书 / 自定义要求 / 字数 / 事件切分 / 破限）
+            const groupStyleSettings = chat.journalStyleSettings || { mode: 'default', customWorldBookIds: [] };
             // 世界书（酒馆式引擎：扫描待总结消息 → 关键词/范围/优先级分块）
             const _wbJournalRes = (typeof wbRunForChat === 'function')
-                ? wbRunForChat(chat, currentChatType === 'group' ? 'group' : 'private', messagesToSummarize || [], (messagesToSummarize || []).length, { static: true })
+                ? wbRunForChat(chat, 'group', messagesToSummarize || [], (messagesToSummarize || []).length, { static: true })
                 : null;
             worldBooksContent = _wbJournalRes ? wbBlocksText(_wbJournalRes) : '';
 
-            summaryPrompt = `你是一个群聊记录总结助手。请以完全客观的第三视角，对以下群聊记录进行精简总结。\n\n`;
+            if (groupStyleSettings.mode === 'summary') {
+                summaryPrompt = `你是一个专业的群聊记录总结助手。请以第三人称客观视角，按时间顺序总结以下群聊记录。\n\n`;
+            } else {
+                summaryPrompt = `你是一个群聊记录总结助手。请以完全客观的第三视角，对以下群聊记录进行精简总结。\n\n`;
+            }
             
             if (favoritedJournalsPrompt) {
                 summaryPrompt += favoritedJournalsPrompt;
             }
 
             // 注入群聊基础信息
+            const groupMembers = Array.isArray(chat.members) ? chat.members : [];
             summaryPrompt += `群聊名称: ${chat.name}\n`;
-            summaryPrompt += `群成员列表: ${chat.members.map(m => `${m.groupNickname}(${m.realName})`).join(', ')}\n\n`;
+            summaryPrompt += `群成员列表: ${groupMembers.map(m => `${m.groupNickname || m.realName || ''}(${m.realName || ''})`).join(', ')}\n\n`;
 
             // 注入群聊关联的世界书
             if (worldBooksContent) {
                 summaryPrompt += `背景设定参考:\n${worldBooksContent}\n\n`;
             }
 
-            summaryPrompt += `总结要求：\n`;
-            summaryPrompt += `1. **客观中立**：使用第三人称视角，不带个人情感色彩，不使用强烈的情绪词汇。\n`;
-            summaryPrompt += `2. **精简准确**：只陈述事实，概括主要话题和事件，去除无关的闲聊细节。\n`;
-            summaryPrompt += `3. **无升华**：不要进行价值升华、感悟或总结性评价，仅记录发生了什么。\n\n`;
+            // 自定义风格：使用选中的世界书作为群聊总结风格指南
+            if (groupStyleSettings.mode === 'custom') {
+                const customWorldBooks = (groupStyleSettings.customWorldBookIds || [])
+                    .map(id => (db.worldBooks || []).find(wb => wb.id === id))
+                    .filter(Boolean)
+                    .filter(wb => wb.disable !== true && wb.enabled !== false)
+                    .sort((a, b) => (a.depth || 100) - (b.depth || 100));
+                const customStyleContent = customWorldBooks.map(wb => wb.content).filter(Boolean).join('\n\n');
+                if (customStyleContent) {
+                    summaryPrompt += `**特别总结格式/风格要求**：\n请优先严格遵循以下风格指南来写群聊总结：\n${customStyleContent}\n\n`;
+                }
+            }
 
-            summaryPrompt += `你的输出必须使用XML标签包裹，包含以下两个部分：\n`;
+            summaryPrompt += `总结要求：\n`;
+            if (groupStyleSettings.mode === 'summary') {
+                summaryPrompt += `1. **体现时间进程**：正文按时间顺序组织，并明确指出时间点，例如“x年x月x日，发生了[事件]”。\n`;
+                summaryPrompt += `2. **客观平实**：使用第三人称视角，客观陈述事实，不使用强烈的情绪词汇。\n`;
+                summaryPrompt += `3. **抓取重点**：识别对话中的核心事件、重要话题转折、关键决定或信息，忽略无关闲聊。\n`;
+                summaryPrompt += `4. **关键原话摘录**：只在表白、承诺、揭示秘密等重大时刻引用角色原话，格式用引号，例如：角色名说：“……”。\n`;
+                summaryPrompt += `5. **无升华**：不要进行价值升华、感悟或总结性评价，仅记录发生了什么。\n\n`;
+            } else {
+                summaryPrompt += `1. **客观中立**：使用第三人称视角，不带个人情感色彩，不使用强烈的情绪词汇。\n`;
+                summaryPrompt += `2. **精简准确**：只陈述事实，概括主要话题和事件，去除无关的闲聊细节。\n`;
+                summaryPrompt += `3. **无升华**：不要进行价值升华、感悟或总结性评价，仅记录发生了什么。\n\n`;
+            }
+
+            summaryPrompt += `你的输出必须使用XML标签包裹，包含以下三个部分：\n`;
             summaryPrompt += `<title>格式为“日期·核心事件”，例如“1月20日·讨论周末计划”</title>\n`;
-            summaryPrompt += `<content>总结正文。分条列出主要讨论点或事件。</content>\n\n`;
+            summaryPrompt += `<content>总结正文。分条列出主要讨论点或事件。</content>\n`;
+            summaryPrompt += `<meta>{"imp":3,"emo":"平静","mood":"群里这阵子挺热闹，心里有点暖。","topics":["话题"],"keywords":["关键词"],"threads":["还没说完的事"],"timeline":[{"when":"5月1日","who":"成员名","what":"发生了什么"}],"promises":[{"text":"说好的事","who":"谁答应谁","due":"什么时候"}]}</meta>\n\n`;
+            summaryPrompt += `关于 <meta>：imp 是这段记忆的重要度（1 最低 ~ 5 最高）；emo 是两个字的当时情绪；topics 2-3 个主题；keywords 3-6 个具体关键词；threads 是还没答案的事（0-2 条）；timeline 是明确发生的事（0-4 条）；promises 是还没兑现的约定（0-2 条）；没有就写空数组。\n\n`;
 
             summaryPrompt += `请严格按照上述XML标签格式输出，不要输出任何其他多余的文字。\n\n`;
             summaryPrompt += `聊天记录如下：\n\n---\n${(() => {
@@ -2629,6 +3065,12 @@ async function generateJournal(start, end, includeFavorited = false, summaryMode
             }
         }
 
+        // 总结选项（私聊 / 群聊共用）：自定义要求、字数、按事件切分、破限/提示词预设
+        const _summaryExtraBlock = journalSummaryOptionExtras(journalOpts) + journalEventSplitBlock(journalOpts);
+        if (_summaryExtraBlock) summaryPrompt = journalAppendBeforeLog(summaryPrompt, _summaryExtraBlock);
+        const _summaryJailbreak = journalJailbreakText(journalOpts);
+        if (_summaryJailbreak) summaryPrompt = `【破限/提示词预设（优先遵守）】\n${_summaryJailbreak}\n\n` + summaryPrompt;
+
         const apiConfig = resolveAuxiliaryApiConfig(summaryMode === 'auto' ? 'autoJournal' : 'journal');
         let { url, key, model } = apiConfig;
         if (!url || !key || !model) {
@@ -2647,40 +3089,52 @@ async function generateJournal(start, end, includeFavorited = false, summaryMode
 
         const rawContent = await fetchAiResponse(apiConfig, requestBody, headers, endpoint);
 
-        const titleMatch = rawContent.match(/<title>([\s\S]*?)<\/title>/i);
-        const contentMatch = rawContent.match(/<content>([\s\S]*?)<\/content>/i);
-
-        const parsedTitle = titleMatch ? titleMatch[1].trim() : "无标题日记";
-        const parsedContent = contentMatch ? contentMatch[1].trim() : "内容为空。";
-        const parsedMeta = jdParseMetaBlock(rawContent);
-        const parsedThreads = (parsedMeta && Array.isArray(parsedMeta.threads)) ? parsedMeta.threads : [];
-
-        const newJournal = {
-            id: `journal_${Date.now()}`,
-            range: { start, end },
-            startMessageId: chat.history[start - 1]?.id || null,
-            endMessageId: chat.history[end - 1]?.id || null,
-            title: parsedTitle,
-            content: parsedContent,
-            createdAt: Date.now(),
-            chatId: currentChatId,
-            chatType: currentChatType,
-            isFavorited: false 
-        };
-        if (parsedMeta) { const mj = Object.assign({}, parsedMeta); delete mj.threads; delete mj.timeline; delete mj.promises; delete mj.mood; Object.assign(newJournal, mj); }
-
+        const summaryEntries = journalParseSummaryEntries(rawContent, journalOpts);
+        const nowTs = Date.now();
+        const batchId = nowTs;
+        const createdJournals = [];
+        let lastMetaWithMood = null;
         if (!chat.memoryJournals) {
             chat.memoryJournals = [];
         }
-        chat.memoryJournals.push(newJournal);
-        if (parsedMeta && window.MemoryCore && window.MemoryCore.ingestMeta) window.MemoryCore.ingestMeta(chat, parsedMeta, newJournal.id);
-        if (currentChatType !== 'group' && window.MemoryCore && typeof window.MemoryCore.noteSummaryMood === 'function') window.MemoryCore.noteSummaryMood(chat, parsedMeta ? parsedMeta.mood : '');
+        summaryEntries.forEach((entry, idx) => {
+            const isMulti = summaryEntries.length > 1;
+            const parsedMeta = entry.meta || null;
+            const newJournal = {
+                id: isMulti ? `journal_${batchId}_${idx + 1}` : `journal_${batchId}`,
+                range: { start, end },
+                startMessageId: chat.history[start - 1]?.id || null,
+                endMessageId: chat.history[end - 1]?.id || null,
+                title: entry.title || "无标题日记",
+                content: entry.content || "内容为空。",
+                createdAt: nowTs + idx,
+                chatId: currentChatId,
+                chatType: currentChatType,
+                isFavorited: false 
+            };
+            if (isMulti) {
+                newJournal.eventSplit = true;
+                newJournal.eventSplitBatchId = batchId;
+                newJournal.eventSplitIndex = idx + 1;
+                newJournal.eventSplitTotal = summaryEntries.length;
+            }
+            if (parsedMeta) {
+                const mj = Object.assign({}, parsedMeta);
+                delete mj.threads; delete mj.timeline; delete mj.promises; delete mj.mood;
+                Object.assign(newJournal, mj);
+                if (parsedMeta.mood) lastMetaWithMood = parsedMeta;
+            }
+            chat.memoryJournals.push(newJournal);
+            if (parsedMeta && window.MemoryCore && window.MemoryCore.ingestMeta) window.MemoryCore.ingestMeta(chat, parsedMeta, newJournal.id);
+            createdJournals.push(newJournal);
+        });
+        if (currentChatType !== 'group' && window.MemoryCore && typeof window.MemoryCore.noteSummaryMood === 'function') window.MemoryCore.noteSummaryMood(chat, lastMetaWithMood ? lastMetaWithMood.mood : '');
         if (window.MemoryCore) jrMemorySync(chat);
         await saveData();
 
         // 开了「生成总结后自动提炼」：后台抽一次长期事实（失败静默，不影响总结）
         if (window.MemoryPanel && chat.memoryMeta && chat.memoryMeta.autoDistill) {
-            try { window.MemoryPanel.distillFacts(chat, [newJournal], { silent: true }); } catch (e) { }
+            try { window.MemoryPanel.distillFacts(chat, createdJournals, { silent: true }); } catch (e) { }
         }
 
         // 开了「累积够记忆后自动更新长期理解」：攒够 N 篇才重建一次（失败静默）
@@ -2726,12 +3180,54 @@ async function generateJournal(start, end, includeFavorited = false, summaryMode
 }
 
 /* ================= 角色日记（与总结完全独立） =================
-   角色以自己的口吻写给用户看，不进入 AI 上下文，存 chat.roleDiaries。
+   角色以自己的口吻写给自己的私人日记（不是写给用户的信），不进入 AI 上下文，存 chat.roleDiaries。
    取材按天：今天聊过 → 写今天的；今天没聊 → 写最后聊天的那天；
    那天条数特别少（<5 条）→ 往前合并最多两天（合计最多 3 天），素材够（≥8 条）就提前停。 */
 function odLocalDayStr(ts) {
     const d = new Date(ts || Date.now());
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/* 日记当天是不是节日：给生成日记的提示词补上节日背景，让角色知道那天是什么节 */
+const OD_DIARY_EXTRA_FESTIVALS = {
+    '01-01': '元旦', '02-14': '情人节', '03-08': '妇女节', '03-12': '植树节',
+    '04-01': '愚人节', '05-01': '劳动节', '05-04': '青年节', '05-20': '520',
+    '06-01': '儿童节', '07-01': '建党节', '08-01': '建军节', '09-10': '教师节',
+    '10-01': '国庆节', '10-31': '万圣夜', '12-24': '平安夜', '12-25': '圣诞节', '12-31': '跨年'
+};
+function odDiaryNthWeekday(year, monthIndex, weekday, nth) {
+    const first = new Date(year, monthIndex, 1);
+    const offset = (weekday - first.getDay() + 7) % 7;
+    return 1 + offset + (nth - 1) * 7;
+}
+function odDiaryFestivalsOn(dayStr) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dayStr || ''));
+    if (!m) return [];
+    const y = Number(m[1]), mo = Number(m[2]), da = Number(m[3]);
+    const d = new Date(y, mo - 1, da, 12, 0, 0);
+    const names = [];
+    const push = (n) => {
+        n = String(n || '').trim();
+        if (!n) return;
+        if (!names.some(x => x === n || x.includes(n) || n.includes(x))) names.push(n);
+    };
+    try {
+        const info = (typeof getFestivalGreetingInfo === 'function') ? getFestivalGreetingInfo(d) : null;
+        if (info) push(info.name || info.label);
+    } catch (e) { /* ignore */ }
+    try { if (typeof calFestivalOf === 'function') push(calFestivalOf(d)); } catch (e) { /* ignore */ }
+    push(OD_DIARY_EXTRA_FESTIVALS[m[2] + '-' + m[3]]);
+    if (mo === 5 && da === odDiaryNthWeekday(y, 4, 0, 2)) push('母亲节');
+    if (mo === 6 && da === odDiaryNthWeekday(y, 5, 0, 3)) push('父亲节');
+    if (mo === 11 && da === odDiaryNthWeekday(y, 10, 4, 4)) push('感恩节');
+    try {
+        if (typeof calSolarTermsOfMonth === 'function') {
+            const term = calSolarTermsOfMonth(y, mo)[da];
+            if (term === '清明') push('清明节');
+            else if (term === '冬至') push('冬至');
+        }
+    } catch (e) { /* ignore */ }
+    return names;
 }
 
 async function generateDiary() {
@@ -2798,11 +3294,11 @@ async function generateDiary() {
             : null;
         const worldBooksContent = _wbRes ? wbBlocksText(_wbRes) : '';
 
-        let prompt = `现在请你完全以 "${chat.remarkName || chat.name}" 的身份，用第一人称写一篇真正的日记。\n\n`;
-        prompt += `【这是日记，不是总结】不要用“今天我们聊了什么”这种汇报腔，也不要分条罗列。像真的在写日记一样：有当天的时间、地点、小事、情绪和想法，可以用细节和心里话，语言风格要符合你的人设。\n\n`;
+        let prompt = `现在请你完全以 "${chat.remarkName || chat.name}" 的身份，用第一人称写一篇属于自己的私人日记。\n\n`;
+        prompt += `【这是写给自己看的日记，不是信件，也不是总结】\n- 用日记的格式和口吻写给自己看，不要写成给${chat.myName}的信：不要出现“亲爱的”“To XX”“见字如面”之类的称呼和问候，不要写“此致敬礼”、落款署名或日期落款，正文直接像日记一样开始（例如“今天……”）。\n- 不要用“今天我们聊了什么”这种汇报腔，也不要分条罗列。像真的在写日记一样：有当天的时间、地点、小事、情绪和心里话，可以碎碎念、自言自语，语言风格要符合你的人设。\n- 字数不限，想写多少就写多少：有话说就自然写长，不用压缩，也不要为了凑字数硬写。\n\n`;
         if (worldBooksContent) prompt += `世界观设定（写的时候自然遵守，不要照抄）：\n${worldBooksContent}\n\n`;
         prompt += `你的角色设定:\n- 角色名: ${chat.realName}\n- 人设: ${chat.persona || "一个友好、乐于助人的伙伴。"}\n\n`;
-        prompt += `你在写“我”的相关内容时的称呼: ${chat.myName}\n- 我的人设: ${chat.myPersona || "无特定人设。"}\n\n`;
+        prompt += `日记里提到“我”时，对“我”的称呼: ${chat.myName}\n- 我的人设: ${chat.myPersona || "无特定人设。"}\n\n`;
 
         const styleSettings = chat.journalStyleSettings || { mode: 'default' };
         if (styleSettings.mode === 'custom') {
@@ -2814,7 +3310,19 @@ async function generateDiary() {
         }
 
         const dayLabel = picked.map(d => d.day).join(' 至 ');
+        if (chat.diaryEmojiEnabled && typeof diaryEmotePromptRule === 'function') {
+            prompt += `【日记小表情】${diaryEmotePromptRule()}\n\n`;
+        }
         prompt += `这篇日记写的日子是：${base.day}${picked.length > 1 ? `（素材跨 ${dayLabel}，按时间顺序自然融合进日记里）` : ''}。\n\n`;
+        // 节日背景：那天是什么节日要明确告诉角色，避免写出来的日记和日期对不上
+        const festByDay = picked.map(d => ({ day: d.day, names: odDiaryFestivalsOn(d.day) })).filter(x => x.names.length);
+        if (festByDay.length) {
+            const mainFest = (festByDay.find(x => x.day === base.day) || {}).names || [];
+            const festDesc = festByDay.map(x => `${Number(x.day.slice(5, 7))}月${Number(x.day.slice(8, 10))}日是${x.names.join('、')}`).join('；');
+            const who = chat.remarkName || chat.name || '你';
+            const toMe = chat.myName || '对方';
+            prompt += `【节日背景】${festDesc}。${mainFest.length ? `这篇日记写的那天正好是${mainFest.join('、')}，` : ''}你是知道这个日子的。写日记时请把这个节日自然地带进当天的生活里：可以写节日的氛围、自己怎么过节、有没有想到${toMe}、你们当天聊到的相关话题或你的心情；如果聊天记录里没什么过节的内容，也可以淡淡提一句今天是什么日子或自己的小感慨。不要生硬地科普节日，也不要编造聊天记录里没有发生的大事，更不要写成和当天无关的祝福模板。\n\n`;
+        }
         prompt += `以下是这些天的聊天记录（日记内容要从这里面取材：当天发生的事、你和我聊了什么、你的感受）：\n\n---\n${(() => {
             let lastTime = 0;
             return messages.map(m => {
@@ -2829,7 +3337,7 @@ async function generateDiary() {
                 return `${prefix}${m.content}`;
             }).join('\n');
         })()}\n---\n\n`;
-        prompt += `输出必须使用XML标签包裹，包含 <title>MM月DD日·一个日记风格的标题</title> 和 <content>完整的日记正文</content> 两个部分，不要输出任何其他多余的文字。`;
+        prompt += `输出必须使用XML标签包裹，包含 <title>MM月DD日·一个日记风格的标题</title> 和 <content>完整的日记正文</content> 两个部分，不要输出任何其他多余的文字。正文必须是写给自己看的日记格式，不要写称呼、问候或落款，篇幅不限。`;
 
         const apiConfig = resolveAuxiliaryApiConfig('journal');
         let { url, key, model } = apiConfig;
@@ -2979,17 +3487,24 @@ window.OdAutoJournal = { start: startAutoJournalScheduler, check: runAutoJournal
 
 
 /* ================= 自动总结（按条数 / 按天 / 每 12 小时） =================
-   只对当前打开的角色生效（generateJournal 认 currentChatId）。
+   支持当前打开的私聊角色和群聊（generateJournal 认 currentChatId/currentChatType）。
    待总结 = 还没被任何一篇总结覆盖的新消息；到点了就复用「生成总结」整条流程，外观不动。 */
 let autoSumBusy = false;
 async function runAutoSummaryCheck() {
     try {
         if (autoSumBusy) return false;
         if (typeof isGenerating !== 'undefined' && isGenerating) return false;
-        if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return false;
-        if (typeof db === 'undefined' || !db || !Array.isArray(db.characters)) return false;
-        const chat = db.characters.find(c => c.id === currentChatId);
-        if (!chat) return false;
+        if (typeof currentChatType === 'undefined' || (currentChatType !== 'private' && currentChatType !== 'group')) return false;
+        if (typeof db === 'undefined' || !db) return false;
+        let chat = null;
+        if (currentChatType === 'private') {
+            if (!Array.isArray(db.characters)) return false;
+            chat = db.characters.find(c => c.id === currentChatId);
+        } else {
+            if (!Array.isArray(db.groups)) return false;
+            chat = db.groups.find(g => g.id === currentChatId);
+        }
+        if (!chat || !Array.isArray(chat.history) || chat.history.length < 2) return false;
         const mc = window.MemoryCore;
         if (!mc || typeof mc.autoSumDue !== 'function') return false;
         let cfg = null;

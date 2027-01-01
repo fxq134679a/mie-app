@@ -626,7 +626,7 @@ body.dark-mode #memory-journal-screen.od-mode .content {
     width: 84px;
     padding-right: 20px;
     box-sizing: border-box;
-    margin-top: 70px;
+    margin-top: 78px;
     text-align: right;
     font-family: Georgia, 'Times New Roman', serif;
     font-size: calc(15.5px * var(--app-font-scale, 1));
@@ -638,11 +638,13 @@ body.dark-mode #memory-journal-screen.od-mode .content {
     width: 128px;
 }
 
-/* ---- 日记本 ---- */
+/* ---- 日记本（格纹布面材质） ---- */
 .od-book {
+    --od-weave: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='96'%20height='96'%3E%3Cfilter%20id='n'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='.85'%20numOctaves='2'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20type='saturate'%20values='0'/%3E%3C/filter%3E%3Crect%20width='96'%20height='96'%20filter='url(%23n)'%20opacity='.55'/%3E%3C/svg%3E");
+    --od-weather: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='180'%20height='180'%3E%3Cfilter%20id='c'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='.055'%20numOctaves='2'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20type='saturate'%20values='0'/%3E%3C/filter%3E%3Crect%20width='180'%20height='180'%20filter='url(%23c)'%20opacity='.55'/%3E%3C/svg%3E");
     position: relative;
     width: 118px;
-    height: 170px; /* 封面 + 底部书页 */
+    height: 190px; /* 封面 + 底部书页/封底 */
     cursor: pointer;
     transition: transform .18s ease;
     -webkit-tap-highlight-color: transparent;
@@ -655,147 +657,493 @@ body.dark-mode #memory-journal-screen.od-mode .content {
 
 .od-book:active { transform: scale(.96); }
 
+/* 封面：格纹布面 + 左侧深色书脊，底部留出书页和封底 */
 .od-book-cover {
     position: absolute;
-    inset: 0 0 14px 0; /* 底部留出书页位置 */
-    border-radius: 7px 12px 12px 7px;
-    overflow: visible;
-    background:
-        repeating-linear-gradient(0deg, transparent 0 20px, var(--od-d) 20px 22px, transparent 22px 40px, var(--od-l) 40px 41.5px),
-        repeating-linear-gradient(90deg, transparent 0 20px, var(--od-d) 20px 22px, transparent 22px 40px, var(--od-l) 40px 41.5px),
-        var(--od-c);
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 170px;
+    border-radius: 10px 13px 12px 9px;
+    background-color: var(--od-base, var(--od-c));
     box-shadow:
-        0 12px 22px rgba(40, 50, 60, .18),
-        0 3px 6px rgba(40, 50, 60, .12),
-        inset 0 0 0 1px rgba(255, 255, 255, .08);
+        0 6px 12px rgba(72, 52, 36, .18),
+        0 2px 4px rgba(72, 52, 36, .12),
+        inset 0 1px 0 rgba(255, 255, 255, .34),
+        inset 1px 0 0 rgba(255, 255, 255, .12),
+        inset -1px -1px 0 rgba(0, 0, 0, .06);
+    z-index: 4;
 }
+
+/* 底部深色封底（从书页四周露出） */
+.od-book::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 28px;
+    border-radius: 3px 4px 11px 10px;
+    background-color: var(--od-spine);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(0, 0, 0, .12));
+    box-shadow:
+        0 7px 12px rgba(72, 52, 36, .18),
+        0 2px 4px rgba(72, 52, 36, .14),
+        inset 0 -1px 0 rgba(255, 255, 255, .07);
+    z-index: 1;
+}
+
+/* 布面格纹：大格纹（奶白十字格 + 细线） */
+.od-book[data-od-pattern="plaid"] .od-book-cover,
+.od-book[data-od-pattern="plaid"] .od-book-strap {
+    background-image:
+        repeating-linear-gradient(90deg,
+            rgba(255, 255, 255, 0) 0 6.6px,
+            var(--od-light) 7.5px 11.1px,
+            rgba(255, 255, 255, 0) 12px 17px,
+            var(--od-line) 17.9px 18.8px,
+            rgba(255, 255, 255, 0) 19.7px 22px),
+        repeating-linear-gradient(0deg,
+            rgba(255, 255, 255, 0) 0 6.6px,
+            var(--od-light) 7.5px 11.1px,
+            rgba(255, 255, 255, 0) 12px 17px,
+            var(--od-line) 17.9px 18.8px,
+            rgba(255, 255, 255, 0) 19.7px 22px),
+        linear-gradient(135deg,
+            rgba(255, 255, 255, .12) 0%,
+            rgba(255, 255, 255, 0) 36%,
+            rgba(90, 60, 30, .05) 78%,
+            rgba(90, 60, 30, .02) 100%);
+}
+
+/* 布面格纹：维希小方格（同色系深浅交替） */
+.od-book[data-od-pattern="gingham"] .od-book-cover,
+.od-book[data-od-pattern="gingham"] .od-book-strap {
+    background-image:
+        repeating-linear-gradient(90deg,
+            var(--od-gingham) 0 7px,
+            rgba(255, 255, 255, 0) 7px 14px),
+        repeating-linear-gradient(0deg,
+            var(--od-gingham) 0 7px,
+            rgba(255, 255, 255, 0) 7px 14px),
+        linear-gradient(135deg,
+            rgba(255, 255, 255, .14) 0%,
+            rgba(255, 255, 255, 0) 40%,
+            rgba(90, 45, 45, .04) 82%,
+            rgba(90, 45, 45, .02) 100%);
+}
+
+/* 布面细绒颗粒 + 轻微染色深浅 */
+.od-bk-grain {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-image: var(--od-weave), var(--od-weather);
+    background-size: 96px 96px, 180px 180px;
+    mix-blend-mode: overlay;
+    opacity: .55;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.od-book[data-od-pattern="gingham"] .od-bk-grain { opacity: .72; }
 
 /* 书脊 */
 .od-book-cover::before {
     content: '';
     position: absolute;
-    left: 0; top: 0; bottom: 0;
-    width: 15px;
-    background: var(--od-spine);
-    border-radius: 7px 0 0 7px;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 14px;
+    background-color: var(--od-spine);
+    background-image: linear-gradient(90deg,
+        rgba(0, 0, 0, .24) 0%,
+        rgba(0, 0, 0, 0) 34%,
+        rgba(0, 0, 0, 0) 72%,
+        rgba(255, 255, 255, .10) 92%,
+        rgba(0, 0, 0, .14) 100%);
+    border-radius: 9px 0 0 9px;
+    box-shadow: 1px 0 2px rgba(0, 0, 0, .16);
+    z-index: 2;
 }
 
-/* 书脊缝线 */
+/* 书脊金色虚线缝线 */
 .od-book-cover::after {
     content: '';
     position: absolute;
-    left: 20px; top: 8px; bottom: 8px;
-    width: 0;
-    border-left: 1.5px dashed rgba(255, 255, 255, .5);
+    left: 10px;
+    top: 5px;
+    bottom: 6px;
+    width: 1.4px;
+    border-radius: 1px;
+    background: repeating-linear-gradient(180deg,
+        var(--od-stitch) 0 3.8px,
+        rgba(0, 0, 0, 0) 3.8px 6.4px);
+    opacity: .9;
+    z-index: 3;
 }
 
-/* 中央椭圆标签 */
+/* 中央椭圆米白标签 */
 .od-book-label {
     position: absolute;
-    left: 50%; top: 50%;
-    transform: translate(-46%, -50%);
-    width: 86px;
-    height: 58px;
-    background: #f7f1e0;
+    left: 54.5%;
+    top: 24px;
+    transform: translateX(-50%);
+    width: 63px;
+    height: 33px;
+    box-sizing: border-box;
+    padding-top: 1px;
     border-radius: 50%;
-    border: 1px solid #d8cfb6;
+    background: #f7e9d4;
+    border: 1px solid #fbf1e2;
+    box-shadow:
+        0 2px 3px rgba(70, 50, 35, .16),
+        inset 0 0 0 .5px rgba(110, 90, 70, .12);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .14);
-    z-index: 3;
+    z-index: 4;
 }
 
 .od-book-label::before {
     content: '';
     position: absolute;
-    inset: 2.5px;
+    inset: 2px;
     border-radius: 50%;
-    border: 1px solid #e6ddc6;
+    border: 1px solid #557082;
+    opacity: .82;
+    pointer-events: none;
 }
 
 .od-bk-en {
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: calc(13.5px * var(--app-font-scale, 1));
-    color: #3a352c;
-    line-height: 1.05;
-}
-
-.od-bk-cn {
-    font-size: calc(11px * var(--app-font-scale, 1));
-    color: #3a352c;
-    margin-top: 1px;
-}
-
-.od-bk-yr {
-    font-size: calc(8.5px * var(--app-font-scale, 1));
-    color: #8a8065;
+    position: relative;
+    z-index: 1;
+    font-family: 'Songti SC', 'STSong', 'Kaiti SC', 'STKaiti', 'SimSun', serif;
+    font-size: 9.6px;
+    font-weight: 600;
+    line-height: 1;
+    color: #486274;
     letter-spacing: 1px;
+    white-space: nowrap;
+}
+
+.od-bk-lines {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5px;
     margin-top: 2px;
 }
 
-/* 右侧搭扣 + 圆钮 */
-.od-book-strap {
+.od-bk-lines i {
+    display: block;
+    height: 1px;
+    border-radius: 1px;
+    background: #587284;
+    opacity: .85;
+}
+
+.od-bk-lines i:nth-child(1) { width: 38px; }
+.od-bk-lines i:nth-child(2) { width: 34px; }
+.od-bk-lines i:nth-child(3) { width: 10px; }
+
+/* 封面底部手写小字 */
+.od-bk-brand {
     position: absolute;
-    right: -7px;
-    top: 26%;
-    width: 20px;
-    height: 48%;
-    background: var(--od-strap);
-    border-radius: 8px;
-    box-shadow: 0 3px 8px rgba(0, 0, 0, .22);
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding-right: 3px;
-    box-sizing: border-box;
+    left: 54%;
+    bottom: 13px;
+    transform: translateX(-50%) rotate(-2deg);
+    font-family: 'Chalkboard SE', 'Segoe Print', 'Comic Sans MS', cursive;
+    font-size: 6.5px;
+    font-weight: 700;
+    letter-spacing: .1px;
+    color: var(--od-brand, var(--od-spine));
+    opacity: .88;
+    white-space: nowrap;
+    pointer-events: none;
     z-index: 4;
 }
 
-.od-book-btndot {
-    display: block;
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    background: #fdfdf8;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+/* 右侧同布料搭扣 + 白色圆钮 */
+.od-book-strap {
+    position: absolute;
+    right: -5px;
+    top: 78px;
+    width: 38px;
+    height: 35px;
+    box-sizing: border-box;
+    padding-left: 5px;
+    border-radius: 14px 9px 9px 14px;
+    background-color: var(--od-base, var(--od-c));
+    box-shadow:
+        -2px 3px 4px rgba(65, 45, 25, .18),
+        0 4px 7px rgba(65, 45, 25, .14),
+        inset 1px 1px 0 rgba(255, 255, 255, .22),
+        inset -1px -1px 0 rgba(0, 0, 0, .06);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    z-index: 5;
 }
 
-/* 底部书页（白色页块，微微比封面宽，带分层细线） */
+.od-book-btndot {
+    position: relative;
+    z-index: 2;
+    display: block;
+    width: 15px;
+    height: 15px;
+    flex: none;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 32%, #ffffff 0%, #fbfaf3 45%, #e9e3d4 78%, #d7d0c0 100%);
+    box-shadow:
+        0 2px 3px rgba(60, 40, 25, .28),
+        inset 0 -1px 1.5px rgba(90, 75, 55, .22),
+        inset 0 1px 1px rgba(255, 255, 255, .95);
+}
+
+/* 底部书页（米白页块，带分页细线，藏在封底边框里） */
 .od-book-pages {
     position: absolute;
-    left: -2px;
-    right: -2px;
-    bottom: 0;
+    left: 7px;
+    right: 5px;
+    bottom: 7px;
     height: 13px;
-    background:
-        linear-gradient(180deg, #fffdf4 0%, #f6f0df 100%);
-    background-image:
-        repeating-linear-gradient(180deg, rgba(160, 148, 120, 0) 0 2.4px, rgba(150, 138, 110, 0.42) 2.4px 3px),
-        linear-gradient(180deg, #fffdf4 0%, #f3ecda 100%);
-    border-radius: 2px 3px 5px 5px;
+    border-radius: 5px 9px 9px 5px;
+    background-color: #fbf4e6;
+    background-image: repeating-linear-gradient(180deg,
+        rgba(150, 135, 112, 0) 0 2.2px,
+        rgba(150, 135, 112, .45) 2.2px 2.8px);
     box-shadow:
-        0 2px 5px rgba(40, 50, 60, .16),
-        inset 0 1px 0 rgba(255, 255, 255, .9);
+        inset 0 2px 3px rgba(80, 50, 35, .28),
+        inset 0 -1px 2px rgba(255, 255, 255, .8),
+        -1px 1px 2px rgba(60, 45, 30, .25);
     z-index: 2;
 }
 
-/* 丝带书签（挂在书页左下方，垂出来） */
+/* 丝带书签（从书页里垂出来，燕尾缺口） */
 .od-book-ribbon {
     position: absolute;
-    left: 26px;
-    bottom: -14px;
-    width: 12px;
-    height: 24px;
-    background: var(--od-ribbon);
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+    left: 18px;
+    bottom: 3px;
+    width: 14px;
+    height: 22px;
+    background-color: var(--od-ribbon);
+    background-image: linear-gradient(90deg, rgba(0, 0, 0, .08), rgba(255, 255, 255, .12) 55%, rgba(0, 0, 0, .06));
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .16));
     z-index: 3;
 }
 
+/* ---- 豹纹布面款：焦糖豹纹 + 粉线缝边 + 橙色 DAILY 布标 + 黑弹力绳 + 粉爱心扣 ---- */
+.od-book[data-od-pattern="leopard"] .od-book-cover,
+.dmb-book[data-od-pattern="leopard"] .dmb-cover {
+    border-radius: 8px 13px 13px 9px;
+    background-color: #b98246;
+    background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'118'%20height%3D'170'%20viewBox%3D'0%200%20118%20170'%3E%3Cdefs%3E%3Cfilter%20id%3D'rough'%20x%3D'-35%25'%20y%3D'-35%25'%20width%3D'170%25'%20height%3D'170%25'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'.095'%20numOctaves%3D'2'%20seed%3D'9'%20result%3D'n'%2F%3E%3CfeDisplacementMap%20in%3D'SourceGraphic'%20in2%3D'n'%20scale%3D'2.4'%20xChannelSelector%3D'R'%20yChannelSelector%3D'G'%20result%3D'd'%2F%3E%3CfeGaussianBlur%20in%3D'd'%20stdDeviation%3D'.35'%2F%3E%3C%2Ffilter%3E%3Cfilter%20id%3D'soft'%20x%3D'-40%25'%20y%3D'-40%25'%20width%3D'180%25'%20height%3D'180%25'%3E%3CfeGaussianBlur%20stdDeviation%3D'5.5'%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Crect%20width%3D'118'%20height%3D'170'%20fill%3D'%239f6e3d'%2F%3E%3Cg%20filter%3D'url(%23soft)'%3E%3Cellipse%20cx%3D'18'%20cy%3D'20'%20rx%3D'30'%20ry%3D'36'%20fill%3D'%23b5824e'%20opacity%3D'.55'%2F%3E%3Cellipse%20cx%3D'88'%20cy%3D'22'%20rx%3D'34'%20ry%3D'38'%20fill%3D'%236d421f'%20opacity%3D'.52'%2F%3E%3Cellipse%20cx%3D'28'%20cy%3D'88'%20rx%3D'34'%20ry%3D'40'%20fill%3D'%237a4b24'%20opacity%3D'.50'%2F%3E%3Cellipse%20cx%3D'82'%20cy%3D'98'%20rx%3D'38'%20ry%3D'42'%20fill%3D'%23b27f4b'%20opacity%3D'.42'%2F%3E%3Cellipse%20cx%3D'16'%20cy%3D'148'%20rx%3D'28'%20ry%3D'34'%20fill%3D'%23ae7c48'%20opacity%3D'.42'%2F%3E%3Cellipse%20cx%3D'98'%20cy%3D'152'%20rx%3D'30'%20ry%3D'34'%20fill%3D'%236e4321'%20opacity%3D'.48'%2F%3E%3Cellipse%20cx%3D'55'%20cy%3D'55'%20rx%3D'26'%20ry%3D'26'%20fill%3D'%23b98753'%20opacity%3D'.30'%2F%3E%3C%2Fg%3E%3Cg%20filter%3D'url(%23soft)'%20opacity%3D'.5'%3E%3Cellipse%20cx%3D'40'%20cy%3D'45'%20rx%3D'9'%20ry%3D'7'%20fill%3D'%23563317'%2F%3E%3Cellipse%20cx%3D'72'%20cy%3D'118'%20rx%3D'10'%20ry%3D'8'%20fill%3D'%23563317'%2F%3E%3Cellipse%20cx%3D'30'%20cy%3D'145'%20rx%3D'8'%20ry%3D'9'%20fill%3D'%23563317'%2F%3E%3Cellipse%20cx%3D'102'%20cy%3D'70'%20rx%3D'8'%20ry%3D'9'%20fill%3D'%23563317'%2F%3E%3C%2Fg%3E%3Cg%20filter%3D'url(%23rough)'%3E%3Cg%20transform%3D'translate(7.69%206.30)%20rotate(21.6)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'3.97'%20ry%3D'3.82'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'0.5'%20cy%3D'0.1'%20rx%3D'2.59'%20ry%3D'2.36'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'5.97'%20cy%3D'0.49'%20rx%3D'2.85'%20ry%3D'4.38'%20transform%3D'rotate(14%205.97%200.49)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'3.49'%20cy%3D'4.49'%20rx%3D'2.95'%20ry%3D'4.77'%20transform%3D'rotate(44%203.49%204.49)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-1.32'%20cy%3D'5.61'%20rx%3D'3.25'%20ry%3D'4.53'%20transform%3D'rotate(100%20-1.32%205.61)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-1.78'%20cy%3D'-5.67'%20rx%3D'3.18'%20ry%3D'4.63'%20transform%3D'rotate(242%20-1.78%20-5.67)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'4.10'%20cy%3D'-4.51'%20rx%3D'3.52'%20ry%3D'4.22'%20transform%3D'rotate(310%204.10%20-4.51)'%20fill%3D'%231e1610'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(30.77%2010.20)%20rotate(-20.9)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.36'%20ry%3D'4.40'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-0.2'%20cy%3D'-0.9'%20rx%3D'3.50'%20ry%3D'2.72'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'5.10'%20cy%3D'5.52'%20rx%3D'4.31'%20ry%3D'5.19'%20transform%3D'rotate(41%205.10%205.52)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-1.09'%20cy%3D'7.38'%20rx%3D'4.22'%20ry%3D'5.32'%20transform%3D'rotate(93%20-1.09%207.38)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-7.45'%20cy%3D'2.56'%20rx%3D'4.15'%20ry%3D'4.95'%20transform%3D'rotate(150%20-7.45%202.56)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-7.03'%20cy%3D'-3.43'%20rx%3D'4.64'%20ry%3D'5.61'%20transform%3D'rotate(218%20-7.03%20-3.43)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-1.06'%20cy%3D'-6.87'%20rx%3D'4.51'%20ry%3D'4.90'%20transform%3D'rotate(263%20-1.06%20-6.87)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'5.65'%20cy%3D'-5.46'%20rx%3D'4.07'%20ry%3D'5.23'%20transform%3D'rotate(318%205.65%20-5.46)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'3.4'%20cy%3D'-12.2'%20rx%3D'1.9'%20ry%3D'2.4'%20fill%3D'%231e1610'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(61.25%2011.48)%20rotate(11.5)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.97'%20ry%3D'4.55'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'1.0'%20cy%3D'-0.3'%20rx%3D'3.24'%20ry%3D'2.82'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'7.45'%20cy%3D'0.41'%20rx%3D'3.75'%20ry%3D'5.14'%20transform%3D'rotate(-6%207.45%200.41)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'4.39'%20cy%3D'5.45'%20rx%3D'4.42'%20ry%3D'5.52'%20transform%3D'rotate(53%204.39%205.45)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-6.16'%20cy%3D'3.27'%20rx%3D'4.15'%20ry%3D'5.10'%20transform%3D'rotate(162%20-6.16%203.27)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-6.08'%20cy%3D'-3.35'%20rx%3D'4.23'%20ry%3D'5.37'%20transform%3D'rotate(206%20-6.08%20-3.35)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-1.04'%20cy%3D'-6.72'%20rx%3D'4.07'%20ry%3D'5.90'%20transform%3D'rotate(264%20-1.04%20-6.72)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'4.79'%20cy%3D'-5.98'%20rx%3D'3.92'%20ry%3D'5.93'%20transform%3D'rotate(318%204.79%20-5.98)'%20fill%3D'%23211812'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(94.03%2012.25)%20rotate(0.4)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.11'%20ry%3D'4.34'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'1.0'%20cy%3D'-0.5'%20rx%3D'3.33'%20ry%3D'2.68'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'7.32'%20cy%3D'-0.36'%20rx%3D'3.87'%20ry%3D'4.86'%20transform%3D'rotate(1%207.32%20-0.36)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-1.75'%20cy%3D'6.54'%20rx%3D'4.38'%20ry%3D'5.39'%20transform%3D'rotate(99%20-1.75%206.54)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-6.64'%20cy%3D'3.02'%20rx%3D'4.10'%20ry%3D'5.59'%20transform%3D'rotate(150%20-6.64%203.02)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-7.11'%20cy%3D'-3.17'%20rx%3D'4.40'%20ry%3D'4.80'%20transform%3D'rotate(212%20-7.11%20-3.17)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-2.49'%20cy%3D'-6.78'%20rx%3D'3.84'%20ry%3D'5.50'%20transform%3D'rotate(248%20-2.49%20-6.78)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'4.70'%20cy%3D'-5.28'%20rx%3D'3.68'%20ry%3D'4.90'%20transform%3D'rotate(312%204.70%20-5.28)'%20fill%3D'%232b2018'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(113.09%2026.40)%20rotate(6.5)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.27'%20ry%3D'4.05'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-0.5'%20cy%3D'-1.1'%20rx%3D'2.78'%20ry%3D'2.51'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'3.72'%20cy%3D'4.90'%20rx%3D'3.60'%20ry%3D'4.47'%20transform%3D'rotate(48%203.72%204.90)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-1.63'%20cy%3D'6.22'%20rx%3D'3.48'%20ry%3D'5.06'%20transform%3D'rotate(99%20-1.63%206.22)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-5.16'%20cy%3D'2.91'%20rx%3D'3.55'%20ry%3D'5.25'%20transform%3D'rotate(159%20-5.16%202.91)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-5.18'%20cy%3D'-2.91'%20rx%3D'3.35'%20ry%3D'4.49'%20transform%3D'rotate(215%20-5.18%20-2.91)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-1.20'%20cy%3D'-6.56'%20rx%3D'3.34'%20ry%3D'5.12'%20transform%3D'rotate(251%20-1.20%20-6.56)'%20fill%3D'%231c140f'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(17.71%2030.12)%20rotate(33.3)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.28'%20ry%3D'4.27'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-1.0'%20cy%3D'-1.2'%20rx%3D'3.45'%20ry%3D'2.64'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'7.47'%20cy%3D'0.59'%20rx%3D'4.56'%20ry%3D'4.86'%20transform%3D'rotate(13%207.47%200.59)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'4.49'%20cy%3D'5.99'%20rx%3D'4.68'%20ry%3D'4.93'%20transform%3D'rotate(63%204.49%205.99)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-6.51'%20cy%3D'3.02'%20rx%3D'4.62'%20ry%3D'5.11'%20transform%3D'rotate(153%20-6.51%203.02)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-6.71'%20cy%3D'-2.84'%20rx%3D'4.42'%20ry%3D'5.17'%20transform%3D'rotate(201%20-6.71%20-2.84)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-1.00'%20cy%3D'-6.52'%20rx%3D'4.54'%20ry%3D'5.37'%20transform%3D'rotate(263%20-1.00%20-6.52)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'5.10'%20cy%3D'-4.88'%20rx%3D'4.05'%20ry%3D'5.53'%20transform%3D'rotate(309%205.10%20-4.88)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'11.5'%20cy%3D'6.7'%20rx%3D'2.8'%20ry%3D'2.8'%20fill%3D'%231c140f'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(46.11%2036.98)%20rotate(-17.5)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.64'%20ry%3D'4.54'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'1.1'%20cy%3D'-0.3'%20rx%3D'3.68'%20ry%3D'2.81'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'8.70'%20cy%3D'-0.14'%20rx%3D'4.49'%20ry%3D'5.61'%20transform%3D'rotate(-10%208.70%20-0.14)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'5.80'%20cy%3D'5.28'%20rx%3D'4.07'%20ry%3D'5.45'%20transform%3D'rotate(50%205.80%205.28)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-2.06'%20cy%3D'7.47'%20rx%3D'4.89'%20ry%3D'5.58'%20transform%3D'rotate(113%20-2.06%207.47)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-7.46'%20cy%3D'2.93'%20rx%3D'4.13'%20ry%3D'5.84'%20transform%3D'rotate(164%20-7.46%202.93)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-7.58'%20cy%3D'-3.80'%20rx%3D'5.00'%20ry%3D'5.72'%20transform%3D'rotate(200%20-7.58%20-3.80)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-2.36'%20cy%3D'-7.41'%20rx%3D'4.43'%20ry%3D'5.84'%20transform%3D'rotate(247%20-2.36%20-7.41)'%20fill%3D'%231e1610'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(79.37%2032.11)%20rotate(18.8)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.54'%20ry%3D'4.48'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-0.2'%20cy%3D'-0.3'%20rx%3D'3.61'%20ry%3D'2.78'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'8.55'%20cy%3D'-0.22'%20rx%3D'4.86'%20ry%3D'5.78'%20transform%3D'rotate(-1%208.55%20-0.22)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-1.23'%20cy%3D'7.26'%20rx%3D'4.17'%20ry%3D'5.82'%20transform%3D'rotate(101%20-1.23%207.26)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-7.48'%20cy%3D'3.22'%20rx%3D'4.21'%20ry%3D'5.13'%20transform%3D'rotate(145%20-7.48%203.22)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-7.96'%20cy%3D'-2.64'%20rx%3D'4.87'%20ry%3D'5.23'%20transform%3D'rotate(195%20-7.96%20-2.64)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-2.35'%20cy%3D'-6.60'%20rx%3D'4.14'%20ry%3D'5.47'%20transform%3D'rotate(258%20-2.35%20-6.60)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'4.46'%20cy%3D'-6.02'%20rx%3D'4.87'%20ry%3D'5.66'%20transform%3D'rotate(306%204.46%20-6.02)'%20fill%3D'%23211812'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(107.22%2044.43)%20rotate(12.6)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.57'%20ry%3D'4.33'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-1.0'%20cy%3D'-0.8'%20rx%3D'2.98'%20ry%3D'2.68'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'-1.02'%20cy%3D'6.78'%20rx%3D'3.71'%20ry%3D'4.97'%20transform%3D'rotate(93%20-1.02%206.78)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-6.17'%20cy%3D'3.35'%20rx%3D'3.67'%20ry%3D'5.15'%20transform%3D'rotate(161%20-6.17%203.35)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-5.76'%20cy%3D'-3.08'%20rx%3D'4.03'%20ry%3D'4.76'%20transform%3D'rotate(200%20-5.76%20-3.08)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-1.59'%20cy%3D'-7.05'%20rx%3D'4.03'%20ry%3D'5.50'%20transform%3D'rotate(265%20-1.59%20-7.05)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'3.46'%20cy%3D'-5.44'%20rx%3D'3.71'%20ry%3D'5.01'%20transform%3D'rotate(311%203.46%20-5.44)'%20fill%3D'%231c140f'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(4.26%2051.72)%20rotate(-0.8)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.13'%20ry%3D'4.30'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'0.9'%20cy%3D'0.5'%20rx%3D'2.69'%20ry%3D'2.66'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'6.07'%20cy%3D'0.65'%20rx%3D'3.33'%20ry%3D'4.92'%20transform%3D'rotate(-3%206.07%200.65)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'4.17'%20cy%3D'5.12'%20rx%3D'3.36'%20ry%3D'4.80'%20transform%3D'rotate(53%204.17%205.12)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-1.00'%20cy%3D'6.68'%20rx%3D'3.56'%20ry%3D'5.60'%20transform%3D'rotate(98%20-1.00%206.68)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-5.03'%20cy%3D'-3.40'%20rx%3D'3.25'%20ry%3D'5.11'%20transform%3D'rotate(217%20-5.03%20-3.40)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-1.69'%20cy%3D'-6.44'%20rx%3D'3.57'%20ry%3D'5.27'%20transform%3D'rotate(247%20-1.69%20-6.44)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'4.06'%20cy%3D'-5.62'%20rx%3D'3.47'%20ry%3D'5.51'%20transform%3D'rotate(301%204.06%20-5.62)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-10.6'%20cy%3D'2.3'%20rx%3D'2.3'%20ry%3D'2.7'%20fill%3D'%231e1610'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(32.85%2058.86)%20rotate(-18.4)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.70'%20ry%3D'4.34'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'0.6'%20cy%3D'-1.0'%20rx%3D'3.72'%20ry%3D'2.69'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'7.81'%20cy%3D'-0.28'%20rx%3D'4.45'%20ry%3D'5.54'%20transform%3D'rotate(1%207.81%20-0.28)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-0.99'%20cy%3D'6.75'%20rx%3D'4.55'%20ry%3D'5.07'%20transform%3D'rotate(92%20-0.99%206.75)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-8.20'%20cy%3D'2.67'%20rx%3D'5.02'%20ry%3D'4.95'%20transform%3D'rotate(149%20-8.20%202.67)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-7.88'%20cy%3D'-2.99'%20rx%3D'4.79'%20ry%3D'5.18'%20transform%3D'rotate(195%20-7.88%20-2.99)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-1.47'%20cy%3D'-6.95'%20rx%3D'5.07'%20ry%3D'5.21'%20transform%3D'rotate(258%20-1.47%20-6.95)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'5.07'%20cy%3D'-5.00'%20rx%3D'5.05'%20ry%3D'5.19'%20transform%3D'rotate(304%205.07%20-5.00)'%20fill%3D'%23281d16'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(64.48%2056.18)%20rotate(31.7)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.46'%20ry%3D'4.67'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'0.6'%20cy%3D'-0.8'%20rx%3D'3.56'%20ry%3D'2.89'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'8.44'%20cy%3D'-0.71'%20rx%3D'4.72'%20ry%3D'5.65'%20transform%3D'rotate(-13%208.44%20-0.71)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'5.85'%20cy%3D'5.70'%20rx%3D'4.80'%20ry%3D'5.38'%20transform%3D'rotate(54%205.85%205.70)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-1.38'%20cy%3D'7.29'%20rx%3D'4.36'%20ry%3D'6.02'%20transform%3D'rotate(97%20-1.38%207.29)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-6.65'%20cy%3D'3.09'%20rx%3D'3.95'%20ry%3D'5.59'%20transform%3D'rotate(156%20-6.65%203.09)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-7.00'%20cy%3D'-3.19'%20rx%3D'4.17'%20ry%3D'5.14'%20transform%3D'rotate(214%20-7.00%20-3.19)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-2.25'%20cy%3D'-7.42'%20rx%3D'4.58'%20ry%3D'5.76'%20transform%3D'rotate(253%20-2.25%20-7.42)'%20fill%3D'%23281d16'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(96.11%2063.67)%20rotate(-5.1)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.00'%20ry%3D'4.47'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'1.1'%20cy%3D'0.0'%20rx%3D'3.26'%20ry%3D'2.77'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'7.40'%20cy%3D'-0.49'%20rx%3D'3.71'%20ry%3D'5.04'%20transform%3D'rotate(-1%207.40%20-0.49)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'4.29'%20cy%3D'5.92'%20rx%3D'3.83'%20ry%3D'5.39'%20transform%3D'rotate(61%204.29%205.92)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-1.50'%20cy%3D'6.65'%20rx%3D'4.31'%20ry%3D'5.51'%20transform%3D'rotate(104%20-1.50%206.65)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-1.11'%20cy%3D'-6.85'%20rx%3D'4.26'%20ry%3D'5.61'%20transform%3D'rotate(270%20-1.11%20-6.85)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'3.92'%20cy%3D'-5.92'%20rx%3D'3.78'%20ry%3D'5.65'%20transform%3D'rotate(306%203.92%20-5.92)'%20fill%3D'%231e1610'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(117.57%2073.20)%20rotate(5.5)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.31'%20ry%3D'4.43'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'1.0'%20cy%3D'0.2'%20rx%3D'2.81'%20ry%3D'2.74'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'6.69'%20cy%3D'-0.25'%20rx%3D'3.29'%20ry%3D'5.50'%20transform%3D'rotate(3%206.69%20-0.25)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'4.41'%20cy%3D'5.42'%20rx%3D'3.23'%20ry%3D'5.79'%20transform%3D'rotate(39%204.41%205.42)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-1.57'%20cy%3D'6.58'%20rx%3D'3.70'%20ry%3D'5.59'%20transform%3D'rotate(113%20-1.57%206.58)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-5.74'%20cy%3D'2.60'%20rx%3D'3.66'%20ry%3D'5.57'%20transform%3D'rotate(164%20-5.74%202.60)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-1.68'%20cy%3D'-7.28'%20rx%3D'3.22'%20ry%3D'5.23'%20transform%3D'rotate(262%20-1.68%20-7.28)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'3.42'%20cy%3D'-5.86'%20rx%3D'3.48'%20ry%3D'5.54'%20transform%3D'rotate(294%203.42%20-5.86)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-1.3'%20cy%3D'-12.6'%20rx%3D'2.7'%20ry%3D'2.2'%20fill%3D'%232b2018'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(15.35%2081.78)%20rotate(18.8)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.78'%20ry%3D'4.36'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'0.1'%20cy%3D'-0.2'%20rx%3D'3.12'%20ry%3D'2.70'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'7.07'%20cy%3D'-0.70'%20rx%3D'3.67'%20ry%3D'5.36'%20transform%3D'rotate(4%207.07%20-0.70)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'3.99'%20cy%3D'6.16'%20rx%3D'3.95'%20ry%3D'5.65'%20transform%3D'rotate(51%203.99%206.16)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-1.42'%20cy%3D'6.58'%20rx%3D'4.18'%20ry%3D'5.62'%20transform%3D'rotate(97%20-1.42%206.58)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-6.09'%20cy%3D'3.06'%20rx%3D'3.59'%20ry%3D'5.13'%20transform%3D'rotate(154%20-6.09%203.06)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-1.07'%20cy%3D'-7.29'%20rx%3D'4.21'%20ry%3D'4.98'%20transform%3D'rotate(266%20-1.07%20-7.29)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'4.14'%20cy%3D'-5.43'%20rx%3D'4.20'%20ry%3D'5.43'%20transform%3D'rotate(314%204.14%20-5.43)'%20fill%3D'%231c140f'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(46.69%2082.70)%20rotate(-2.1)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.29'%20ry%3D'4.30'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-0.7'%20cy%3D'-0.1'%20rx%3D'3.45'%20ry%3D'2.66'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'8.11'%20cy%3D'0.25'%20rx%3D'4.31'%20ry%3D'5.61'%20transform%3D'rotate(8%208.11%200.25)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'4.35'%20cy%3D'5.74'%20rx%3D'4.70'%20ry%3D'5.06'%20transform%3D'rotate(50%204.35%205.74)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-1.37'%20cy%3D'6.69'%20rx%3D'4.48'%20ry%3D'4.72'%20transform%3D'rotate(94%20-1.37%206.69)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-6.48'%20cy%3D'2.97'%20rx%3D'4.14'%20ry%3D'5.12'%20transform%3D'rotate(147%20-6.48%202.97)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-2.03'%20cy%3D'-7.05'%20rx%3D'4.33'%20ry%3D'5.03'%20transform%3D'rotate(249%20-2.03%20-7.05)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'5.00'%20cy%3D'-5.33'%20rx%3D'4.65'%20ry%3D'5.40'%20transform%3D'rotate(317%205.00%20-5.33)'%20fill%3D'%23211812'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(79.53%2087.32)%20rotate(18.7)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.10'%20ry%3D'4.46'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'1.2'%20cy%3D'-0.4'%20rx%3D'3.32'%20ry%3D'2.76'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'4.69'%20cy%3D'6.08'%20rx%3D'3.77'%20ry%3D'4.91'%20transform%3D'rotate(54%204.69%206.08)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-1.22'%20cy%3D'7.18'%20rx%3D'3.99'%20ry%3D'5.56'%20transform%3D'rotate(105%20-1.22%207.18)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-6.56'%20cy%3D'3.14'%20rx%3D'3.91'%20ry%3D'5.81'%20transform%3D'rotate(144%20-6.56%203.14)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-7.31'%20cy%3D'-2.61'%20rx%3D'3.77'%20ry%3D'5.64'%20transform%3D'rotate(210%20-7.31%20-2.61)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-2.29'%20cy%3D'-7.20'%20rx%3D'3.81'%20ry%3D'5.66'%20transform%3D'rotate(260%20-2.29%20-7.20)'%20fill%3D'%23211812'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(109.67%2090.06)%20rotate(-13.2)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.62'%20ry%3D'4.56'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'0.2'%20cy%3D'-1.2'%20rx%3D'3.01'%20ry%3D'2.82'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'4.69'%20cy%3D'5.78'%20rx%3D'3.91'%20ry%3D'5.74'%20transform%3D'rotate(42%204.69%205.78)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-1.65'%20cy%3D'6.93'%20rx%3D'3.87'%20ry%3D'5.21'%20transform%3D'rotate(103%20-1.65%206.93)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-6.66'%20cy%3D'2.66'%20rx%3D'3.64'%20ry%3D'5.26'%20transform%3D'rotate(166%20-6.66%202.66)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-5.85'%20cy%3D'-2.76'%20rx%3D'3.45'%20ry%3D'5.48'%20transform%3D'rotate(212%20-5.85%20-2.76)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-0.92'%20cy%3D'-6.78'%20rx%3D'3.67'%20ry%3D'5.21'%20transform%3D'rotate(264%20-0.92%20-6.78)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'4.38'%20cy%3D'-4.87'%20rx%3D'4.04'%20ry%3D'5.00'%20transform%3D'rotate(312%204.38%20-4.87)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-1.4'%20cy%3D'12.9'%20rx%3D'2.1'%20ry%3D'1.8'%20fill%3D'%231e1610'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(6.75%20106.84)%20rotate(-6.7)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.02'%20ry%3D'4.43'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'1.0'%20cy%3D'-0.9'%20rx%3D'2.62'%20ry%3D'2.74'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'5.87'%20cy%3D'-0.29'%20rx%3D'3.14'%20ry%3D'5.56'%20transform%3D'rotate(-3%205.87%20-0.29)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'3.79'%20cy%3D'5.21'%20rx%3D'3.34'%20ry%3D'5.12'%20transform%3D'rotate(54%203.79%205.21)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-1.67'%20cy%3D'6.87'%20rx%3D'3.33'%20ry%3D'5.32'%20transform%3D'rotate(111%20-1.67%206.87)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-5.36'%20cy%3D'3.32'%20rx%3D'3.54'%20ry%3D'4.91'%20transform%3D'rotate(160%20-5.36%203.32)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-1.77'%20cy%3D'-6.23'%20rx%3D'3.35'%20ry%3D'4.90'%20transform%3D'rotate(244%20-1.77%20-6.23)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'3.18'%20cy%3D'-5.41'%20rx%3D'3.25'%20ry%3D'5.10'%20transform%3D'rotate(311%203.18%20-5.41)'%20fill%3D'%23211812'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(34.76%20110.48)%20rotate(23.7)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.35'%20ry%3D'4.41'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'0.0'%20cy%3D'1.1'%20rx%3D'3.49'%20ry%3D'2.73'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'7.62'%20cy%3D'0.14'%20rx%3D'4.10'%20ry%3D'4.85'%20transform%3D'rotate(-5%207.62%200.14)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'4.15'%20cy%3D'5.45'%20rx%3D'4.53'%20ry%3D'5.27'%20transform%3D'rotate(63%204.15%205.45)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-6.73'%20cy%3D'2.72'%20rx%3D'4.11'%20ry%3D'5.67'%20transform%3D'rotate(147%20-6.73%202.72)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-6.70'%20cy%3D'-2.82'%20rx%3D'4.36'%20ry%3D'5.15'%20transform%3D'rotate(196%20-6.70%20-2.82)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-1.91'%20cy%3D'-6.95'%20rx%3D'4.66'%20ry%3D'4.90'%20transform%3D'rotate(263%20-1.91%20-6.95)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'4.15'%20cy%3D'-5.43'%20rx%3D'4.10'%20ry%3D'5.13'%20transform%3D'rotate(313%204.15%20-5.43)'%20fill%3D'%23281d16'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(65.81%20108.84)%20rotate(-20.4)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.18'%20ry%3D'4.70'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'0.7'%20cy%3D'0.4'%20rx%3D'3.38'%20ry%3D'2.91'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'-1.38'%20cy%3D'7.17'%20rx%3D'3.86'%20ry%3D'5.38'%20transform%3D'rotate(103%20-1.38%207.17)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-6.64'%20cy%3D'3.79'%20rx%3D'4.19'%20ry%3D'5.96'%20transform%3D'rotate(147%20-6.64%203.79)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-6.54'%20cy%3D'-2.70'%20rx%3D'4.34'%20ry%3D'5.30'%20transform%3D'rotate(206%20-6.54%20-2.70)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-1.72'%20cy%3D'-7.82'%20rx%3D'4.38'%20ry%3D'5.59'%20transform%3D'rotate(261%20-1.72%20-7.82)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'4.33'%20cy%3D'-6.13'%20rx%3D'4.09'%20ry%3D'5.54'%20transform%3D'rotate(300%204.33%20-6.13)'%20fill%3D'%23281d16'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(99.99%20114.11)%20rotate(7.0)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.82'%20ry%3D'4.39'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-0.3'%20cy%3D'0.6'%20rx%3D'3.14'%20ry%3D'2.72'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'6.70'%20cy%3D'0.06'%20rx%3D'3.60'%20ry%3D'5.69'%20transform%3D'rotate(-0%206.70%200.06)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'4.37'%20cy%3D'5.95'%20rx%3D'3.80'%20ry%3D'5.62'%20transform%3D'rotate(58%204.37%205.95)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-6.86'%20cy%3D'2.80'%20rx%3D'4.19'%20ry%3D'4.90'%20transform%3D'rotate(160%20-6.86%202.80)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-5.96'%20cy%3D'-3.38'%20rx%3D'3.94'%20ry%3D'4.99'%20transform%3D'rotate(212%20-5.96%20-3.38)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-2.29'%20cy%3D'-7.10'%20rx%3D'3.49'%20ry%3D'5.70'%20transform%3D'rotate(262%20-2.29%20-7.10)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'4.13'%20cy%3D'-5.90'%20rx%3D'3.74'%20ry%3D'5.15'%20transform%3D'rotate(312%204.13%20-5.90)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'12.4'%20cy%3D'1.9'%20rx%3D'2.9'%20ry%3D'2.1'%20fill%3D'%231c140f'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(16.44%20134.56)%20rotate(22.7)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.26'%20ry%3D'4.47'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-0.8'%20cy%3D'-0.9'%20rx%3D'3.43'%20ry%3D'2.77'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'7.64'%20cy%3D'-0.12'%20rx%3D'3.91'%20ry%3D'5.13'%20transform%3D'rotate(-10%207.64%20-0.12)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'5.05'%20cy%3D'4.94'%20rx%3D'4.17'%20ry%3D'5.67'%20transform%3D'rotate(38%205.05%204.94)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-6.67'%20cy%3D'3.33'%20rx%3D'4.19'%20ry%3D'5.84'%20transform%3D'rotate(162%20-6.67%203.33)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-7.41'%20cy%3D'-2.75'%20rx%3D'3.80'%20ry%3D'5.05'%20transform%3D'rotate(205%20-7.41%20-2.75)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-2.48'%20cy%3D'-6.65'%20rx%3D'3.93'%20ry%3D'5.76'%20transform%3D'rotate(247%20-2.48%20-6.65)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'4.70'%20cy%3D'-5.11'%20rx%3D'3.86'%20ry%3D'5.49'%20transform%3D'rotate(305%204.70%20-5.11)'%20fill%3D'%23211812'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(51.16%20136.83)%20rotate(-16.1)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.70'%20ry%3D'4.35'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-0.1'%20cy%3D'0.7'%20rx%3D'3.72'%20ry%3D'2.69'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'8.42'%20cy%3D'-0.51'%20rx%3D'4.18'%20ry%3D'4.76'%20transform%3D'rotate(1%208.42%20-0.51)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'5.74'%20cy%3D'5.19'%20rx%3D'4.45'%20ry%3D'4.85'%20transform%3D'rotate(39%205.74%205.19)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-2.33'%20cy%3D'6.77'%20rx%3D'4.82'%20ry%3D'4.90'%20transform%3D'rotate(109%20-2.33%206.77)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-6.98'%20cy%3D'3.41'%20rx%3D'4.35'%20ry%3D'5.57'%20transform%3D'rotate(150%20-6.98%203.41)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-2.02'%20cy%3D'-6.49'%20rx%3D'4.59'%20ry%3D'5.04'%20transform%3D'rotate(254%20-2.02%20-6.49)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'5.79'%20cy%3D'-5.23'%20rx%3D'5.07'%20ry%3D'5.14'%20transform%3D'rotate(312%205.79%20-5.23)'%20fill%3D'%231c140f'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(81.00%20131.88)%20rotate(8.1)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.27'%20ry%3D'4.35'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'0.1'%20cy%3D'0.2'%20rx%3D'3.44'%20ry%3D'2.69'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'7.19'%20cy%3D'0.69'%20rx%3D'4.45'%20ry%3D'5.21'%20transform%3D'rotate(8%207.19%200.69)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'4.71'%20cy%3D'4.88'%20rx%3D'4.01'%20ry%3D'5.66'%20transform%3D'rotate(57%204.71%204.88)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-2.38'%20cy%3D'6.90'%20rx%3D'3.84'%20ry%3D'5.23'%20transform%3D'rotate(105%20-2.38%206.90)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-6.37'%20cy%3D'3.09'%20rx%3D'4.03'%20ry%3D'5.08'%20transform%3D'rotate(148%20-6.37%203.09)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-6.78'%20cy%3D'-3.55'%20rx%3D'4.19'%20ry%3D'5.39'%20transform%3D'rotate(201%20-6.78%20-3.55)'%20fill%3D'%231e1610'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(113.22%20141.14)%20rotate(-5.9)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.10'%20ry%3D'4.23'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-0.5'%20cy%3D'-0.9'%20rx%3D'2.68'%20ry%3D'2.62'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'5.58'%20cy%3D'0.03'%20rx%3D'3.32'%20ry%3D'4.82'%20transform%3D'rotate(9%205.58%200.03)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'3.42'%20cy%3D'5.94'%20rx%3D'3.54'%20ry%3D'5.11'%20transform%3D'rotate(61%203.42%205.94)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-1.95'%20cy%3D'6.60'%20rx%3D'3.56'%20ry%3D'5.52'%20transform%3D'rotate(110%20-1.95%206.60)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-5.73'%20cy%3D'2.79'%20rx%3D'3.56'%20ry%3D'5.42'%20transform%3D'rotate(165%20-5.73%202.79)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-0.84'%20cy%3D'-6.93'%20rx%3D'3.14'%20ry%3D'4.81'%20transform%3D'rotate(262%20-0.84%20-6.93)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'3.15'%20cy%3D'-5.61'%20rx%3D'3.11'%20ry%3D'4.85'%20transform%3D'rotate(294%203.15%20-5.61)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-3.2'%20cy%3D'11.5'%20rx%3D'2.2'%20ry%3D'2.6'%20fill%3D'%231c140f'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(5.72%20159.55)%20rotate(-2.9)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'3.90'%20ry%3D'4.16'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-0.3'%20cy%3D'1.0'%20rx%3D'2.54'%20ry%3D'2.58'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'5.82'%20cy%3D'-0.49'%20rx%3D'3.05'%20ry%3D'4.95'%20transform%3D'rotate(-3%205.82%20-0.49)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-1.80'%20cy%3D'6.32'%20rx%3D'2.92'%20ry%3D'4.97'%20transform%3D'rotate(110%20-1.80%206.32)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-4.74'%20cy%3D'2.98'%20rx%3D'3.11'%20ry%3D'5.32'%20transform%3D'rotate(142%20-4.74%202.98)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-5.10'%20cy%3D'-2.87'%20rx%3D'3.22'%20ry%3D'5.22'%20transform%3D'rotate(209%20-5.10%20-2.87)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-1.57'%20cy%3D'-6.06'%20rx%3D'3.26'%20ry%3D'5.09'%20transform%3D'rotate(251%20-1.57%20-6.06)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'3.44'%20cy%3D'-5.55'%20rx%3D'3.47'%20ry%3D'5.36'%20transform%3D'rotate(297%203.44%20-5.55)'%20fill%3D'%231c140f'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(34.65%20157.23)%20rotate(-11.0)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.44'%20ry%3D'4.34'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-1.2'%20cy%3D'0.5'%20rx%3D'3.55'%20ry%3D'2.68'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'7.40'%20cy%3D'0.55'%20rx%3D'4.79'%20ry%3D'5.37'%20transform%3D'rotate(10%207.40%200.55)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'4.55'%20cy%3D'5.31'%20rx%3D'4.11'%20ry%3D'5.32'%20transform%3D'rotate(57%204.55%205.31)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-1.11'%20cy%3D'6.81'%20rx%3D'4.85'%20ry%3D'5.29'%20transform%3D'rotate(98%20-1.11%206.81)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'-7.49'%20cy%3D'3.10'%20rx%3D'4.46'%20ry%3D'5.29'%20transform%3D'rotate(163%20-7.49%203.10)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-7.03'%20cy%3D'-2.75'%20rx%3D'4.82'%20ry%3D'5.51'%20transform%3D'rotate(205%20-7.03%20-2.75)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-1.38'%20cy%3D'-6.83'%20rx%3D'4.50'%20ry%3D'5.53'%20transform%3D'rotate(265%20-1.38%20-6.83)'%20fill%3D'%231e1610'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(67.76%20159.75)%20rotate(23.1)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.28'%20ry%3D'4.60'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-1.0'%20cy%3D'-0.2'%20rx%3D'3.44'%20ry%3D'2.85'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'7.82'%20cy%3D'0.58'%20rx%3D'4.23'%20ry%3D'6.00'%20transform%3D'rotate(-5%207.82%200.58)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-6.88'%20cy%3D'2.53'%20rx%3D'4.10'%20ry%3D'5.17'%20transform%3D'rotate(165%20-6.88%202.53)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-6.66'%20cy%3D'-3.21'%20rx%3D'4.10'%20ry%3D'5.08'%20transform%3D'rotate(209%20-6.66%20-3.21)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-2.14'%20cy%3D'-6.66'%20rx%3D'3.98'%20ry%3D'5.15'%20transform%3D'rotate(244%20-2.14%20-6.66)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'4.65'%20cy%3D'-5.37'%20rx%3D'3.99'%20ry%3D'6.02'%20transform%3D'rotate(310%204.65%20-5.37)'%20fill%3D'%231e1610'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(99.56%20162.02)%20rotate(-14.5)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'5.12'%20ry%3D'4.00'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'0.5'%20cy%3D'-0.7'%20rx%3D'3.34'%20ry%3D'2.48'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'7.59'%20cy%3D'-0.28'%20rx%3D'3.84'%20ry%3D'5.23'%20transform%3D'rotate(-0%207.59%20-0.28)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'4.73'%20cy%3D'4.93'%20rx%3D'3.70'%20ry%3D'4.77'%20transform%3D'rotate(43%204.73%204.93)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-1.76'%20cy%3D'6.26'%20rx%3D'4.39'%20ry%3D'4.99'%20transform%3D'rotate(111%20-1.76%206.26)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-6.83'%20cy%3D'-3.19'%20rx%3D'3.96'%20ry%3D'4.43'%20transform%3D'rotate(217%20-6.83%20-3.19)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-2.02'%20cy%3D'-6.05'%20rx%3D'4.31'%20ry%3D'4.74'%20transform%3D'rotate(264%20-2.02%20-6.05)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'5.39'%20cy%3D'-4.99'%20rx%3D'4.13'%20ry%3D'4.91'%20transform%3D'rotate(305%205.39%20-4.99)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'10.7'%20cy%3D'6.8'%20rx%3D'2.5'%20ry%3D'1.7'%20fill%3D'%23281d16'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(22.54%20177.61)%20rotate(19.7)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.06'%20ry%3D'3.75'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-0.9'%20cy%3D'0.5'%20rx%3D'2.65'%20ry%3D'2.32'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'5.59'%20cy%3D'-0.56'%20rx%3D'3.08'%20ry%3D'4.66'%20transform%3D'rotate(-1%205.59%20-0.56)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'4.09'%20cy%3D'4.61'%20rx%3D'2.97'%20ry%3D'4.74'%20transform%3D'rotate(45%204.09%204.61)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'-1.14'%20cy%3D'5.48'%20rx%3D'3.30'%20ry%3D'4.50'%20transform%3D'rotate(94%20-1.14%205.48)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-5.47'%20cy%3D'2.66'%20rx%3D'3.30'%20ry%3D'4.37'%20transform%3D'rotate(158%20-5.47%202.66)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-5.33'%20cy%3D'-2.25'%20rx%3D'3.28'%20ry%3D'4.59'%20transform%3D'rotate(196%20-5.33%20-2.25)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'4.00'%20cy%3D'-4.47'%20rx%3D'3.59'%20ry%3D'4.53'%20transform%3D'rotate(304%204.00%20-4.47)'%20fill%3D'%23281d16'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(55.12%20175.70)%20rotate(-17.2)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.53'%20ry%3D'3.63'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-0.6'%20cy%3D'0.3'%20rx%3D'2.95'%20ry%3D'2.25'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'6.84'%20cy%3D'-0.46'%20rx%3D'3.28'%20ry%3D'4.72'%20transform%3D'rotate(-10%206.84%20-0.46)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'4.46'%20cy%3D'4.13'%20rx%3D'3.28'%20ry%3D'4.17'%20transform%3D'rotate(53%204.46%204.13)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-1.79'%20cy%3D'5.91'%20rx%3D'3.49'%20ry%3D'4.31'%20transform%3D'rotate(108%20-1.79%205.91)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'-6.18'%20cy%3D'2.85'%20rx%3D'3.42'%20ry%3D'4.17'%20transform%3D'rotate(159%20-6.18%202.85)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'-6.28'%20cy%3D'-2.75'%20rx%3D'3.34'%20ry%3D'4.35'%20transform%3D'rotate(205%20-6.28%20-2.75)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'3.41'%20cy%3D'-4.71'%20rx%3D'3.97'%20ry%3D'4.59'%20transform%3D'rotate(294%203.41%20-4.71)'%20fill%3D'%23211812'%2F%3E%3C%2Fg%3E%3Cg%20transform%3D'translate(88.65%20176.72)%20rotate(24.3)'%3E%3Cellipse%20cx%3D'0'%20cy%3D'0'%20rx%3D'4.38'%20ry%3D'3.72'%20fill%3D'%23875429'%20opacity%3D'.9'%2F%3E%3Cellipse%20cx%3D'-0.6'%20cy%3D'-0.2'%20rx%3D'2.86'%20ry%3D'2.30'%20fill%3D'%23a06a37'%20opacity%3D'.5'%2F%3E%3Cellipse%20cx%3D'6.51'%20cy%3D'0.52'%20rx%3D'3.44'%20ry%3D'4.51'%20transform%3D'rotate(-3%206.51%200.52)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'3.72'%20cy%3D'4.88'%20rx%3D'3.60'%20ry%3D'4.44'%20transform%3D'rotate(62%203.72%204.88)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-1.70'%20cy%3D'5.98'%20rx%3D'3.77'%20ry%3D'4.07'%20transform%3D'rotate(95%20-1.70%205.98)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'-5.35'%20cy%3D'2.44'%20rx%3D'3.69'%20ry%3D'4.84'%20transform%3D'rotate(161%20-5.35%202.44)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'3.99'%20cy%3D'-4.27'%20rx%3D'3.28'%20ry%3D'4.73'%20transform%3D'rotate(316%203.99%20-4.27)'%20fill%3D'%231e1610'%2F%3E%3C%2Fg%3E%3Cellipse%20cx%3D'48'%20cy%3D'20'%20rx%3D'3.0'%20ry%3D'2.6'%20transform%3D'rotate(20%2048%2020)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'80'%20cy%3D'52'%20rx%3D'2.8'%20ry%3D'2.4'%20transform%3D'rotate(-15%2080%2052)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'68'%20rx%3D'2.6'%20ry%3D'2.4'%20transform%3D'rotate(10%2020%2068)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'62'%20cy%3D'76'%20rx%3D'3.0'%20ry%3D'2.8'%20transform%3D'rotate(0%2062%2076)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'104'%20cy%3D'76'%20rx%3D'2.6'%20ry%3D'2.8'%20transform%3D'rotate(15%20104%2076)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'24'%20cy%3D'98'%20rx%3D'2.8'%20ry%3D'2.6'%20transform%3D'rotate(-10%2024%2098)'%20fill%3D'%23211812'%2F%3E%3Cellipse%20cx%3D'55'%20cy%3D'102'%20rx%3D'2.4'%20ry%3D'2.2'%20transform%3D'rotate(20%2055%20102)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'90'%20cy%3D'102'%20rx%3D'2.8'%20ry%3D'2.6'%20transform%3D'rotate(5%2090%20102)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'8'%20cy%3D'122'%20rx%3D'2.6'%20ry%3D'2.8'%20transform%3D'rotate(0%208%20122)'%20fill%3D'%23281d16'%2F%3E%3Cellipse%20cx%3D'73'%20cy%3D'128'%20rx%3D'2.8'%20ry%3D'2.4'%20transform%3D'rotate(-12%2073%20128)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'104'%20cy%3D'132'%20rx%3D'2.4'%20ry%3D'2.6'%20transform%3D'rotate(10%20104%20132)'%20fill%3D'%232b2018'%2F%3E%3Cellipse%20cx%3D'26'%20cy%3D'146'%20rx%3D'2.6'%20ry%3D'2.8'%20transform%3D'rotate(-8%2026%20146)'%20fill%3D'%231c140f'%2F%3E%3Cellipse%20cx%3D'52'%20cy%3D'150'%20rx%3D'2.8'%20ry%3D'2.4'%20transform%3D'rotate(15%2052%20150)'%20fill%3D'%231e1610'%2F%3E%3Cellipse%20cx%3D'84'%20cy%3D'152'%20rx%3D'2.8'%20ry%3D'2.6'%20transform%3D'rotate(0%2084%20152)'%20fill%3D'%23281d16'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    background-size: 118px 170px;
+    background-repeat: no-repeat;
+    box-shadow:
+        0 6px 12px rgba(52, 34, 22, .22),
+        0 2px 4px rgba(52, 34, 22, .16),
+        inset 0 1px 0 rgba(255, 255, 255, .22),
+        inset -1px -1px 0 rgba(0, 0, 0, .10);
+}
+
+.od-book[data-od-pattern="leopard"] .od-bk-grain {
+    background-image:
+        repeating-linear-gradient(0deg, rgba(255, 224, 180, .055) 0 1px, rgba(0, 0, 0, 0) 1px 2.3px),
+        repeating-linear-gradient(90deg, rgba(40, 22, 8, .065) 0 1px, rgba(0, 0, 0, 0) 1px 2.3px),
+        var(--od-weave), var(--od-weather);
+    background-size: 2.3px 2.3px, 2.3px 2.3px, 96px 96px, 180px 180px;
+    opacity: .58;
+}
+
+/* 左侧布面装订凸条（同块豹纹布，靠明暗出立体感） */
+.od-book[data-od-pattern="leopard"] .od-book-cover::before {
+    content: '';
+    left: 14px;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    border-radius: 0;
+    background-color: transparent;
+    background-image: linear-gradient(90deg,
+        rgba(20, 10, 4, .42) 0%,
+        rgba(255, 235, 205, .16) 38%,
+        rgba(255, 235, 205, .04) 58%,
+        rgba(20, 10, 4, .28) 100%);
+    box-shadow:
+        -2.5px 0 4px rgba(30, 16, 6, .34),
+        2.5px 0 4px rgba(30, 16, 6, .30);
+    z-index: 2;
+}
+
+.od-book[data-od-pattern="leopard"] .od-book-cover::after { display: none; }
+
+/* 豹纹款专属装饰默认隐藏 */
+.od-bk-leo-stitch,
+.od-bk-daily,
+.od-book-elastics,
+.od-book-heart { display: none; }
+
+/* 粉白明线：装订条两侧双排竖线 + 封面顶部、右侧压边线 */
+.od-book[data-od-pattern="leopard"] .od-bk-leo-stitch {
+    display: block;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 3;
+    background-image:
+        repeating-linear-gradient(180deg, #e6a9ba 0 3px, rgba(0, 0, 0, 0) 3px 5.2px),
+        repeating-linear-gradient(180deg, #e6a9ba 0 3px, rgba(0, 0, 0, 0) 3px 5.2px),
+        repeating-linear-gradient(180deg, #de9cae 0 3px, rgba(0, 0, 0, 0) 3px 5.2px),
+        repeating-linear-gradient(90deg, #de9cae 0 3px, rgba(0, 0, 0, 0) 3px 5.2px);
+    background-repeat: no-repeat;
+    background-size:
+        1.1px calc(100% - 11px),
+        1.1px calc(100% - 11px),
+        1.1px calc(100% - 11px),
+        calc(100% - 11px) 1.1px;
+    background-position:
+        12.2px 5.5px,
+        20.2px 5.5px,
+        calc(100% - 4.2px) 5.5px,
+        5.5px 3.8px;
+    opacity: .8;
+}
+
+/* 橙色竖向 DAILY 布标 */
+.od-book[data-od-pattern="leopard"] .od-bk-daily {
+    display: flex;
+    position: absolute;
+    left: 22.5px;
+    top: 19px;
+    width: 8px;
+    height: 29px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1.5px;
+    background: linear-gradient(90deg, #f0a044 0%, #e78b2c 52%, #cb7118 100%);
+    box-shadow:
+        1px 1.6px 2.4px rgba(35, 18, 4, .45),
+        0 0 0 .4px rgba(140, 65, 6, .5),
+        inset 0 1px 0 rgba(255, 220, 170, .5);
+    transform: rotate(.8deg);
+    z-index: 5;
+}
+
+.od-bk-daily i {
+    display: block;
+    font-style: normal;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 4.6px;
+    line-height: 1;
+    font-weight: 800;
+    letter-spacing: .34px;
+    color: #a84b08;
+    text-shadow: 0 .5px .3px rgba(255, 220, 170, .42);
+    transform: rotate(90deg);
+    white-space: nowrap;
+}
+
+/* 两条黑色弹力绳（并排贴在封面右侧，上下都收在封面边缘以内，模拟绑住书本） */
+.od-book[data-od-pattern="leopard"] .od-book-elastics {
+    display: flex;
+    position: absolute;
+    left: 101.8px;
+    top: 0;
+    bottom: 0;
+    width: 4.5px;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 6;
+}
+
+.od-book-elastics i {
+    display: block;
+    width: 1.8px;
+    height: 100%;
+    border-radius: .5px;
+    background: linear-gradient(90deg, #040303 0%, #241d18 48%, #070605 100%);
+}
+
+.od-book-elastics i:last-child {
+    width: 1.7px;
+    background: linear-gradient(90deg, #070605 0%, #1e1814 50%, #040303 100%);
+}
+
+/* 粉色爱心纽扣（压在弹力绳上） */
+.od-book[data-od-pattern="leopard"] .od-book-heart {
+    display: block;
+    position: absolute;
+    left: 85.3px;
+    top: 120.8px;
+    width: 32px;
+    height: 28px;
+    pointer-events: none;
+    z-index: 7;
+    filter: drop-shadow(0 1.2px 1.1px rgba(45, 20, 22, .42));
+}
+
+.od-book-heart svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+/* 豹纹款没有椭圆贴纸、搭扣、品牌小字：月份直接以白色手写体印在布面上 */
+.od-book[data-od-pattern="leopard"] .od-book-label {
+    left: 53.5%;
+    top: 141.5px;
+    transform: translateX(-50%);
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    display: block;
+}
+
+.od-book[data-od-pattern="leopard"] .od-book-label::before,
+.od-book[data-od-pattern="leopard"] .od-bk-lines,
+.od-book[data-od-pattern="leopard"] .od-bk-brand,
+.od-book[data-od-pattern="leopard"] .od-book-strap { display: none; }
+
+.od-book[data-od-pattern="leopard"] .od-bk-en {
+    font-family: 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', 'Snell Roundhand', cursive;
+    font-style: italic;
+    font-size: 9.9px;
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: .15px;
+    color: #fff8ee;
+    text-shadow:
+        0 .9px 1.2px rgba(26, 15, 8, .62),
+        0 0 2px rgba(30, 18, 10, .35);
+    transform: rotate(-2deg);
+    z-index: 4;
+}
+
+/* 豹纹款：底部窄粉色丝带书签 */
+.od-book[data-od-pattern="leopard"] .od-book-ribbon {
+    left: 14.5px;
+    bottom: 2px;
+    width: 5px;
+    height: 18px;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .22));
+}
+
 /* ---- 右侧信息 ---- */
-.od-info { margin-top: 66px; }
+.od-info { margin-top: 74px; }
 
 .od-info-count {
     font-size: calc(15px * var(--app-font-scale, 1));
@@ -873,23 +1221,110 @@ body.dark-mode #diary-screen .content {
     background: linear-gradient(180deg, #20242a 0%, #1b1f24 100%);
 }
 
+#diary-screen .diary-head-left {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+#diary-screen .diary-head-left .back-btn {
+    flex: none;
+}
+
+#diary-screen .diary-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
+#diary-screen .diary-head-actions .od-char-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#diary-screen .diary-head-actions .od-icon-btn {
+    width: 32px;
+    height: 32px;
+    background: rgba(255, 255, 255, 0.52);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    backdrop-filter: blur(14px) saturate(1.3);
+    box-shadow:
+        0 1px 4px rgba(66, 82, 98, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    color: #465360;
+    transition: transform .15s ease, box-shadow .2s ease;
+}
+
+#diary-screen .diary-head-actions .od-icon-btn svg {
+    width: 18px;
+    height: 18px;
+}
+
+#diary-screen .diary-head-actions .od-icon-btn:active {
+    transform: scale(0.94);
+}
+
+#diary-char-menu {
+    left: 48px;
+    right: auto;
+    transform-origin: top left;
+}
+
+#diary-screen .diary-head-left .dcb-name {
+    max-width: 76px;
+}
+
+#diary-screen .diary-beautify-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.52);
+    backdrop-filter: blur(14px) saturate(1.3);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    box-shadow:
+        0 1px 4px rgba(66, 82, 98, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    color: #465360;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform .15s ease, box-shadow .2s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#diary-screen .diary-beautify-btn svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+}
+
+#diary-screen .diary-beautify-btn:active {
+    transform: scale(0.94);
+}
+
 #diary-screen .diary-char-btn {
     width: auto;
     min-width: 0;
     height: 32px;
     padding: 3px 10px 3px 4px;
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.88);
-    backdrop-filter: blur(14px) saturate(1.4);
-    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    background: rgba(255, 255, 255, 0.52);
+    backdrop-filter: blur(14px) saturate(1.3);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
     border: none;
     box-shadow:
-        0 2px 10px rgba(31, 38, 55, 0.16),
-        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        0 1px 4px rgba(66, 82, 98, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
     display: flex;
     align-items: center;
     gap: 6px;
-    color: #111;
+    color: #37434e;
     transition: transform .15s ease, box-shadow .2s ease;
 }
 
@@ -1349,22 +1784,24 @@ body.dark-mode .odc-dots { box-shadow: 0 2px 6px rgba(0, 0, 0, .5), 0 6px 16px r
     flex: none;
     border: none;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.78);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    color: #4a5560;
+    background: rgba(255, 255, 255, 0.52);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    backdrop-filter: blur(14px) saturate(1.3);
+    color: #465360;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 1px 6px rgba(80, 90, 110, 0.12);
+    box-shadow:
+        0 1px 4px rgba(66, 82, 98, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
     transition: transform .18s ease, background .18s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
 .od-icon-btn svg { width: 17px; height: 17px; }
 
-.od-icon-btn:active { transform: scale(0.88); background: #fff; }
+.od-icon-btn:active { transform: scale(0.88); background: rgba(255, 255, 255, 0.78); }
 
 body.dark-mode .od-icon-btn {
     background: rgba(60, 66, 76, 0.72);
@@ -1390,6 +1827,64 @@ body.dark-mode .od-icon-btn {
     60%  { transform: scale(1.04); opacity: 1; }
     100% { transform: scale(1); opacity: 1; }
 }
+
+/* ---- 写日记确认弹窗（跟日记页同款浅蓝灰柔和果冻感） ---- */
+#od-write-confirm-modal {
+    background: rgba(45, 55, 68, 0.24);
+}
+#od-write-confirm-modal .od-confirm-card {
+    width: min(288px, 82vw);
+    box-sizing: border-box;
+    padding: 24px 20px 18px;
+    border-radius: 24px;
+    background: rgba(250, 252, 253, 0.96);
+    -webkit-backdrop-filter: blur(20px) saturate(1.3);
+    backdrop-filter: blur(20px) saturate(1.3);
+    box-shadow:
+        0 16px 44px rgba(52, 68, 86, 0.20),
+        0 2px 8px rgba(52, 68, 86, 0.07),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    animation: odJellyPop .36s cubic-bezier(.34, 1.56, .64, 1);
+    transform-origin: 50% 45%;
+}
+.od-confirm-title {
+    text-align: center;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #37434e;
+    letter-spacing: .3px;
+    line-height: 1.45;
+}
+.od-confirm-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+}
+.od-confirm-btn {
+    flex: 1;
+    height: 40px;
+    border: none;
+    border-radius: 999px;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .15s ease, background .18s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+.od-confirm-btn:active { transform: scale(.96); }
+.od-confirm-cancel {
+    background: rgba(232, 238, 242, 0.92);
+    color: #5c6975;
+}
+.od-confirm-ok {
+    background: #5d7f96;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(70, 100, 122, 0.22);
+}
+body.dark-mode #od-write-confirm-modal .od-confirm-card { background: rgba(38, 43, 51, 0.96); }
+body.dark-mode .od-confirm-title { color: #e2e7ee; }
+body.dark-mode .od-confirm-cancel { background: #343b45; color: #aeb6bf; }
+body.dark-mode .od-confirm-ok { background: #4a7dff; }
 
 .od-auto-head {
     display: flex;
@@ -1434,6 +1929,56 @@ body.dark-mode .od-icon-btn {
     color: #3c4450;
     font-weight: 600;
 }
+
+.od-auto-row-sep {
+    margin-top: 10px;
+    padding-top: 13px;
+    border-top: 1px solid #eef0f4;
+}
+
+/* ---------- 日记正文里的手绘小表情（线条图标 + 手绘颜文字） ---------- */
+.od-emote {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.22em;
+    height: 1.22em;
+    margin: 0 .04em;
+    vertical-align: -.22em;
+    line-height: 1;
+    overflow: visible;
+    pointer-events: none;
+    user-select: none;
+}
+.od-emote svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    transform: rotate(var(--od-emote-tilt, -1.5deg));
+}
+.od-emote path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.od-emote-default { color: #44413b; }
+.od-emote-anger {
+    color: #f27c5f;
+    filter: drop-shadow(0 0 .8px rgba(240, 120, 90, .55)) blur(.22px);
+}
+.od-emote-sweat { color: #6f8ea3; }
+.od-emote .ghost { opacity: .36; stroke-width: 1.4px; }
+.od-emote .main { stroke-width: 2.5px; }
+.od-emote .thin { stroke-width: 1.7px; }
+.od-emote .thick { stroke-width: 3.25px; }
+.od-emote .mark { fill: currentColor; stroke: none; }
+.od-emote .bold { stroke-width: 3.8px; }
+.od-emote-anger .lobe { stroke-width: 6.2px; }
+.od-emote-anger .ghost .lobe { stroke-width: 6.8px; opacity: .5; }
+.od-emote .dot { fill: currentColor; stroke: none; }
+
 
 .od-auto-freq-area { padding-top: 10px; }
 
@@ -1539,6 +2084,7 @@ body.dark-mode .od-icon-btn {
 body.dark-mode .od-auto-card { background: #262b33; }
 body.dark-mode .od-auto-title { color: #e2e7ee; }
 body.dark-mode .od-auto-row-label { color: #c3cad3; }
+body.dark-mode .od-auto-row-sep { border-top-color: rgba(255, 255, 255, .08); }
 body.dark-mode .od-auto-close { background: #343b45; color: #9aa3ad; }
 body.dark-mode .od-freq-pill { background: #343b45; color: #aeb6bf; }
 body.dark-mode .od-freq-pill.on { background: #4a7dff; color: #fff; }
@@ -2569,4 +3115,1221 @@ body.dark-mode .odpc-save { color: #eef1f7; }
     background: rgba(201,138,45,.12); color: #8b6a34; cursor: pointer;
     font-size: calc(12px * var(--app-font-scale, 1)); font-family: inherit;
     -webkit-tap-highlight-color: transparent;
+}
+
+/* =========================================================
+   日记美化页 + 居中翻阅书架
+   ========================================================= */
+#diary-beautify-screen {
+    background: linear-gradient(180deg, #f0f4f6 0%, #e9eef2 100%);
+}
+#diary-beautify-screen .app-header {
+    background: #f0f4f6;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-bottom: none;
+    box-shadow: none;
+}
+#diary-beautify-screen .app-header .title { color: #2e3a42; font-weight: 600; }
+#diary-beautify-screen .app-header .back-btn { color: #3f4a52; }
+#diary-beautify-screen .content {
+    background: transparent;
+    padding: 8px 20px 36px;
+    box-sizing: border-box;
+}
+body.dark-mode #diary-beautify-screen { background: linear-gradient(180deg, #20242a 0%, #1b1f24 100%); }
+body.dark-mode #diary-beautify-screen .app-header { background: #20242a; }
+body.dark-mode #diary-beautify-screen .app-header .title,
+body.dark-mode #diary-beautify-screen .app-header .back-btn { color: #dfe6ea; }
+
+#diary-beautify-screen .app-header .diary-beautify-save-btn {
+    height: 32px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow:
+        0 2px 10px rgba(31, 38, 55, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    color: #161616;
+    font-family: inherit;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .15s ease, box-shadow .2s ease;
+}
+#diary-beautify-screen .app-header .diary-beautify-save-btn:active { transform: scale(0.94); }
+
+.db-section { max-width: 520px; margin: 0 auto; }
+.db-setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, .86);
+    background: rgba(255, 255, 255, .62);
+    box-shadow: 0 4px 16px rgba(80, 100, 115, .07), inset 0 1px 0 rgba(255, 255, 255, .82);
+    backdrop-filter: blur(12px) saturate(1.25);
+    -webkit-backdrop-filter: blur(12px) saturate(1.25);
+}
+body.dark-mode .db-setting-row {
+    background: rgba(46, 52, 60, .62);
+    border-color: rgba(255, 255, 255, .08);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.db-section-title {
+    margin: 0;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 500;
+    color: #2e3a42;
+    letter-spacing: .2px;
+    white-space: nowrap;
+}
+body.dark-mode .db-section-title { color: #dfe6ea; }
+
+.db-layout-switch {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    flex: none;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(63, 78, 90, .09);
+    box-shadow: inset 0 1px 2px rgba(63, 78, 90, .08);
+}
+body.dark-mode .db-layout-switch {
+    background: rgba(255, 255, 255, .08);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .22);
+}
+.db-layout-thumb {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: calc(50% - 3px);
+    border-radius: 999px;
+    background: #3f4e5a;
+    box-shadow: 0 2px 6px rgba(40, 55, 65, .24), inset 0 1px 0 rgba(255, 255, 255, .12);
+    transition: transform .24s cubic-bezier(.22, .8, .28, 1);
+    pointer-events: none;
+}
+body.dark-mode .db-layout-thumb {
+    background: #dfe6ea;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+.db-layout-switch[data-value="carousel"] .db-layout-thumb { transform: translateX(100%); }
+.db-layout-btn {
+    position: relative;
+    z-index: 1;
+    min-width: 64px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-family: inherit;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: .1px;
+    color: #5f6f7a;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: color .2s ease;
+}
+.db-layout-btn.is-active { color: #fff; }
+body.dark-mode .db-layout-btn { color: #9aa8b2; }
+body.dark-mode .db-layout-btn.is-active { color: #20242a; }
+.db-layout-btn:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+
+.db-entry-row {
+    margin-top: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    font-family: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .15s ease;
+}
+.db-entry-row:active { transform: scale(.985); }
+.db-entry-chevron {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: #8a98a2;
+}
+body.dark-mode .db-entry-chevron { color: #94a3ad; }
+
+/* ---------- 日记本样式：全屏选择页 ---------- */
+#diary-book-style-screen {
+    background: linear-gradient(180deg, #f0f4f6 0%, #e9eef2 100%);
+}
+#diary-book-style-screen .app-header {
+    background: #f0f4f6;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-bottom: none;
+    box-shadow: none;
+}
+#diary-book-style-screen .app-header .title { color: #2e3a42; font-weight: 600; }
+#diary-book-style-screen .app-header .back-btn { color: #3f4a52; }
+#diary-book-style-screen .dbs-char-btn {
+    width: auto;
+    min-width: 0;
+    height: 32px;
+    margin-left: auto;
+    padding: 3px 10px 3px 4px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    border: none;
+    box-shadow:
+        0 2px 10px rgba(31, 38, 55, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #111;
+    transition: transform .15s ease, box-shadow .2s ease;
+}
+#diary-book-style-screen .dbs-char-btn:active { transform: scale(0.94); }
+body.dark-mode #diary-book-style-screen .dbs-char-btn {
+    background: rgba(58, 64, 72, 0.88);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .08);
+    color: #e6edf1;
+}
+#diary-book-style-screen .content {
+    background: transparent;
+    padding: 6px 18px 40px;
+    box-sizing: border-box;
+}
+body.dark-mode #diary-book-style-screen { background: linear-gradient(180deg, #20242a 0%, #1b1f24 100%); }
+body.dark-mode #diary-book-style-screen .app-header { background: #20242a; }
+body.dark-mode #diary-book-style-screen .app-header .title,
+body.dark-mode #diary-book-style-screen .app-header .back-btn { color: #dfe6ea; }
+
+#dbs-content { width: 100%; max-width: 520px; margin: 0 auto; box-sizing: border-box; }
+.dbs-empty {
+    padding: 90px 0;
+    text-align: center;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #8b98a1;
+}
+.dbs-years { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.dbs-year {
+    width: 100%;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, .86);
+    background: rgba(255, 255, 255, .62);
+    box-shadow: 0 4px 16px rgba(80, 100, 115, .07), inset 0 1px 0 rgba(255, 255, 255, .82);
+    backdrop-filter: blur(12px) saturate(1.25);
+    -webkit-backdrop-filter: blur(12px) saturate(1.25);
+    overflow: hidden;
+    box-sizing: border-box;
+}
+.dbs-year-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 14px 16px;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+.dbs-year:not(.is-collapsed) .dbs-year-head { border-bottom: 1px solid rgba(63, 78, 90, .07); }
+.dbs-year-label {
+    font-size: calc(14.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #2e3a42;
+    letter-spacing: .2px;
+    line-height: 1.3;
+}
+.dbs-year-chevron {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    color: #7b8b95;
+    transition: transform .22s ease;
+}
+.dbs-year.is-collapsed .dbs-year-chevron { transform: rotate(-90deg); }
+.dbs-year-body { display: flex; flex-direction: column; }
+.dbs-year.is-collapsed .dbs-year-body { display: none; }
+.dbs-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 9px 16px 11px;
+    box-sizing: border-box;
+}
+.dbs-year-body .dbs-row + .dbs-row { border-top: 1px solid rgba(63, 78, 90, .055); }
+.dbs-month {
+    flex: 1;
+    min-width: 0;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 500;
+    color: #3f4e5a;
+    letter-spacing: .2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dbs-select-wrap {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 9px 0 10px;
+    border-radius: 999px;
+    background: rgba(63, 78, 90, .08);
+    box-shadow: inset 0 1px 2px rgba(63, 78, 90, .08);
+    box-sizing: border-box;
+}
+.dbs-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--dbs-dot, #b7b28a);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .10), 0 1px 2px rgba(0, 0, 0, .12);
+    flex: none;
+}
+.dbs-select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    border: 0;
+    outline: none;
+    background: transparent;
+    margin: 0;
+    padding: 0 15px 0 0;
+    height: 100%;
+    width: calc(88px * var(--app-font-scale, 1));
+    font-family: inherit;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    font-weight: 500;
+    color: #2e3a42;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+.dbs-chevron {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    width: 13px;
+    height: 13px;
+    margin-top: -6.5px;
+    color: #7b8b95;
+    pointer-events: none;
+}
+body.dark-mode .dbs-year {
+    background: rgba(46, 52, 60, .62);
+    border-color: rgba(255, 255, 255, .08);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+body.dark-mode .dbs-year:not(.is-collapsed) .dbs-year-head { border-bottom-color: rgba(255, 255, 255, .07); }
+body.dark-mode .dbs-year-body .dbs-row + .dbs-row { border-top-color: rgba(255, 255, 255, .06); }
+body.dark-mode .dbs-year-label { color: #dfe6ea; }
+body.dark-mode .dbs-year-chevron { color: #a9b6bd; }
+body.dark-mode .dbs-month { color: #cdd8df; }
+body.dark-mode .dbs-select-wrap {
+    background: rgba(255, 255, 255, .08);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .22);
+}
+body.dark-mode .dbs-select { color: #e6edf1; }
+body.dark-mode .dbs-chevron { color: #a9b6bd; }
+
+/* ---------- 居中翻阅大书本书架 ---------- */
+.od-carousel-wrap {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: calc(100dvh - 236px);
+    padding-bottom: 4px;
+}
+.od-carousel {
+    display: flex;
+    overflow: hidden;
+    padding: 16px calc((100% - 196px) / 2) 12px;
+    box-sizing: border-box;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    outline: none;
+}
+.od-carousel:active { cursor: grabbing; }
+.od-carousel::-webkit-scrollbar { display: none; }
+.od-carousel-item {
+    flex: 0 0 196px;
+    width: 196px;
+    height: 344px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+.od-carousel-item .od-book {
+    transform: scale(.9);
+    opacity: .55;
+    transform-origin: center center;
+    transition: transform .32s cubic-bezier(.22, .8, .28, 1), opacity .32s ease;
+    will-change: transform;
+}
+.od-carousel-item.is-active .od-book {
+    transform: scale(1.72);
+    opacity: 1;
+    z-index: 2;
+}
+.od-carousel-item .od-book.od-pressing { transform: scale(.86); }
+.od-carousel-item.is-active .od-book.od-pressing { transform: scale(1.6); }
+.od-carousel-item.is-active .od-book:active { transform: scale(1.64); }
+
+.od-carousel-meta {
+    margin-top: 8px;
+    min-height: 48px;
+    text-align: center;
+    padding: 0 12px;
+}
+.od-carousel-month {
+    font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+    font-size: calc(19px * var(--app-font-scale, 1));
+    color: #3f4a52;
+    letter-spacing: .3px;
+    line-height: 1.3;
+}
+.od-carousel-sub {
+    margin-top: 6px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    color: #7f8e97;
+    line-height: 1.4;
+}
+body.dark-mode .od-carousel-month { color: #dfe6ea; }
+body.dark-mode .od-carousel-sub { color: #8b969e; }
+
+.od-carousel-dots {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    min-height: 6px;
+    margin-top: 12px;
+    padding: 0 16px;
+}
+.od-carousel-dot {
+    display: block;
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(90, 104, 112, .24);
+    transition: width .22s ease, background .22s ease;
+}
+.od-carousel-dot.on { width: 15px; background: #5a6870; }
+body.dark-mode .od-carousel-dot { background: rgba(174, 186, 194, .26); }
+body.dark-mode .od-carousel-dot.on { background: #aebac2; }
+body.dark-mode #diary-screen .app-header .back-btn { color: #dfe6ea; }
+body.dark-mode .od-carousel-item .od-book { opacity: .62; }
+body.dark-mode .od-carousel-item.is-active .od-book { opacity: 1; }
+
+/* =========================================================
+   日记本 · 月度盖章页（居中翻阅点开大书后的第一页）
+   ========================================================= */
+#diary-month-book-screen {
+    position: relative;
+    overflow: hidden;
+    background: #cac7bf;
+}
+#diary-month-book-screen .dmb-topbar {
+    flex: 0 0 auto;
+    height: calc(10vw + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 3.4vw 0 3.4vw;
+    box-sizing: border-box;
+    background: #f4edb7;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    z-index: 5;
+}
+#diary-month-book-screen .dmb-back-btn,
+#diary-month-book-screen .dmb-menu-btn {
+    width: 10vw;
+    height: 10vw;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: #151515;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    flex: none;
+}
+#diary-month-book-screen .dmb-back-btn svg { width: 5.8vw; height: 5.8vw; display: block; }
+#diary-month-book-screen .dmb-menu-btn svg { width: 5.6vw; height: 5.6vw; display: block; }
+#diary-month-book-screen .dmb-back-btn:active,
+#diary-month-book-screen .dmb-menu-btn:active { opacity: .55; }
+#diary-month-book-screen .dmb-title {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    font-size: 4.8vw;
+    line-height: 1;
+    font-weight: 500;
+    letter-spacing: .06vw;
+    color: #171717;
+    white-space: nowrap;
+    pointer-events: none;
+}
+#diary-month-book-screen .dmb-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+    background: #cac7bf;
+}
+
+.dmb-book {
+    position: absolute;
+    top: 50%;
+    right: 6.98vw;
+    width: 93.02vw;
+    aspect-ratio: 1200 / 1587;
+    transform: translateY(-52%);
+    perspective: 1900px;
+    perspective-origin: 55% 50%;
+}
+.dmb-book .dmb-cover {
+    position: absolute;
+    inset: 0;
+    border-radius: 0 2.95vw 2.95vw 0 / 0 2.3vw 2.3vw 0;
+    background-color: var(--dmb-cover, #5e3418);
+    background-image:
+        radial-gradient(ellipse at 18% 24%, rgba(255, 255, 255, .13), transparent 52%),
+        radial-gradient(ellipse at 78% 68%, rgba(0, 0, 0, .14), transparent 62%);
+    box-shadow: 1.2vw 1.5vw 2.6vw rgba(40, 34, 28, .30);
+}
+/* 打开的书外框：跟书架封面用同一套纹样（大格纹 / 维希格 / 豹纹），配色由书页内联变量传入 */
+.dmb-book[data-od-pattern="plaid"] .dmb-cover {
+    background-image:
+        repeating-linear-gradient(90deg,
+            rgba(255, 255, 255, 0) 0 5.2vw,
+            var(--od-light, rgba(249, 245, 218, .52)) 5.9vw 8.75vw,
+            rgba(255, 255, 255, 0) 9.45vw 13.4vw,
+            var(--od-line, rgba(126, 118, 80, .28)) 14.1vw 14.8vw,
+            rgba(255, 255, 255, 0) 15.55vw 17.35vw),
+        repeating-linear-gradient(0deg,
+            rgba(255, 255, 255, 0) 0 5.2vw,
+            var(--od-light, rgba(249, 245, 218, .52)) 5.9vw 8.75vw,
+            rgba(255, 255, 255, 0) 9.45vw 13.4vw,
+            var(--od-line, rgba(126, 118, 80, .28)) 14.1vw 14.8vw,
+            rgba(255, 255, 255, 0) 15.55vw 17.35vw),
+        linear-gradient(135deg,
+            rgba(255, 255, 255, .14) 0%,
+            rgba(255, 255, 255, 0) 38%,
+            rgba(70, 50, 30, .07) 78%,
+            rgba(70, 50, 30, .03) 100%);
+}
+.dmb-book[data-od-pattern="gingham"] .dmb-cover {
+    background-image:
+        repeating-linear-gradient(90deg,
+            var(--od-gingham, rgba(164, 118, 140, .28)) 0 5.5vw,
+            rgba(255, 255, 255, 0) 5.5vw 11.05vw),
+        repeating-linear-gradient(0deg,
+            var(--od-gingham, rgba(164, 118, 140, .28)) 0 5.5vw,
+            rgba(255, 255, 255, 0) 5.5vw 11.05vw),
+        linear-gradient(135deg,
+            rgba(255, 255, 255, .16) 0%,
+            rgba(255, 255, 255, 0) 42%,
+            rgba(70, 45, 45, .06) 82%,
+            rgba(70, 45, 45, .02) 100%);
+}
+.dmb-book[data-od-pattern="leopard"] .dmb-cover {
+    border-radius: 0 2.95vw 2.95vw 0 / 0 2.3vw 2.3vw 0;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    box-shadow: 1.2vw 1.5vw 2.6vw rgba(46, 32, 18, .32);
+}
+.dmb-book .dmb-pages {
+    position: absolute;
+    left: 0;
+    top: 1.26%;
+    right: 2.33%;
+    bottom: 2.4%;
+    background:
+        repeating-linear-gradient(90deg, #f2ecdf 0 14%, #d8ccb8 14% 20%, #ebe2d2 20% 34%, #cfc3ae 34% 39%, #f1eadc 39% 54%);
+    border-radius: 0 0.7vw 0.7vw 0 / 0 0.5vw 0.5vw 0;
+    box-shadow: 0.2vw 0.2vw 0 #e6dccb, 0.4vw 0.4vw 0 #cbbfaa, 0.62vw 0.62vw 0 #ebe2d3, 0.85vw 0.85vw 0.8vw rgba(38, 26, 12, .42);
+}
+.dmb-book .dmb-left-page {
+    position: absolute;
+    left: 0;
+    top: 1.26%;
+    width: 8.5%;
+    height: 96.35%;
+    background: linear-gradient(90deg, #f8f2e6 0%, #fbf7ed 72%, #e9e4d9 100%);
+}
+.dmb-book .dmb-seam {
+    position: absolute;
+    left: 8.4%;
+    top: 1.26%;
+    width: 5.72%;
+    height: 96.35%;
+    background: linear-gradient(90deg, rgba(238, 235, 228, .05) 0%, rgba(190, 186, 177, .45) 35%, rgba(140, 136, 128, .62) 58%, rgba(214, 211, 203, .60) 82%, rgba(250, 248, 242, 0) 100%);
+    pointer-events: none;
+    z-index: 2;
+}
+.dmb-book .dmb-right-page {
+    position: absolute;
+    left: 14.08%;
+    top: 1.26%;
+    width: 80.75%;
+    height: 96.35%;
+    box-sizing: border-box;
+    background: #fefdf7;
+    border-radius: 0 0.55vw 0.35vw 0 / 0 0.4vw 0.25vw 0;
+    box-shadow:
+        inset 0.85vw 0 1.0vw -0.7vw rgba(120, 108, 90, .48),
+        inset 0 0 0 0.08vw rgba(255, 255, 255, .55),
+        0.25vw 0.22vw 0 #efe8da,
+        0.45vw 0.38vw 0 #d9cebb;
+    padding: 5.05vw 5.42vw 0 6.51vw;
+    display: flex;
+    flex-direction: column;
+    z-index: 3;
+    overflow: hidden;
+    color: #222a40;
+    font-family: "Avenir Next", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.dmb-book .dmb-mb-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 3.55vw;
+}
+.dmb-book .dmb-mb-title {
+    font-family: "Hannotate SC", "HanziPen SC", "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Songti SC", "Noto Serif CJK SC", "SimSun", serif !important;
+    font-size: 5.05vw;
+    line-height: 1.05;
+    font-weight: 500;
+    letter-spacing: .14vw;
+    color: #2e3447;
+    white-space: nowrap;
+}
+.dmb-book .dmb-mb-month {
+    display: flex;
+    align-items: baseline;
+    color: #2b3248;
+    white-space: nowrap;
+}
+.dmb-book .dmb-mb-word { font-size: 1.78vw; font-weight: 500; letter-spacing: .08vw; margin-right: 1.4vw; }
+.dmb-book .dmb-notes-head .dmb-mb-word {
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    font-size: 2.15vw;
+    letter-spacing: 0;
+    margin-right: 1.15vw;
+}
+.dmb-book .dmb-mb-slash { font-size: 2.3vw; font-weight: 400; margin-right: 1.3vw; }
+.dmb-book .dmb-mb-num { font-size: 3.25vw; font-weight: 500; letter-spacing: .05vw; }
+
+.dmb-book .dmb-cal {
+    flex: 0 0 auto;
+    border: 1px solid #5d6478;
+    border-radius: 0.8vw;
+    overflow: hidden;
+    color: #333a50;
+    background: transparent;
+}
+.dmb-book .dmb-cal-head {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    height: 4.11vw;
+    align-items: center;
+    border-bottom: 1px solid #5d6478;
+}
+.dmb-book .dmb-cal-hcell {
+    text-align: center;
+    font-size: 1.7vw;
+    line-height: 1;
+    color: #30374c;
+    letter-spacing: .01vw;
+    white-space: nowrap;
+}
+.dmb-book .dmb-week {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    height: 10.54vw;
+    border-bottom: 1px solid #5d6478;
+    box-sizing: border-box;
+}
+.dmb-book .dmb-week:last-child { border-bottom: none; }
+.dmb-book .dmb-cell {
+    position: relative;
+    min-width: 0;
+    border-right: 1px solid #b7bcc8;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+}
+.dmb-book .dmb-cell:last-child { border-right: none; }
+.dmb-book .dmb-date-row {
+    height: 2.48vw;
+    flex: 0 0 auto;
+    border-bottom: 1px dashed #9398a6;
+    box-sizing: border-box;
+    padding: 0.25vw 0 0 0.45vw;
+}
+.dmb-book .dmb-date {
+    font-size: 1.55vw;
+    line-height: 1;
+    color: #3f455a;
+    letter-spacing: .01vw;
+    font-weight: 400;
+}
+.dmb-book .dmb-stamp-area {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+}
+.dmb-book .dmb-stamp {
+    font-size: 5.15vw;
+    line-height: 1;
+    display: block;
+    transform: rotate(var(--dmb-rot, -3deg));
+    filter: saturate(.92);
+    opacity: .94;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* 底部「这个月一共记录」：简约统计卡（淡纸底 + 细边框 + 细竖线分隔月份） */
+.dmb-book .dmb-summary {
+    --dmb-hand-font: "Hannotate SC", "HanziPen SC", "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Songti SC", "Noto Serif CJK SC", "SimSun", serif;
+    position: relative;
+    flex: 0 0 auto;
+    margin-top: 1.3vw;
+    background-color: #fbf8f1;
+    border: 1px solid #ddd6c8;
+    border-radius: 1.05vw;
+    display: flex;
+    align-items: stretch;
+    min-height: 12.85vw;
+    overflow: hidden;
+    color: #2a2d38;
+    font-family: var(--dmb-hand-font);
+}
+/* 手账字体要盖过全局字体（!important）；角色专属日记字体规则在后面且特异性更高，仍会优先 */
+.dmb-book .dmb-summary,
+.dmb-book .dmb-summary * {
+    font-family: var(--dmb-hand-font) !important;
+}
+.dmb-book .dmb-sum-left {
+    width: 10.2vw;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    padding: .55vw 0 .45vw;
+    border-right: 1px solid #e7e1d5;
+    color: var(--dmb-accent, #3f516e);
+}
+.dmb-book .dmb-sum-year { font-size: 1.4vw; color: #8f897d; letter-spacing: .02vw; margin-bottom: .36vw; line-height: 1; }
+.dmb-book .dmb-sum-month { font-size: 3.35vw; font-weight: 500; line-height: 1.02; color: var(--dmb-accent, #3f516e); letter-spacing: 0; }
+.dmb-book .dmb-sum-unit { font-size: 1.46vw; color: var(--dmb-accent, #3f516e); opacity: .78; margin-top: .24vw; line-height: 1; }
+.dmb-book .dmb-sum-right {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: .9vw 1.7vw .78vw 1.8vw;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+}
+.dmb-book .dmb-sum-title {
+    font-size: 1.98vw;
+    line-height: 1.15;
+    color: #333747;
+    letter-spacing: .05vw;
+    margin-bottom: .68vw;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.dmb-book .dmb-sum-stats {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .7vw;
+    padding-right: .4vw;
+}
+.dmb-book .dmb-stat { display: inline-flex; align-items: baseline; white-space: nowrap; }
+.dmb-book .dmb-stat b {
+    font-family: inherit;
+    font-size: 4.05vw;
+    line-height: 1;
+    font-weight: 500;
+    color: #272b37;
+    letter-spacing: 0;
+}
+.dmb-book .dmb-stat i {
+    font-style: normal;
+    font-size: 1.74vw;
+    color: #4a4d59;
+    margin-left: .38vw;
+    letter-spacing: .02vw;
+}
+.dmb-book .dmb-stat .dmb-stat-pre {
+    margin-left: 0;
+    margin-right: .32vw;
+    font-size: 1.6vw;
+    letter-spacing: .02vw;
+    color: #4a4d59;
+}
+.dmb-book .dmb-dots {
+    flex: 0 0 auto;
+    margin-top: 4.55vw;
+    height: 0.78vw;
+    width: 100%;
+    background-image: radial-gradient(circle 0.28vw at 50% 50%, #4e566c 96%, transparent 100%);
+    background-size: 2.95vw 0.78vw;
+    background-repeat: repeat-x;
+    background-position: 0 50%;
+    opacity: .9;
+}
+
+/* ---------- 盖章页右下角翻页 → 第二页 Notes 日记条目 ---------- */
+.dmb-book .dmb-notes-page {
+    z-index: 3;
+    pointer-events: none;
+    padding-bottom: 7.4vw;
+    overflow: hidden;
+}
+.dmb-book.is-flipped .dmb-notes-page { pointer-events: auto; }
+.dmb-book .dmb-notes-page::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 7;
+    pointer-events: none;
+    background: linear-gradient(90deg, rgba(45, 30, 15, .44) 0%, rgba(45, 30, 15, .15) 38%, rgba(45, 30, 15, 0) 70%);
+    opacity: 0;
+}
+.dmb-book.is-turning .dmb-notes-page::after {
+    animation: dmbPageUnderShadow .95s ease both;
+}
+@keyframes dmbPageUnderShadow {
+    0% { opacity: .95; }
+    45% { opacity: .55; }
+    100% { opacity: 0; }
+}
+.dmb-book .dmb-notes-head { margin-bottom: 4.1vw; }
+.dmb-book .dmb-notes-title {
+    font-family: "American Typewriter", "Courier New", Courier, "PingFang SC", "Microsoft YaHei", serif;
+    font-size: 4.5vw;
+    line-height: 1.05;
+    font-weight: 500;
+    letter-spacing: .03vw;
+    color: #2b3248;
+    white-space: nowrap;
+}
+.dmb-book .dmb-notes-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding-right: .6vw;
+    scrollbar-width: none;
+}
+.dmb-book .dmb-notes-scroll::-webkit-scrollbar { display: none; }
+.dmb-book .dmb-note-item { margin: 0 0 3.25vw 0; }
+.dmb-book .dmb-note-item:last-child { margin-bottom: 0; }
+.dmb-book .dmb-note-date {
+    font-family: "Courier New", Courier, "American Typewriter", "PingFang SC", monospace;
+    font-size: 1.65vw;
+    line-height: 1.2;
+    letter-spacing: .04vw;
+    color: #5b6275;
+    margin-bottom: 1.05vw;
+}
+.dmb-book .dmb-note-text {
+    font-family: "American Typewriter", "Courier New", Courier, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 2.62vw;
+    line-height: 1.62;
+    font-weight: 400;
+    letter-spacing: .035vw;
+    color: #222a40;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+.dmb-book .dmb-notes-empty {
+    font-size: 2.1vw;
+    color: #7a7f8c;
+    padding-top: 3vw;
+    letter-spacing: .04vw;
+}
+.dmb-book .dmb-notes-cat {
+    position: absolute;
+    right: 4.4vw;
+    bottom: 3.5vw;
+    width: 5.2vw;
+    height: 4.6vw;
+    color: #2b3248;
+    opacity: .9;
+    z-index: 4;
+    pointer-events: none;
+}
+.dmb-book .dmb-notes-cat svg { width: 100%; height: 100%; display: block; }
+
+.dmb-book .dmb-stats-leaf {
+    position: absolute;
+    left: 14.08%;
+    top: 1.26%;
+    width: 80.75%;
+    height: 96.35%;
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
+    transform: rotateY(0deg);
+    transition: transform .95s cubic-bezier(.38, .04, .22, 1);
+    will-change: transform;
+    z-index: 4;
+}
+.dmb-book.is-turning .dmb-stats-leaf,
+.dmb-book.is-flipped .dmb-stats-leaf { transform: rotateY(-180deg); }
+.dmb-book.is-flipped .dmb-stats-leaf { pointer-events: none; }
+/* WebGL2 物理翻页（paper-flipbook）播放时：DOM 纸页先藏起来，翻完瞬间切到 is-flipped，不重播 CSS 过渡 */
+.dmb-book.is-flipped .dmb-stats-leaf,
+.dmb-book.is-glflipping .dmb-stats-leaf { transition: none; }
+.dmb-book.is-glflipping .dmb-stats-leaf,
+.dmb-book.is-glflipping .dmb-notes-page { visibility: hidden; }
+.dmb-book .dmb-stats-page,
+.dmb-book.is-glflipping { -webkit-user-select: none; user-select: none; }
+.dmb-book .dmb-gl-canvas { will-change: contents; }
+.dmb-book .dmb-stats-leaf .dmb-right-page {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    transform-origin: left center;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.dmb-book .dmb-stats-leaf::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    border-radius: 0 .55vw .35vw 0 / 0 .4vw .25vw 0;
+    background: linear-gradient(90deg, rgba(30, 20, 10, .34) 0%, rgba(30, 20, 10, .07) 42%, rgba(255, 255, 255, .16) 100%);
+    opacity: 0;
+    transition: opacity .4s ease;
+}
+.dmb-book.is-turning .dmb-stats-leaf::after { opacity: 1; }
+.dmb-book.is-flipped .dmb-stats-leaf::after { opacity: 0; }
+.dmb-book .dmb-page-back {
+    position: absolute;
+    inset: 0;
+    transform: rotateY(180deg);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: .55vw 0 0 .35vw / .4vw 0 0 .25vw;
+    background:
+        radial-gradient(ellipse at 80% 24%, rgba(255, 255, 255, .32), transparent 56%),
+        linear-gradient(90deg, #f1eadc 0%, #f8f3e8 45%, #fbf7ee 78%, #f4ecde 84%, #e9decb 90%, #d8c7ab 96%, #b9a485 100%);
+    box-shadow:
+        inset -4.4vw 0 5.2vw -1.2vw rgba(58, 42, 25, .62),
+        inset -1.3vw 0 2.4vw rgba(58, 42, 25, .34),
+        -.35vw .3vw 1.4vw rgba(62, 48, 30, .26);
+    overflow: hidden;
+    pointer-events: none;
+}
+.dmb-book .dmb-page-back::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(90deg, rgba(255, 255, 255, 0) 64%, rgba(255, 255, 255, .18) 78%, rgba(255, 255, 255, 0) 90%),
+        repeating-linear-gradient(90deg, rgba(150, 135, 110, 0) 0 21%, rgba(150, 135, 110, .055) 21% 22%, rgba(150, 135, 110, 0) 22% 27%);
+    opacity: .7;
+}
+.dmb-book .dmb-page-back::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(110, 92, 68, .12) 0%, rgba(110, 92, 68, 0) 7%, rgba(110, 92, 68, 0) 93%, rgba(92, 75, 52, .16) 100%);
+    pointer-events: none;
+}
+.dmb-book .dmb-next-hotspot {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 24%;
+    height: 20%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    cursor: pointer;
+    z-index: 9;
+    -webkit-tap-highlight-color: transparent;
+}
+.dmb-book .dmb-next-hotspot:active {
+    background: radial-gradient(circle at 100% 100%, rgba(160, 130, 85, .16), rgba(160, 130, 85, 0) 72%);
+}
+.dmb-book.is-turning .dmb-next-hotspot,
+.dmb-book.is-flipped .dmb-next-hotspot { pointer-events: none; }
+
+/* 角色「日记字体」：套到整本摊开的书页上（盖章页 + Notes 页），表情章仍用 emoji 字体 */
+.dmb-book.dmb-has-jfont .dmb-right-page,
+.dmb-book.dmb-has-jfont .dmb-right-page * {
+    font-family: var(--dmb-jfont) !important;
+}
+.dmb-book.dmb-has-jfont .dmb-stamp {
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif !important;
+}
+
+/* ============ 总结功能设置：全屏设置页（与关系图设置同一套淡米灰版式） ============ */
+#journal-style-selection-modal.modal-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+    background: #e4e4e1;
+    z-index: 120;
+    align-items: stretch;
+    justify-content: stretch;
+    animation: none;
+}
+#journal-style-selection-modal .modal-window {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none !important;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: #e4e4e1;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: none;
+}
+#journal-style-selection-modal .jr-set-head {
+    position: relative;
+    flex: none;
+    margin: 0;
+    padding: calc(15px + env(safe-area-inset-top, 0px)) 18px 13px;
+    min-height: 54px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-bottom: 1px solid #d5d5d1;
+    background: #e4e4e1;
+}
+#journal-style-selection-modal .jr-set-title {
+    font-size: calc(19px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #2f2f2d;
+    letter-spacing: .04em;
+}
+#journal-style-selection-modal .jr-set-close {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #d8d7d2;
+    color: #5f5e5a;
+    font-size: 19px;
+    line-height: 1;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#journal-style-selection-modal .jr-set-close:active { background: #cbc9c3; }
+#journal-style-selection-modal .jr-set-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 18px calc(28px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+    -webkit-overflow-scrolling: touch;
+    text-align: left;
+}
+#journal-style-selection-modal .jr-set-sec {
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    color: #7b7a75;
+    font-weight: 600;
+    margin: 18px 4px 8px;
+    letter-spacing: .03em;
+}
+#journal-style-selection-modal .jr-set-card {
+    background: #eae9e5;
+    border: 1px solid #d5d4cf;
+    border-radius: 18px;
+    padding: 14px 16px;
+    box-sizing: border-box;
+}
+#journal-style-selection-modal .jr-set-radios { display: flex; flex-direction: column; gap: 14px; }
+#journal-style-selection-modal .jr-set-radios .radio-label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
+    color: #353532;
+    line-height: 1.45;
+}
+#journal-style-selection-modal .modal-window input[type="radio"],
+#journal-style-selection-modal .modal-window input[type="checkbox"] { accent-color: #1a1a1c; }
+#journal-style-selection-modal .jr-set-form { display: flex; flex-direction: column; gap: 14px; }
+#journal-style-selection-modal .jr-set-field { display: flex; flex-direction: column; gap: 7px; }
+#journal-style-selection-modal .jr-set-label {
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #353532;
+}
+#journal-style-selection-modal .jr-set-body textarea,
+#journal-style-selection-modal .jr-set-body input[type="number"] {
+    background: #f4f3ef;
+    color: #2f2f2d;
+    border: 1px solid #d1d0ca;
+    border-radius: 12px;
+    padding: 9px 11px;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    outline: none;
+    box-sizing: border-box;
+    font-family: inherit;
+}
+#journal-style-selection-modal .jr-set-body textarea { width: 100%; resize: vertical; line-height: 1.55; min-height: 76px; }
+#journal-style-selection-modal .jr-set-body textarea:focus,
+#journal-style-selection-modal .jr-set-body input[type="number"]:focus { border-color: #9c9a93; background: #f8f7f4; }
+#journal-style-selection-modal .jr-set-body input[type="number"]::-webkit-inner-spin-button,
+#journal-style-selection-modal .jr-set-body input[type="number"]::-webkit-outer-spin-button { opacity: .45; }
+#journal-style-selection-modal .jr-set-inline { display: flex; align-items: center; gap: 8px; }
+#journal-style-selection-modal .jr-set-inline .jr-set-label { flex: none; }
+#journal-style-selection-modal .jr-set-inline input[type="number"] { flex: 1; min-width: 0; }
+#journal-style-selection-modal .jr-set-inline > span { font-size: calc(12px * var(--app-font-scale, 1)); color: #7b7a75; }
+#journal-style-selection-modal .jr-set-check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #353532;
+    line-height: 1.45;
+}
+#journal-style-selection-modal #journal-jailbreak-list {
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    box-sizing: border-box;
+    background: #f4f3ef;
+    border: 1px solid #dcdbd6;
+    border-radius: 12px;
+    max-height: 160px;
+    overflow-y: auto;
+}
+#journal-style-selection-modal #journal-jailbreak-list label { color: #353532; }
+#journal-style-selection-modal #journal-custom-style-container { flex-direction: column; gap: 8px; margin-top: 18px; }
+#journal-style-selection-modal #journal-custom-style-container > label { margin: 0 4px; }
+#journal-style-selection-modal #journal-style-worldbook-list {
+    background: #eae9e5;
+    border-color: #d5d4cf !important;
+    border-radius: 18px;
+    padding: 8px 10px;
+    max-height: 220px;
+    margin: 0;
+    overflow-y: auto;
+}
+#journal-style-selection-modal #journal-style-worldbook-list label,
+#journal-style-selection-modal .world-book-category-header,
+#journal-style-selection-modal .world-book-category-header .category-name,
+#journal-style-selection-modal .world-book-select-item label { color: #353532; }
+#journal-style-selection-modal .jr-memmode {
+    margin: 18px 0 0;
+    padding: 14px 16px;
+    box-sizing: border-box;
+    border-radius: 18px;
+    background: #eae9e5;
+    border: 1px solid #d5d4cf;
+}
+#journal-style-selection-modal .jr-memmode-title { font-size: calc(13.5px * var(--app-font-scale, 1)); color: #353532; margin-bottom: 11px; }
+#journal-style-selection-modal .jr-mode-chip { background: #dedcd6; color: #4f4e4a; }
+#journal-style-selection-modal .jr-mode-chip.is-on { background: #1a1a1c; color: #fff; }
+#journal-style-selection-modal .jr-memmode-status { color: #7b7a75; }
+#journal-style-selection-modal .jr-memmode-actions button { background: #dedcd6; color: #4f4e4a; }
+#journal-style-selection-modal #save-journal-style-btn {
+    width: 100%;
+    margin: 18px 0 0;
+    padding: 13px 16px;
+    box-sizing: border-box;
+    border-radius: 16px;
+    border: 1px solid #c9c8c2;
+    background: #f6f5f2;
+    color: #2f2f2d;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 600;
+    box-shadow: none;
+}
+#journal-style-selection-modal #save-journal-style-btn:active { background: #e2e0db; }
+
+/* 总结设置里的打勾改成中性深灰，不用蓝色 */
+#journal-style-selection-modal .ios-checkbox,
+#journal-style-selection-modal .ios-checkbox.blue {
+    --checkbox-color: #4a4a46;
+    --checkbox-bg: #d8d7d2;
+    --checkbox-border: #a8a7a1;
 }

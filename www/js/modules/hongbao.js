@@ -458,12 +458,14 @@ ${calliHTML}
             if (first && STYLES[first.hbStyleFriend]) styleId = first.hbStyleFriend;
         }
         const remark = (opts.remark || '').trim() || DEFAULT_REMARK;
+        const exclusive = !!(message && (message.hbGroupType === 'exclusive' || message.hbExclusiveToId));
+        const exclusiveName = exclusive ? (message.hbExclusiveToName || '指定成员') : '';
         const el = buildPktEl(styleId, {
-            from: isSent ? '来自 我 的红包' : `来自 ${opts.senderName || '好友'} 的红包`,
+            from: exclusive ? `给 ${exclusiveName} 的专属红包` : (isSent ? '来自 我 的红包' : `来自 ${opts.senderName || '好友'} 的红包`),
             remark,
             open: false,
-            foot: '拼手气红包',
-            extraClass: 'hb-card hb-card-group ' + (isSent ? 'hb-card-sent' : 'hb-card-recv')
+            foot: exclusive ? '专属红包' : '群发红包',
+            extraClass: 'hb-card hb-card-group ' + (exclusive ? 'hb-card-exclusive ' : '') + (isSent ? 'hb-card-sent' : 'hb-card-recv')
         });
         return el;
     }

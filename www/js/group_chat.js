@@ -726,7 +726,8 @@ function setupGroupChatSystem() {
         'setting-group-title-layout', 'setting-group-show-notice', 'setting-group-allow-gossip',
         'setting-group-bilingual-mode', 'setting-group-bilingual-style',
         'setting-group-exclusive-api-enabled', 'setting-group-exclusive-api-preset-select',
-        'setting-group-exclusive-api-model', 'setting-group-auto-voice', 'setting-group-user-voice-enabled'
+        'setting-group-exclusive-api-model', 'setting-group-auto-voice', 'setting-group-user-voice-enabled',
+        'setting-group-auto-gen-voice'
     ];
     groupAutoSaveChanges.forEach(id => {
         const el = document.getElementById(id);
@@ -1262,29 +1263,133 @@ function setupRedPacketSystem() {
     const sendRedPacketForm = document.getElementById('send-red-packet-form');
     const sendRedPacketModal = document.getElementById('send-red-packet-modal');
     const cancelRedPacketBtn = document.getElementById('cancel-red-packet-btn');
+    const typeBtns = sendRedPacketModal ? [...sendRedPacketModal.querySelectorAll('.hb-group-type-btn')] : [];
+    const countField = document.getElementById('hb-group-count-field');
+    const countInputEl = document.getElementById('red-packet-count-input');
+    const targetField = document.getElementById('hb-group-target-field');
+    const memberListEl = document.getElementById('hb-group-member-list');
+    const amountLabelEl = document.getElementById('red-packet-amount-label');
+    let hbGroupType = 'group';
+    let hbSelectedMemberId = '';
+
+    function getCurrentGroup() {
+        try { return (db.groups || []).find(g => g.id === currentChatId) || null; } catch (e) { return null; }
+    }
+    function memberDisplayName(m) {
+        return (m && (m.groupNickname || m.realName || m.name)) || '成员';
+    }
+    function renderGroupRedPacketTypeUI() {
+        const exclusive = hbGroupType === 'exclusive';
+        typeBtns.forEach(btn => {
+            const on = btn.dataset.hbType === hbGroupType;
+            btn.classList.toggle('active', on);
+            btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        if (countField) countField.hidden = exclusive;
+        if (targetField) targetField.hidden = !exclusive;
+        if (countInputEl) {
+            countInputEl.required = !exclusive;
+            if (exclusive) countInputEl.value = '1';
+            else if (countInputEl.value === '1') countInputEl.value = '';
+        }
+        if (amountLabelEl) amountLabelEl.textContent = exclusive ? '金额 (元)' : '总金额 (元)';
+    }
+    function renderGroupRedPacketMembers() {
+        if (!memberListEl) return;
+        const group = getCurrentGroup();
+        const members = (group && Array.isArray(group.members)) ? group.members : [];
+        if (hbSelectedMemberId && !members.some(m => m.id === hbSelectedMemberId)) hbSelectedMemberId = '';
+        if (!hbSelectedMemberId && members.length === 1) hbSelectedMemberId = members[0].id;
+        memberListEl.innerHTML = '';
+        members.forEach(m => {
+            const name = memberDisplayName(m);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'hb-group-member' + (m.id === hbSelectedMemberId ? ' selected' : '');
+            btn.dataset.memberId = m.id;
+            btn.setAttribute('role', 'radio');
+            btn.setAttribute('aria-checked', m.id === hbSelectedMemberId ? 'true' : 'false');
+            const av = document.createElement('span');
+            av.className = 'hb-group-member-avatar';
+            if (m.avatar) {
+                const img = document.createElement('img');
+                img.src = m.avatar;
+                img.alt = '';
+                av.appendChild(img);
+            } else {
+                av.textContent = name.slice(0, 1);
+            }
+            const nm = document.createElement('span');
+            nm.className = 'hb-group-member-name';
+            nm.textContent = name;
+            btn.appendChild(av);
+            btn.appendChild(nm);
+            btn.addEventListener('click', () => {
+                hbSelectedMemberId = m.id;
+                renderGroupRedPacketMembers();
+            });
+            memberListEl.appendChild(btn);
+        });
+    }
+    function resetGroupRedPacketModal() {
+        hbGroupType = 'group';
+        hbSelectedMemberId = '';
+        if (sendRedPacketForm) sendRedPacketForm.reset();
+        renderGroupRedPacketMembers();
+        renderGroupRedPacketTypeUI();
+    }
+    window.openGroupRedPacketModal = function () {
+        if (!sendRedPacketModal) return;
+        resetGroupRedPacketModal();
+        sendRedPacketModal.classList.add('visible');
+    };
+
+    typeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const next = btn.dataset.hbType === 'exclusive' ? 'exclusive' : 'group';
+            if (next === hbGroupType) return;
+            hbGroupType = next;
+            renderGroupRedPacketTypeUI();
+            if (hbGroupType === 'exclusive') renderGroupRedPacketMembers();
+        });
+    });
 
     if (cancelRedPacketBtn) {
         cancelRedPacketBtn.addEventListener('click', () => {
             sendRedPacketModal.classList.remove('visible');
         });
     }
+    if (sendRedPacketModal) {
+        sendRedPacketModal.addEventListener('click', (e) => {
+            if (e.target === sendRedPacketModal) sendRedPacketModal.classList.remove('visible');
+        });
+    }
 
     if (sendRedPacketForm) {
         sendRedPacketForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const amountInput = parseFloat(document.getElementById('red-packet-amount-input').value);
-            let count = parseInt(document.getElementById('red-packet-count-input').value, 10);
-            const remark = document.getElementById('red-packet-remark-input').value.trim() || '恭喜发财，大吉大利';
-            
-            if (!isFinite(amountInput) || amountInput <= 0) return showToast('请输入有效的金额');
-            if (isNaN(count) || count <= 0) return showToast('请输入有效的个数');
-            const totalCents = Math.round(amountInput * 100);
-            if (count > totalCents) return showToast('红包个数不能超过' + totalCents + '个');
-            if (count > 100) return showToast('红包个数最多 100 个');
-            const amount = totalCents / 100;
-
-            const group = db.groups.find(g => g.id === currentChatId);
+            const group = getCurrentGroup();
             if (!group) return;
+            const exclusive = hbGroupType === 'exclusive';
+            const amountInput = parseFloat(document.getElementById('red-packet-amount-input').value);
+            const remark = document.getElementById('red-packet-remark-input').value.trim() || '恭喜发财，大吉大利';
+
+            if (!isFinite(amountInput) || amountInput <= 0) return showToast('请输入有效的金额');
+            const totalCents = Math.round(amountInput * 100);
+            const amount = totalCents / 100;
+            let count = 1;
+            let target = null;
+            let targetName = '';
+            if (exclusive) {
+                target = (group.members || []).find(m => m.id === hbSelectedMemberId) || null;
+                if (!target) return showToast('请选择发给谁');
+                targetName = memberDisplayName(target);
+            } else {
+                count = parseInt(document.getElementById('red-packet-count-input').value, 10);
+                if (isNaN(count) || count <= 0) return showToast('请输入有效的个数');
+                if (count > totalCents) return showToast('红包个数不能超过' + totalCents + '个');
+                if (count > 100) return showToast('红包个数最多 100 个');
+            }
 
             const doSend = async () => {
                 if (window.Wallet) {
@@ -1294,16 +1399,17 @@ function setupRedPacketSystem() {
                     }
                     const paid = Wallet.spend(amount, {
                         type: 'redpacket_out',
-                        title: '群聊红包',
-                        subtitle: `${count} 个 · ${remark}`
+                        title: exclusive ? '专属红包' : '群聊红包',
+                        subtitle: exclusive ? `发给 ${targetName} · ${remark}` : `${count} 个 · ${remark}`
                     });
                     if (!paid) return showToast('钱包余额不足');
                 }
 
-                // 生成金额池
-                const pool = distributeRedPacket(amount, count);
-
-                const messageContent = `[${group.me.nickname}发出了一个拼手气红包：${amount}元；个数：${count}个；留言：${remark}]`;
+                // 群发随机生成金额池；专属红包只有 1 个，整笔给指定成员
+                const pool = exclusive ? [amount] : distributeRedPacket(amount, count);
+                const messageContent = exclusive
+                    ? `[${group.me.nickname}发出了一个给 ${targetName} 的专属红包：${amount}元；留言：${remark}]`
+                    : `[${group.me.nickname}发出了一个拼手气红包：${amount}元；个数：${count}个；留言：${remark}]`;
                 const message = {
                     id: `msg_${Date.now()}`,
                     role: 'user',
@@ -1316,14 +1422,19 @@ function setupRedPacketSystem() {
                     distributions: {}, // 已分配的记录 { memberId: amount }
                     isRevealed: false,
                     timestamp: Date.now(),
-                    senderId: 'user_me'
+                    senderId: 'user_me',
+                    hbGroupType: exclusive ? 'exclusive' : 'group'
                 };
+                if (exclusive) {
+                    message.hbExclusiveToId = target.id;
+                    message.hbExclusiveToName = targetName;
+                }
 
                 group.history.push(message);
                 if (typeof addMessageBubble === 'function') {
                     addMessageBubble(message, group.id, 'group');
                 }
-                
+
                 await saveData();
                 sendRedPacketModal.classList.remove('visible');
                 showToast('红包已发出');
@@ -1335,7 +1446,12 @@ function setupRedPacketSystem() {
                 if (!canPayAny) {
                     return showToast(`钱包余额不足，还差 ¥${(amount - Wallet.balance()).toFixed(2)}`);
                 }
-                showPayPassword({ amount, title: '群聊红包', subtitle: '', onSuccess: doSend });
+                showPayPassword({
+                    amount,
+                    title: exclusive ? '专属红包' : '群聊红包',
+                    subtitle: exclusive ? `发给 ${targetName}` : '',
+                    onSuccess: doSend
+                });
             } else {
                 doSend();
             }
@@ -2010,8 +2126,10 @@ function loadGroupSettingsToSidebar() {
     // 群语音选项
     const groupAutoVoiceEl = document.getElementById('setting-group-auto-voice');
     const groupUserVoiceEl = document.getElementById('setting-group-user-voice-enabled');
+    const groupAutoGenVoiceEl = document.getElementById('setting-group-auto-gen-voice');
     if (groupAutoVoiceEl) groupAutoVoiceEl.checked = !!group.groupAutoVoice;
     if (groupUserVoiceEl) groupUserVoiceEl.checked = group.groupUserVoiceEnabled !== false;
+    if (groupAutoGenVoiceEl) groupAutoGenVoiceEl.checked = !!group.autoGenerateVoice;
 
     // 专属模型
     const groupExclusiveApiSwitch = document.getElementById('setting-group-exclusive-api-enabled');
@@ -2071,6 +2189,9 @@ function loadGroupSettingsToSidebar() {
     }
 
     renderGroupMembersInSettings(group);
+    if (typeof window !== 'undefined' && window.GroupRelationGraph && typeof window.GroupRelationGraph.refreshSettingsEntry === 'function') {
+        window.GroupRelationGraph.refreshSettingsEntry(group);
+    }
     const adminEntryGroup = document.getElementById('group-admin-entry-group');
     const adminEntry = document.getElementById('group-admin-entry');
     const showAdminEntry = isPhoneGroupAdminUi();
@@ -2084,7 +2205,7 @@ function loadGroupSettingsToSidebar() {
     const stickerGroupsContainer = document.getElementById('setting-group-sticker-groups-container');
     if (stickerGroupsContainer) {
         stickerGroupsContainer.innerHTML = '';
-        const allGroups = [...new Set(db.myStickers.map(s => s.group || '未分类'))].filter(g => g);
+        const allGroups = [...new Set((db.myStickers || []).reduce((arr, s) => arr.concat(stickerGroupsOf(s)), []))].filter(g => g);
         const groupStickerGroups = (group.stickerGroups || '').split(/[,，]/).map(s => s.trim());
 
         if (allGroups.length === 0) {
@@ -2105,6 +2226,32 @@ function loadGroupSettingsToSidebar() {
                 });
                 
                 stickerGroupsContainer.appendChild(tag);
+            });
+        }
+    }
+
+    // --- 渲染群聊颜文字分类 ---
+    const kaomojiGroupsContainer = document.getElementById('setting-group-kaomoji-groups-container');
+    if (kaomojiGroupsContainer) {
+        kaomojiGroupsContainer.innerHTML = '';
+        const allKaoGroups = (window.ChatKaomoji && typeof window.ChatKaomoji.getAllCategories === 'function')
+            ? window.ChatKaomoji.getAllCategories()
+            : [...new Set((db.kaomojiData || []).filter(c => c && !c.hidden).map(c => c.name).filter(Boolean))];
+        const groupKaoGroups = (group.kaomojiGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+        if (allKaoGroups.length === 0) {
+            kaomojiGroupsContainer.innerHTML = '<span style="color:#999; font-size:calc(12px * var(--app-font-scale, 1));">暂无颜文字分类</span>';
+        } else {
+            allKaoGroups.forEach(g => {
+                const tag = document.createElement('div');
+                tag.className = 'sticker-group-tag';
+                if (groupKaoGroups.includes(g)) tag.classList.add('selected');
+                tag.textContent = g;
+                tag.dataset.group = g;
+                tag.addEventListener('click', () => {
+                    tag.classList.toggle('selected');
+                    markGroupSettingsDirty();
+                });
+                kaomojiGroupsContainer.appendChild(tag);
             });
         }
     }
@@ -3235,6 +3382,10 @@ async function saveGroupSettingsFromSidebar(showToastFlag = true) {
         .map(tag => tag.dataset.group)
         .join(',');
     group.stickerGroups = selectedGroups;
+    const selectedKaoGroups = Array.from(document.querySelectorAll('#setting-group-kaomoji-groups-container .sticker-group-tag.selected'))
+        .map(tag => tag.dataset.group)
+        .join(',');
+    group.kaomojiGroups = selectedKaoGroups;
 
     group.theme = document.getElementById('setting-group-theme-color').value;
     const maxMemoryEl = document.getElementById('setting-group-max-memory');
@@ -3322,8 +3473,10 @@ async function saveGroupSettingsFromSidebar(showToastFlag = true) {
     // 群语音选项
     const gvAutoSaveEl = document.getElementById('setting-group-auto-voice');
     const gvUserSaveEl = document.getElementById('setting-group-user-voice-enabled');
+    const gvAutoGenSaveEl = document.getElementById('setting-group-auto-gen-voice');
     if (gvAutoSaveEl) group.groupAutoVoice = gvAutoSaveEl.checked;
     if (gvUserSaveEl) group.groupUserVoiceEnabled = gvUserSaveEl.checked;
+    if (gvAutoGenSaveEl) group.autoGenerateVoice = gvAutoGenSaveEl.checked;
 
     // --- 保存群公告 ---
     const oldShowNotice = !!group.showNotice;
@@ -3629,6 +3782,173 @@ function buildGroupSharedMemoryPrompt(group, sbOn) {
         + parts.join('\n\n') + '\n\n';
 }
 
+/* 群内角色关系依据：不看“同群”就默认认识，按每个角色自己的人设 + 自己的总结记忆分别判断。
+   这里只整理事实材料（人设里命中了谁、自己的总结记忆里提到过谁），不替角色写死关系。 */
+function groupMemberAliasList(member) {
+    if (!member) return [];
+    const names = [];
+    const add = v => {
+        const s = String(v == null ? '' : v).trim();
+        if (s.length >= 2) names.push(s);
+    };
+    add(member.realName);
+    add(member.groupNickname);
+    add(member.name);
+    add(member.originalName);
+    if (member.originalCharId && typeof db !== 'undefined' && db && Array.isArray(db.characters)) {
+        const ch = db.characters.find(c => c && c.id === member.originalCharId);
+        if (ch) {
+            add(ch.realName);
+            add(ch.name);
+            add(ch.remarkName);
+        }
+    }
+    return names.filter((n, i) => names.indexOf(n) === i);
+}
+function groupTextMentionsAnyAlias(text, aliases) {
+    const t = String(text || '');
+    if (!t) return '';
+    for (let i = 0; i < aliases.length; i++) {
+        const a = aliases[i];
+        if (!a) continue;
+        if (/^[\x00-\x7F]+$/.test(a)) {
+            try {
+                const esc = a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                if (new RegExp('(^|[^A-Za-z0-9_])' + esc + '($|[^A-Za-z0-9_])').test(t)) return a;
+            } catch (e) { /* 正则异常就退回普通包含 */ }
+        }
+        if (t.indexOf(a) >= 0) return a;
+    }
+    return '';
+}
+function groupMemorySourceLabel(j) {
+    if (j && (j.sharedGroupId || j.sharedGroup)) return '群聊《' + (j.sharedGroupName || '群聊') + '》';
+    if (j && j.tmScene) return '此时此刻';
+    return '线上私聊';
+}
+function buildGroupMemberRelationPrompt(group, sbOn, opts) {
+    if (!group || !Array.isArray(group.members)) return '';
+    const members = group.members.filter(Boolean);
+    if (!members.length) return '';
+    const includeMemory = (typeof sbOn === 'function') ? !!sbOn('memoryRecap') : true;
+    const includeGraph = !(opts && opts.skipGraph);
+    const onlyMemberLines = !!(opts && opts.onlyMemberLines);
+    const chars = (typeof db !== 'undefined' && db && Array.isArray(db.characters)) ? db.characters : [];
+    const perMemberLimit = 3;
+    const perTargetLimit = 2;
+    const perExcerptChars = 120;
+    let memoryBudget = 1800;
+    const memberLines = [];
+    let hasAnyGraphLine = false;
+
+    members.forEach(member => {
+        const displayName = member.groupNickname || member.realName || '成员';
+        const realName = member.realName || displayName;
+        const ownAliases = groupMemberAliasList(member);
+        const personaText = String(member.persona || '');
+        const personaHits = [];
+        const memoryHits = [];
+        let ch = null;
+        if (includeMemory && member.originalCharId) {
+            ch = chars.find(c => c && c.id === member.originalCharId) || null;
+        }
+        const journals = (includeMemory && ch && Array.isArray(ch.memoryJournals))
+            ? ch.memoryJournals.filter(j => {
+                if (!j || j.excluded || j.isContextDisabled) return false;
+                const title = String(j.title || '').trim();
+                const content = String(j.content || '').trim();
+                if (!title && !content) return false;
+                // 当前群自己的总结在上面的「群聊重要回忆/总结」里；这里只看该角色在其他场景的总结记忆
+                if (j.sharedGroupId && String(j.sharedGroupId) === String(group.id)) return false;
+                return true;
+            }).sort((a, b) => (Number(b.createdAt || b.ts || 0) - Number(a.createdAt || a.ts || 0)))
+            : [];
+
+        members.forEach(other => {
+            if (!other || other === member) return;
+            const otherName = other.groupNickname || other.realName || '成员';
+            const allAliases = groupMemberAliasList(other);
+            const aliases = allAliases.filter(a => ownAliases.indexOf(a) < 0);
+            if (!aliases.length) return;
+            if (groupTextMentionsAnyAlias(personaText, aliases)) {
+                if (personaHits.indexOf(otherName) < 0) personaHits.push(otherName);
+            }
+            if (!journals.length) return;
+            let usedForTarget = 0;
+            for (let i = 0; i < journals.length && usedForTarget < perTargetLimit && memoryHits.length < perMemberLimit; i++) {
+                const j = journals[i];
+                const title = String(j.title || '无题').trim() || '无题';
+                const content = String(j.content || '').trim();
+                const hitContent = groupTextMentionsAnyAlias(content, aliases);
+                const hitTitle = hitContent ? '' : groupTextMentionsAnyAlias(title, aliases);
+                const hit = hitContent || hitTitle;
+                if (!hit) continue;
+                let excerpt = '';
+                if (hitContent) {
+                    const idx = content.indexOf(hitContent);
+                    const from = Math.max(0, idx - 38);
+                    const to = Math.min(content.length, idx + hitContent.length + 62);
+                    excerpt = content.slice(from, to).replace(/\s+/g, ' ').trim();
+                    if (from > 0) excerpt = '…' + excerpt;
+                    if (to < content.length) excerpt = excerpt + '…';
+                } else {
+                    excerpt = title.replace(/\s+/g, ' ').trim();
+                }
+                if (excerpt.length > perExcerptChars) excerpt = excerpt.slice(0, perExcerptChars - 1) + '…';
+                memoryHits.push({ target: otherName, source: groupMemorySourceLabel(j), title, excerpt });
+                usedForTarget++;
+            }
+        });
+
+        let line = `- **${displayName}**` + (displayName !== realName ? `（真名：${realName}）` : '') + `：\n`;
+        if (personaHits.length) {
+            line += `  - 人设原文里提到了：${personaHits.join('、')}（是什么关系、该用什么态度，严格按上面「${realName}」的人设原文判断）\n`;
+        } else {
+            line += `  - 人设原文里没有检索到其他成员的名字（是否认识仍以人设原文为准）\n`;
+        }
+        if (includeMemory) {
+            if (memoryHits.length) {
+                memoryHits.forEach(h => {
+                    if (memoryBudget <= 0) return;
+                    let ex = h.excerpt;
+                    const cap = Math.min(perExcerptChars, memoryBudget);
+                    if (ex.length > cap) ex = ex.slice(0, Math.max(1, cap - 1)) + '…';
+                    memoryBudget -= ex.length + 20;
+                    line += `  - 自己的总结记忆里提到过 **${h.target}**：${h.source}《${h.title}》——“${ex}”\n`;
+                });
+            } else {
+                line += `  - 自己的总结记忆里没有找到提到其他成员的记录\n`;
+            }
+        }
+        if (includeGraph && typeof window !== 'undefined' && window.GroupRelationGraph && typeof window.GroupRelationGraph.getMemberRelationLines === 'function') {
+            const graphLines = window.GroupRelationGraph.getMemberRelationLines(group, member.id) || [];
+            if (graphLines.length) {
+                hasAnyGraphLine = true;
+                line += `  - 【群关系图】中与 ${displayName} 有关的记录（只供 ${displayName} 本人使用，其他角色不能拿来当作自己的依据）：\n`;
+                graphLines.forEach(t => { line += `    - ${t}\n`; });
+            }
+        }
+        memberLines.push(line);
+    });
+
+    if (onlyMemberLines) return memberLines.join('');
+
+    let out = `\n【群内角色关系判断（按每个人自己的人设和总结记忆动态判断，不要预设固定关系）】\n`;
+    out += `- 同在一个群里不代表角色之间原本就认识；不要因为同群就默认熟悉、叫亲密昵称、假装知道对方经历，或表现得像老朋友。\n`;
+    out += `- 判断角色 A 是否认识角色 B、该用什么态度，分别只看 A 自己的两类依据：\n`;
+    out += `  1) **A 的人设原文里明确写了和 B 的关系**（如好朋友、家人、恋人、同事、仇人等）：A 必须认识 B，并严格按人设写的关系、称呼和态度来表现。\n`;
+    out += `  2) **A 的人设没写和 B 的关系，但 A 自己的总结记忆里提到过 B 的名字**：A 才知道 B；知道多少、什么印象，只按那段记忆里实际写到的内容，不能自行补全，也不能表现得更熟。\n`;
+    out += `  3) **A 的人设和 A 自己的总结记忆都没有提到 B**：A 就把 B 当作不认识/陌生人，不装熟、不叫亲密称呼、不假装了解对方经历。\n`;
+    out += `- 每个角色分别判断：A 认识 B 不代表 B 认识 A；每个角色只能使用自己的人设和自己的总结记忆，绝不能使用别的成员的人设关系或记忆。\n`;
+    out += `- 总结记忆更新后，按最新内容重新判断；不要把关系当成固定标签。\n`;
+    if (hasAnyGraphLine) {
+        out += `- 【群关系图】里涉及某角色的记录（群主手动设置或按聊天记录自动整理）同样只对该角色本人生效：按记录里的关系词、类型和描述来理解和表现；某角色自己的记录里没有写到的对象，仍按上面三条判断。不要拿别人的关系记录当成自己的。\n`;
+    }
+    out += `【各成员自己的判断依据（只供对应角色本人使用，其他角色不能拿来当作自己认识对方的依据）】\n`;
+    out += memberLines.join('');
+    return out + '\n';
+}
+
 function generateGroupSystemPrompt(group, wbResult) {
     // 世界书：酒馆式引擎（关键词/范围/优先级分块）。破限块置顶，之后按高/中/低分块。
     const wb = wbResult || ((typeof wbRunForChat === 'function') ? wbRunForChat(group, 'group', [], 0, { static: true }) : { jailbreak: '', high: '', medium: '', low: '', depthEntries: [] });
@@ -3669,6 +3989,9 @@ function generateGroupSystemPrompt(group, wbResult) {
     const sharedMemoryG = buildGroupSharedMemoryPrompt(group, sbOn);
     if (sharedMemoryG) prompt += sharedMemoryG;
 
+    const relationG = buildGroupMemberRelationPrompt(group, sbOn);
+    if (relationG) prompt += relationG;
+
     prompt += `1. **核心任务**: 你需要同时扮演这个群聊中的 **所有** AI 成员。我会作为唯一的人类用户（“我”，昵称：${group.me.nickname}）与你们互动。\n\n`;
 
     // --- 检查未结算红包：先把金额分配到成员，并直接写进成员档案（避免 AI 把人和金额对错） ---
@@ -3677,21 +4000,36 @@ function generateGroupSystemPrompt(group, wbResult) {
     if (unrevealedRedPacket) {
         const pool = Array.isArray(unrevealedRedPacket.pool) ? unrevealedRedPacket.pool.slice() : [];
         const distributions = (unrevealedRedPacket.distributions && typeof unrevealedRedPacket.distributions === 'object') ? unrevealedRedPacket.distributions : {};
-        const shuffledAiMembers = [...group.members].sort(() => Math.random() - 0.5);
-        shuffledAiMembers.forEach(m => {
-            if (pool.length > 0 && distributions[m.id] === undefined) {
-                const randomIndex = Math.floor(Math.random() * pool.length);
-                distributions[m.id] = pool.splice(randomIndex, 1)[0];
+        const isExclusivePacket = unrevealedRedPacket.hbGroupType === 'exclusive' || !!unrevealedRedPacket.hbExclusiveToId;
+        if (isExclusivePacket) {
+            const targetId = String(unrevealedRedPacket.hbExclusiveToId || '');
+            const targetMember = targetId && targetId !== 'user_me' ? (group.members || []).find(m => String(m.id) === targetId) : null;
+            if (targetMember && distributions[targetId] === undefined && pool.length > 0) {
+                const total = pool.reduce((sum, v) => sum + (Number(v) || 0), 0);
+                distributions[targetId] = Math.round(total * 100) / 100;
+                pool.length = 0;
             }
-        });
-        unrevealedRedPacket.pool = pool;
-        unrevealedRedPacket.distributions = distributions;
-        let luckyId = null, luckyAmt = -1;
-        Object.keys(distributions).forEach(id => {
-            const amt = Number(distributions[id]);
-            if (isFinite(amt) && amt > luckyAmt) { luckyAmt = amt; luckyId = id; }
-        });
-        redPacketCtx = { message: unrevealedRedPacket, distributions, pool, luckyId };
+            unrevealedRedPacket.pool = pool;
+            unrevealedRedPacket.distributions = distributions;
+            const targetName = (targetMember && (targetMember.groupNickname || targetMember.realName)) || unrevealedRedPacket.hbExclusiveToName || (targetId === 'user_me' ? group.me.nickname : '指定成员');
+            redPacketCtx = { message: unrevealedRedPacket, distributions, pool, luckyId: null, exclusive: true, exclusiveToId: targetId, exclusiveToName: targetName };
+        } else {
+            const shuffledAiMembers = [...group.members].sort(() => Math.random() - 0.5);
+            shuffledAiMembers.forEach(m => {
+                if (pool.length > 0 && distributions[m.id] === undefined) {
+                    const randomIndex = Math.floor(Math.random() * pool.length);
+                    distributions[m.id] = pool.splice(randomIndex, 1)[0];
+                }
+            });
+            unrevealedRedPacket.pool = pool;
+            unrevealedRedPacket.distributions = distributions;
+            let luckyId = null, luckyAmt = -1;
+            Object.keys(distributions).forEach(id => {
+                const amt = Number(distributions[id]);
+                if (isFinite(amt) && amt > luckyAmt) { luckyAmt = amt; luckyId = id; }
+            });
+            redPacketCtx = { message: unrevealedRedPacket, distributions, pool, luckyId, exclusive: false };
+        }
     }
 
     prompt += `2. **群聊成员列表**: 以下是你要扮演的所有角色以及我的信息：\n`;
@@ -3722,7 +4060,14 @@ function generateGroupSystemPrompt(group, wbResult) {
         prompt += `     - **人设（必须严格遵守，不可偏离角色）**: ${member.persona || '无特定人设'}\n`;
         if (redPacketCtx) {
             const rawAmt = redPacketCtx.distributions[member.id];
-            if (rawAmt !== undefined) {
+            if (redPacketCtx.exclusive) {
+                if (redPacketCtx.exclusiveToId === member.id && rawAmt !== undefined) {
+                    const amtText = Number(rawAmt).toFixed(2);
+                    prompt += `     - **本轮红包（事实，不可更改）**: 这是给你的专属红包，领取 ${amtText} 元；只能认领这笔金额，绝对不能把别人的金额说成自己的\n`;
+                } else {
+                    prompt += `     - **本轮红包（事实，不可更改）**: 这是给 ${redPacketCtx.exclusiveToName} 的专属红包，你不能领取；禁止说自己抢到，禁止编造金额\n`;
+                }
+            } else if (rawAmt !== undefined) {
                 const amtText = Number(rawAmt).toFixed(2);
                 prompt += `     - **本轮红包（事实，不可更改）**: 抢到 ${amtText} 元${redPacketCtx.luckyId === member.id ? '（本轮手气最佳/运气王）' : ''}；只能认领这笔金额，绝对不能把别人的金额说成自己的\n`;
             } else {
@@ -3830,7 +4175,7 @@ function generateGroupSystemPrompt(group, wbResult) {
     let stickerInstruction = '';
     let canUseStickers = false;
     if (groups.length > 0) {
-        const availableStickers = db.myStickers.filter(s => groups.includes(s.group));
+        const availableStickers = db.myStickers.filter(s => stickerGroupsOf(s).some(g => groups.includes(g)));
         if (availableStickers.length > 0) {
             const stickerNames = availableStickers.map(s => s.name).join(', ');
             stickerInstruction = `   - **可用表情包**: 你们可以使用以下表情包来表达情绪：[${stickerNames}]。\n`;
@@ -3839,9 +4184,17 @@ function generateGroupSystemPrompt(group, wbResult) {
     }
     prompt += stickerInstruction;
 
+    // --- 颜文字逻辑：按群绑定的分类注入可用情绪标签，由程序替换成颜文字 ---
+    if (window.ChatKaomoji && typeof window.ChatKaomoji.buildPromptSection === 'function') {
+        try {
+            const kaomojiSection = window.ChatKaomoji.buildPromptSection(group);
+            if (kaomojiSection) prompt += kaomojiSection;
+        } catch (e) { /* ignore */ }
+    }
+
     let outputFormats = `
 - **普通消息**: \`[{成员真名}的消息：{消息内容}]\`
-- **引用回复**: \`[{成员真名}引用“{被引用的那条消息原文}”并回复：{回复内容}]\`。想针对某一条消息（我的话或其他成员说的话）单独回应/吐槽/反驳时用这个格式；引用的内容必须是那条消息的原文，尽量一字不差，方便系统定位；回复内容单独写在"并回复："后面。**引用回复的指向（极其重要）**: 谁被引用，这条消息就是在回复谁，被引用的那位成员应当主要回应。如果引用原文里出现 \`@某人\`，那只是被引用那条旧消息当时的内容，不代表我现在在 @ 那个人；如果被引用的是别的成员，被旧消息 @ 到的成员不要误以为我在对自己说话，也不要抢着替他回答（除非确实有自然的插话理由）。`;
+- **引用回复（群聊鼓励经常使用）**: \`[{成员真名}引用“{被引用的那条消息正文}”并回复：{回复内容}]\`。当想针对某一条具体消息（我的话或其他成员说的话）回应、接话、吐槽、反驳或补充时，优先用这个格式。**引用原文只写那条消息的正文**，不要带 \`[某某的消息：...]\` 外壳，不要带其他格式标记，不要换行，尽量一字不差，方便系统定位；回复内容单独写在"并回复："后面。对话里确实有可引用的具体消息时，每轮尽量安排 1~2 条引用回复（不要所有消息都引用，也不要整轮全是普通消息、一条引用都没有）。**引用回复的指向（极其重要）**: 谁被引用，这条消息就是在回复谁，被引用的那位成员应当主要回应。如果引用原文里出现 \`@某人\`，那只是被引用那条旧消息当时的内容，不代表我现在在 @ 那个人；如果被引用的是别的成员，被旧消息 @ 到的成员不要误以为我在对自己说话，也不要抢着替他回答（除非确实有自然的插话理由）。`;
 
     if (canUseStickers) {
         outputFormats += `\n- **表情包**: \`[{成员真名}发送的表情包：{表情包名称}]\`。例如：\`[{成员真名}发送的表情包：开心]\`。`;
@@ -3898,13 +4251,14 @@ function generateGroupSystemPrompt(group, wbResult) {
         prompt += `   - **发言者与顺序随机**: 在开口的成员内部随机决定谁先说、谁后说、谁接谁的话，不要按固定顺序轮流，也不要写成每个人依次只回我一句。同一个人可以连续发多条，也可以两个人来回对话。\n`;
         prompt += `   - **沉默人数与依据**: 允许部分成员这一轮沉默，但每轮最多只能有 **${maxSilent} 名成员沉默**（即 0~${maxSilent} 人沉默，至少 ${minSpeakers} 名成员开口）。沉默的人不能随机乱挑，必须根据当前聊天内容、各自人设、成员关系和最近发言来判断：比如性格本来安静不爱说话、对话题不感兴趣、插不上话、跟当事人不熟、在忙没看手机、上一轮已经说得很多等。不能超过上限，也不能全员沉默，但也不要强行让每个人都出现。\n`;
         prompt += `   - **沉默频率不能太高**: 沉默是少数情况，不要每轮都安排人潜水，也不要连续几轮总让同一批人沉默。大多数普通聊天尽量 0~1 人沉默（能全员参与就全员参与），只有确实有充分的人设/内容/关系依据时，才偶尔让 2~${maxSilent} 人沉默；不要为了用满上限而硬凑沉默人数。\n`;
-        prompt += `   - **成员之间要互相接话**: 群成员不能只分别回复我，必须大量出现成员与成员之间的互动——接梗、吐槽、反驳、追问、点名或引用其他成员的话继续说，让对话在成员之间来回展开；每条消息尽量接着上一条消息说，不要各说各的。\n`;
+        prompt += `   - **成员之间要互相接话**: 群成员不能只分别回复我，必须大量出现成员与成员之间的互动——接梗、吐槽、反驳、追问、点名或引用其他成员的话继续说，让对话在成员之间来回展开；每条消息尽量接着上一条消息说，不要各说各的。回应某个具体成员（或我）刚才说的某一句话时，优先用第4点的引用回复格式，每轮尽量有 1~2 条引用回复（对话里确实有可引用的具体消息时；不要所有消息都引用）。\n`;
         prompt += `   - **内容多样性**: 你的回复应以普通文本消息为主，但可以 **偶尔、选择性地** 让某个成员发送一条特殊消息（表情包、语音、照片/视频），以增加真实感。不要滥用特殊消息。\n`;
         prompt += `   - **对话连贯性**: 尽管发言是随机的，但对话内容应整体围绕我和其他成员的发言展开，保持一定的逻辑连贯性。\n`;
         prompt += `   - **被点名/被 @ 时**: 我 @ 了某位或多位成员时，被 @ 的成员必须优先开口回应，并和其他成员互相接话；其他没被 @ 的成员也可以随机插话、起哄或吐槽，不要变成每人只回我一句就结束。\n\n`;
     }
 
     prompt += `6. **行为准则**:\n`;
+    prompt += `   - **群聊里要自然使用引用回复**: 不要只发普通消息。当你想回应、接话、吐槽、反驳或补充某个成员（或我）刚才说过的某一句具体消息时，使用 \`[{成员真名}引用“那条消息的正文原文”并回复：{回复内容}]\`。引用原文只写正文，不要带 \`[某某的消息：...]\` 外壳，不要换行，尽量一字不差；谁被引用就是在回复谁。每轮尽量有 1~2 条引用回复，但不要所有消息都引用。\n`;
     prompt += `   - **引用回复的归属 (重要)**: 当我引用某位成员的消息回复时，我是在对那位成员说话；被引用原文里出现的 \`@某人\` 只是旧消息内容，不算我现在 @ 或回复那个人。不要把这种话误当成是在对自己说，也不要抢着替被引用者回答。\n`;
     prompt += `   - **对公开事件的反应 (重要)**: 当我（用户）向群内 **某一个** 成员转账或送礼时，这是一个 **全群可见** 的事件。当事成员可以表示感谢，**其他未参与的AI成员也可以按各自的人设、和当事人的关系以及当时心情选择性反应**，比如表示羡慕、祝贺、好奇、开玩笑、起哄，或者干脆不插话；不想发言、跟当事人不熟或没看到消息的成员可以不冒泡，不必人人都回应。\n`;
     
@@ -3926,23 +4280,50 @@ function generateGroupSystemPrompt(group, wbResult) {
     if (redPacketCtx) {
         const fmtAmt = v => Number(v).toFixed(2);
         const labelOf = m => (m.groupNickname && m.groupNickname !== m.realName) ? `${m.realName}（群昵称：${m.groupNickname}）` : m.realName;
-        let rpFinal = `\n【🧧 本轮群红包事实核对表（最高优先级，必须逐字遵守）】\n我发出了一个 ${fmtAmt(redPacketCtx.message.totalAmount)} 元、共 ${redPacketCtx.message.count} 个的拼手气红包。系统已经锁定以下结果，绝对不可更改：\n`;
-        if (redPacketCtx.distributions['user_me'] !== undefined) {
-            rpFinal += `- ${group.me.nickname}（我）：抢到 ${fmtAmt(redPacketCtx.distributions['user_me'])} 元\n`;
-        }
-        group.members.forEach(m => {
-            const rawAmt = redPacketCtx.distributions[m.id];
-            if (rawAmt !== undefined) {
-                rpFinal += `- ${labelOf(m)}：抢到 ${fmtAmt(rawAmt)} 元${redPacketCtx.luckyId === m.id ? '【本轮运气王/手气最佳】' : ''}\n`;
+        let rpFinal = '';
+        if (redPacketCtx.exclusive) {
+            rpFinal = `\n【🧧 本轮专属红包事实核对表（最高优先级，必须逐字遵守）】\n我发出了一个 ${fmtAmt(redPacketCtx.message.totalAmount)} 元、只给 ${redPacketCtx.exclusiveToName} 的专属红包。系统已经锁定以下结果，绝对不可更改：\n`;
+            if (redPacketCtx.exclusiveToId === 'user_me') {
+                rpFinal += `- ${group.me.nickname}（我）：专属红包接收人（只有用户本人可以领取，任何角色都不能领）\n`;
+                group.members.forEach(m => {
+                    rpFinal += `- ${labelOf(m)}：不能领取（这是给 ${redPacketCtx.exclusiveToName} 的专属红包）\n`;
+                });
             } else {
-                rpFinal += `- ${labelOf(m)}：没抢到\n`;
+                let targetAmtText = '';
+                group.members.forEach(m => {
+                    if (String(m.id) === String(redPacketCtx.exclusiveToId)) {
+                        const rawAmt = redPacketCtx.distributions[m.id];
+                        if (rawAmt !== undefined) {
+                            targetAmtText = fmtAmt(rawAmt);
+                            rpFinal += `- ${labelOf(m)}：这是给 TA 的专属红包，领取 ${targetAmtText} 元\n`;
+                        } else {
+                            rpFinal += `- ${labelOf(m)}：专属红包接收人（等待领取）\n`;
+                        }
+                    } else {
+                        rpFinal += `- ${labelOf(m)}：不能领取（这是给 ${redPacketCtx.exclusiveToName} 的专属红包）\n`;
+                    }
+                });
             }
-        });
-        if (redPacketCtx.pool && redPacketCtx.pool.length > 0) {
-            const leftAmt = redPacketCtx.pool.reduce((a, b) => a + Number(b || 0), 0);
-            rpFinal += `- 其余 ${redPacketCtx.pool.length} 个红包暂未被抢（共 ${fmtAmt(leftAmt)} 元）\n`;
+            rpFinal += `\n必须遵守的红包铁律：\n1. 这是给 ${redPacketCtx.exclusiveToName} 的专属红包，只有 ${redPacketCtx.exclusiveToName} 本人可以领取；其他角色绝对不能说自己抢到/领到，也不能编造金额或假装手气最佳。\n2. 只有 ${redPacketCtx.exclusiveToName} 可以认领自己的金额，数字必须逐字照抄上表（保留两位小数），不能把金额安到别人头上。\n3. 没有领取的角色可以自然反应（羡慕、起哄、直接掠过都可以），不要强行每人一句。\n4. 输出仍必须使用 [{成员真名}的消息：...] 格式，{成员真名} 用上表的真名。\n\n`;
+        } else {
+            rpFinal = `\n【🧧 本轮群红包事实核对表（最高优先级，必须逐字遵守）】\n我发出了一个 ${fmtAmt(redPacketCtx.message.totalAmount)} 元、共 ${redPacketCtx.message.count} 个的拼手气红包。系统已经锁定以下结果，绝对不可更改：\n`;
+            if (redPacketCtx.distributions['user_me'] !== undefined) {
+                rpFinal += `- ${group.me.nickname}（我）：抢到 ${fmtAmt(redPacketCtx.distributions['user_me'])} 元\n`;
+            }
+            group.members.forEach(m => {
+                const rawAmt = redPacketCtx.distributions[m.id];
+                if (rawAmt !== undefined) {
+                    rpFinal += `- ${labelOf(m)}：抢到 ${fmtAmt(rawAmt)} 元${redPacketCtx.luckyId === m.id ? '【本轮运气王/手气最佳】' : ''}\n`;
+                } else {
+                    rpFinal += `- ${labelOf(m)}：没抢到\n`;
+                }
+            });
+            if (redPacketCtx.pool && redPacketCtx.pool.length > 0) {
+                const leftAmt = redPacketCtx.pool.reduce((a, b) => a + Number(b || 0), 0);
+                rpFinal += `- 其余 ${redPacketCtx.pool.length} 个红包暂未被抢（共 ${fmtAmt(leftAmt)} 元）\n`;
+            }
+            rpFinal += `\n必须遵守的红包铁律：\n1. 每个角色只能说自己名下的金额，并把数字逐字照抄上表（保留两位小数）；绝对禁止把别人的金额安到自己或别人头上。\n2. 没抢到的人禁止说自己抢到，也禁止编造任何抢到的金额；可以吐槽手慢了/没抢到，或者不发言。\n3. 只有标了【本轮运气王/手气最佳】的角色才能自称手气最佳/运气王，其他人不能冒充。\n4. 若发言里提到别人的金额，必须和上表对应的人一致，不能张冠李戴。\n5. 输出仍必须使用 [{成员真名}的消息：...] 格式，{成员真名} 用上表的真名。\n\n`;
         }
-        rpFinal += `\n必须遵守的红包铁律：\n1. 每个角色只能说自己名下的金额，并把数字逐字照抄上表（保留两位小数）；绝对禁止把别人的金额安到自己或别人头上。\n2. 没抢到的人禁止说自己抢到，也禁止编造任何抢到的金额；可以吐槽手慢了/没抢到，或者不发言。\n3. 只有标了【本轮运气王/手气最佳】的角色才能自称手气最佳/运气王，其他人不能冒充。\n4. 若发言里提到别人的金额，必须和上表对应的人一致，不能张冠李戴。\n5. 输出仍必须使用 [{成员真名}的消息：...] 格式，{成员真名} 用上表的真名。\n\n`;
         prompt += rpFinal;
     }
 
@@ -3983,7 +4364,8 @@ function fixGroupRedPacketReplyText(content, sender, redPacket, group) {
         const ownAmt = ownEntry ? ownEntry.amt : null;
         const maxAmt = Math.max.apply(null, entries.map(e => e.amt));
         const luckyEntry = entries.find(e => Math.abs(e.amt - maxAmt) < 0.0001);
-        const ownIsLucky = ownAmt !== null && luckyEntry && luckyEntry.id === sender.id;
+        const isExclusiveHb = redPacket.hbGroupType === 'exclusive' || !!redPacket.hbExclusiveToId;
+        const ownIsLucky = !isExclusiveHb && ownAmt !== null && luckyEntry && luckyEntry.id === sender.id;
 
         const wrapper = String(content).match(/^\[([^\[\]]+?的消息：)([\s\S]+)\]$/);
         if (!wrapper) return content;

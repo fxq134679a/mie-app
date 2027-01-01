@@ -13,7 +13,7 @@
     'use strict';
 
     var ROOT_ID = 'cps-root';
-    var VERSION = '2026.12.29-trip-persona1';
+    var VERSION = '2027.01.01-coupon-gift1';
     var state = { root: null, diy: null, dayKey: '', visBound: false, coverCid: '' };
     var dayTimer = null;
 
@@ -2020,8 +2020,56 @@
         closeModal();
         couponTab = 'used';
         renderPanel();
-        toast('已兑现');
+        toast('已兑现，' + (nameOf(charById(cp.charId)) || 'TA') + ' 来啦');
         try { if (window.CoupleCouponCard) window.CoupleCouponCard.paint(); } catch (e) { /* ignore */ }
+        redeemCouponToChat(cp);
+    }
+    /* 兑现后把这张券变成一条用户消息送到聊天里，并让角色接着回：
+       不是只改个“已兑现”状态，角色要在回复里真的把券上的事做到。 */
+    function redeemCouponToChat(cp) {
+        if (!cp || cp.from !== 'ta') return;
+        var c = charById(cp.charId) || findChar();
+        if (!c || c.friendRemoved) return;
+        if (!Array.isArray(c.history)) c.history = [];
+        var nm = (c && c.myName) || meName() || '我';
+        var note = String(cp.usedNote || '').trim().slice(0, 80);
+        var title = cp.title || '情侣券';
+        var body = '我兑现了你送的「' + title + '」' + (note ? '：' + note : '');
+        var content = '[' + nm + '的消息：' + body + ']';
+        var now = Date.now();
+        var msg = {
+            id: 'msg_' + now + '_' + Math.random().toString(36).slice(2, 5),
+            role: 'user',
+            content: content,
+            parts: [{ type: 'text', text: content }],
+            timestamp: now,
+            couponRedeem: true,
+            couponId: cp.id,
+            couponTitle: title,
+            couponNote: note
+        };
+        c.history.push(msg);
+        persist();
+        try { if (typeof renderChatList === 'function') renderChatList(); } catch (e) { /* ignore */ }
+        setTimeout(function () {
+            close();
+            try { window.currentChatId = c.id; window.currentChatType = 'private'; } catch (e) { /* ignore */ }
+            try {
+                if (typeof window.updateCustomBubbleStyle === 'function') {
+                    window.updateCustomBubbleStyle(c.id, c.customBubbleCss, c.useCustomBubbleCss);
+                }
+            } catch (e) { /* ignore */ }
+            if (!document.getElementById('message-area') && typeof window.injectChatRoomHtml === 'function') {
+                try { window.injectChatRoomHtml(); } catch (e) { /* ignore */ }
+            }
+            if (typeof window.openChatRoom === 'function') window.openChatRoom(c.id, 'private');
+            setTimeout(function () {
+                try { if (window.CoupleCouponCard) window.CoupleCouponCard.paint(); } catch (e) { /* ignore */ }
+                if (typeof getAiReply !== 'function') return;
+                if (typeof isGenerating !== 'undefined' && isGenerating) return;
+                getAiReply(c.id, 'private', false);
+            }, 320);
+        }, 340);
     }
 
     function compressImage(file, maxSide, cb) {
@@ -2223,6 +2271,13 @@
         var first = s.split(/[，。！？,.!?\n；;~～]/).map(function (x) { return x.trim(); }).filter(Boolean)[0] || '';
         first = first.replace(/^(那|就|今天|明天|乖|宝贝|宝宝|好呀|好的)[，,、\s]*/, '');
         return (first || '情侣券').slice(0, 8);
+    }
+    function couponCleanTitle(raw) {
+        var s = String(raw || '').replace(/[\s，。！？、,.!?：:；;~～"'“”‘’「」『』<>]/g, '');
+        s = s.replace(/^(?:那就|就|先|再|奖励你|补偿你|给你一张|送你一张|送一张|来一张|来张|一张|这张|这是|给你|送你)/, '');
+        var m = /([\u4e00-\u9fa5A-Za-z0-9]{1,6}券)/.exec(s);
+        if (m) return m[1].slice(0, 8);
+        return s.slice(0, 8);
     }
     function receiveCoupon(charId, chatText, opts) {
         opts = opts || {};
@@ -2820,9 +2875,81 @@
         return true;
     }
 
+    /* ---------------- 角色主动送券 / 兑现后的提示词 ----------------
+       只有绑定了情侣空间、且当下确实像需要陪伴/哄一下的时候，才把“可以送一张券”这个选项递给角色；
+       普通聊天不塞，最近送过也不催，避免每句话都掉一张券。 */
+    var COUPON_ASK_RE = /(情侣券|送.{0,3}券|来.{0,2}券|给.{0,4}券|发.{0,2}券)/;
+    var COUPON_MOMENT_RE = /(熬夜|通宵|睡不着|失眠|做噩梦|噩梦|好累|太累|累死|累坏|加班|好烦|烦死|难过|想哭|哭了|委屈|生气|气死|不开心|心情不好|压力大|焦虑|崩溃|生病|感冒|发烧|头疼|肚子疼|胃疼|不舒服|好饿|好困|陪我|哄我|哄睡|抱抱|想你了|别生气|我错了|对不起|吵架|冷战|失恋|被骂|挨骂|没考好|挂科|被甩)/;
+    function couponMsgText(m) {
+        var s = '';
+        if (m && Array.isArray(m.parts)) {
+            s = m.parts.map(function (p) { return p && p.type === 'text' ? String(p.text || '') : ''; }).join('');
+        }
+        if (!s) s = String((m && m.content) || '');
+        return s.replace(/^\[[^\[\]]{0,24}的消息：/, '').replace(/\]$/, '').trim();
+    }
+    function taCouponRecentlySent(chat) {
+        var h = (chat && Array.isArray(chat.history)) ? chat.history : [];
+        var now = Date.now();
+        for (var i = h.length - 1, n = 0; i >= 0 && n < 12; i--, n++) {
+            var m = h[i];
+            if (!m) continue;
+            if (m.role === 'assistant' && m.couponCard && m.couponFrom === 'ta') {
+                if (!m.timestamp || now - Number(m.timestamp) < 6 * 3600 * 1000) return true;
+            }
+        }
+        return false;
+    }
+    function pendingCouponRedeem(chat) {
+        var h = (chat && Array.isArray(chat.history)) ? chat.history : [];
+        for (var i = h.length - 1; i >= 0; i--) {
+            var m = h[i];
+            if (!m) continue;
+            if (m.role === 'assistant') return null;
+            if (m.role === 'user' && m.couponRedeem) return m;
+        }
+        return null;
+    }
+    function couponPromptFor(chat) {
+        var h = (chat && Array.isArray(chat.history)) ? chat.history : [];
+        var last = null;
+        for (var i = h.length - 1; i >= 0; i--) {
+            var m = h[i];
+            if (!m) continue;
+            if (m.role === 'assistant') return '';
+            if (m.role === 'user') { last = m; break; }
+        }
+        if (!last || last.couponRedeem) return '';
+        var txt = couponMsgText(last);
+        if (!txt) return '';
+        var ask = COUPON_ASK_RE.test(txt);
+        if (!ask) {
+            if (taCouponRecentlySent(chat)) return '';
+            if (!COUPON_MOMENT_RE.test(txt)) return '';
+        }
+        return '\n\n【情侣空间 · 情侣券（可选，别硬塞）】\n' +
+            (ask
+                ? '对方这会儿主动跟你要券。你可以顺着自己的性子接，愿不愿意给、给什么券由你决定；真给的话按下面的格式发一张，不想给就按平时的口气回。\n'
+                : '你们已经绑定了情侣空间。眼下这句话看着像对方在熬夜、不舒服、累了、委屈、闹别扭，或者正想让你陪、要你哄——如果确实合适，你可以主动送对方一张情侣券。\n') +
+            '规则：\n' +
+            '1. 不是每次聊天都要送，普通聊天别乱塞；一次回复最多一张，最近刚送过就别再送。\n' +
+            '2. 先按你平时的口气自然说一句为什么想送，然后在回复最后单独一行写 <couple-coupon>券名</couple-coupon>。\n' +
+            '3. 券名 2~8 个字，要带「券」字，按你的性格和你们的关系起，比如「哄睡券」「陪聊券」「别生气券」「随叫随到券」，也可以按你们之间的梗自创。\n' +
+            '4. 这个标签只是暗号，不要念出来、不要解释，也别提“系统/情侣券功能/标签”这类词。';
+    }
+    function couponRedeemPrompt(msg) {
+        if (!msg) return '';
+        var title = String(msg.couponTitle || '情侣券').slice(0, 12);
+        var note = String(msg.couponNote || '').trim().slice(0, 80);
+        return '\n\n【情侣券兑现 · 这次要真的做到】\n' +
+            '对方刚兑现了你之前送的情侣券「' + title + '」' + (note ? '，还留了句话：「' + note + '」' : '') + '。\n' +
+            '这不是系统通知，别回“已兑现/券已使用”这种系统口吻。用你平时的说话方式自然接住，并在这次回复里真的按这张券陪 TA、做到券上的事；券上写的是什么，就认真给什么，别敷衍。';
+    }
+
     /* 提示词注入：
        1. 这位角色手上有未处理的情侣空间邀请时才出现邀请判断；
-       2. 只在和已绑定情侣空间的大号角色私聊时，才可能触发这位角色的行程更新（悬停在小号上不触发，也不会跨角色触发）。 */
+       2. 只在和已绑定情侣空间的大号角色私聊时，才可能触发这位角色的行程更新（悬停在小号上不触发，也不会跨角色触发）；
+       3. 已绑定空间后，合适的情侣券时机把“可以主动送一张”递给角色；对方刚兑现券时，提醒角色这次要真的做到。 */
     function buildPromptSection(chatType, chat) {
         if (chatType !== 'private' || !chat) return '';
         if (chat.altOf || mainIdOf(chat.id) !== chat.id) return '';
@@ -2838,6 +2965,16 @@
                 '输出：先用你平时的口气回应这句邀请，1~3 句，别写成告白小作文。然后在最后单独一行输出 ' +
                 '<couple-accept>（愿意）或 <couple-decline>（不愿意），两个只出一个，这一行不要写别的内容。';
         }
+        try {
+            var csNow = cdata();
+            var spNow = csNow.spaces && csNow.spaces[chat.id];
+            var invPending = !!(inv && inv.status === 'pending' && inv.charId === chat.id);
+            if (spNow && !invPending) {
+                var redeemMsg = pendingCouponRedeem(chat);
+                if (redeemMsg) section += couponRedeemPrompt(redeemMsg);
+                else section += couponPromptFor(chat);
+            }
+        } catch (e) { /* 提示词拼装失败不影响正常聊天 */ }
         try {
             var task = tripPlanReplyTask(chat);
             if (task) {
@@ -2873,8 +3010,11 @@
             outText = outText.replace(cm[0], '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
             var couponSrc = couponBody || outText;
             var couponChatId = chat.id;
+            var couponTitle = couponBody ? couponCleanTitle(couponBody) : '';
             setTimeout(function () {
-                try { receiveCoupon(couponChatId, couponSrc || String(text), {}); } catch (e) { /* ignore */ }
+                try {
+                    receiveCoupon(couponChatId, couponSrc || String(text), couponTitle ? { title: couponTitle } : {});
+                } catch (e) { /* ignore */ }
             }, 180);
         }
         var cs = cdata();

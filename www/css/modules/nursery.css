@@ -1445,3 +1445,134 @@ body.pn-nursery-open #pn-float-layer { display: none !important; }
     .pn-sheet-panel, .pn-modal-card, .pn-subpage.open { animation: none; }
     .pn-bar i, .pn-pv-bar i { transition: none; }
 }
+
+/* ===== 聊天页里的养崽状态小提示（只显示当前私聊角色自己的崽；点开进养崽） ===== */
+#pn-chat-hint,
+#a-app #pn-chat-hint,
+#c-app #pn-chat-hint {
+    --pn-hint-bg: rgba(255, 250, 245, .88);
+    --pn-hint-ink: #7a594d;
+    --pn-hint-line: rgba(255, 255, 255, .92);
+    --pn-hint-shadow: 0 4px 14px rgba(116, 79, 60, .13), inset 0 1px 0 rgba(255, 255, 255, .86);
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    gap: 5px;
+    flex: none;
+    max-width: calc(100% - 28px);
+    height: 28px;
+    margin: 8px auto 0;
+    padding: 0 12px 0 7px;
+    border-radius: 999px;
+    border: 1px solid var(--pn-hint-line);
+    background: var(--pn-hint-bg);
+    color: var(--pn-hint-ink);
+    box-shadow: var(--pn-hint-shadow);
+    -webkit-backdrop-filter: blur(18px) saturate(165%);
+    backdrop-filter: blur(18px) saturate(165%);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: .1px;
+    white-space: nowrap;
+    cursor: pointer;
+    position: relative;
+    z-index: 4;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .16s ease, background .2s ease, opacity .2s ease;
+}
+#pn-chat-hint[hidden],
+#a-app #pn-chat-hint[hidden],
+#c-app #pn-chat-hint[hidden] { display: none !important; }
+#pn-chat-hint:active,
+#c-app #pn-chat-hint:active { transform: scale(.97); }
+#pn-chat-hint .pn-chat-hint-av {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+    flex: none;
+    display: block;
+}
+#pn-chat-hint .pn-chat-hint-av[hidden] { display: none; }
+#pn-chat-hint .pn-chat-hint-txt {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#pn-chat-hint.tone-warn,
+#a-app #pn-chat-hint.tone-warn,
+#c-app #pn-chat-hint.tone-warn {
+    --pn-hint-bg: rgba(255, 243, 236, .93);
+    --pn-hint-ink: #9b4d39;
+    --pn-hint-shadow: 0 4px 14px rgba(163, 75, 47, .15), inset 0 1px 0 rgba(255, 255, 255, .85);
+}
+#pn-chat-hint.tone-need,
+#a-app #pn-chat-hint.tone-need,
+#c-app #pn-chat-hint.tone-need {
+    --pn-hint-bg: rgba(255, 248, 239, .91);
+    --pn-hint-ink: #84573f;
+}
+#pn-chat-hint.tone-calm,
+#a-app #pn-chat-hint.tone-calm,
+#c-app #pn-chat-hint.tone-calm {
+    --pn-hint-bg: rgba(255, 252, 248, .84);
+    --pn-hint-ink: #78675d;
+}
+body.pn-nursery-open #pn-chat-hint { display: none !important; }
+/* PHONE：插在消息区上方，占一行，不盖聊天气泡 */
+#chat-room-screen .content > #pn-chat-hint { margin: 8px auto 0; }
+/* Claude A 模式：悬在顶栏下方，并把消息流顶部让出一点，避免叠到第一条消息 */
+#a-app #pn-chat-hint {
+    position: absolute;
+    top: calc(78px + env(safe-area-inset-top));
+    left: 50%;
+    right: auto;
+    margin: 0;
+    z-index: 19;
+    max-width: calc(100% - 40px);
+    transform: translateX(-50%);
+}
+#a-app #pn-chat-hint:active { transform: translateX(-50%) scale(.97); }
+#a-app.pn-chat-hint-on #a-log { padding-top: calc(118px + env(safe-area-inset-top)); }
+/* 微信 C 模式：放在顶栏/群公告之下、消息列表之上 */
+#c-app #c-cv > #pn-chat-hint { margin: 8px auto 0; }
+/* 夜间 / 深色 */
+body.dark-mode #pn-chat-hint,
+#c-app[data-c-theme="night"] #pn-chat-hint {
+    --pn-hint-bg: rgba(43, 39, 38, .88);
+    --pn-hint-ink: #f2e6de;
+    --pn-hint-line: rgba(255, 255, 255, .12);
+    --pn-hint-shadow: 0 4px 14px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+body.dark-mode #a-app #pn-chat-hint,
+#c-app[data-c-theme="night"] #c-app #pn-chat-hint {
+    --pn-hint-bg: rgba(43, 39, 38, .88);
+    --pn-hint-ink: #f2e6de;
+    --pn-hint-line: rgba(255, 255, 255, .12);
+    --pn-hint-shadow: 0 4px 14px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+body.dark-mode #pn-chat-hint.tone-warn,
+body.dark-mode #a-app #pn-chat-hint.tone-warn,
+#c-app[data-c-theme="night"] #pn-chat-hint.tone-warn,
+#c-app[data-c-theme="night"] #c-app #pn-chat-hint.tone-warn {
+    --pn-hint-bg: rgba(66, 40, 32, .92);
+    --pn-hint-ink: #ffd1bf;
+}
+body.dark-mode #pn-chat-hint.tone-need,
+body.dark-mode #a-app #pn-chat-hint.tone-need,
+#c-app[data-c-theme="night"] #pn-chat-hint.tone-need,
+#c-app[data-c-theme="night"] #c-app #pn-chat-hint.tone-need {
+    --pn-hint-bg: rgba(58, 45, 35, .9);
+    --pn-hint-ink: #f5d3b6;
+}
+body.dark-mode #pn-chat-hint.tone-calm,
+body.dark-mode #a-app #pn-chat-hint.tone-calm,
+#c-app[data-c-theme="night"] #pn-chat-hint.tone-calm,
+#c-app[data-c-theme="night"] #c-app #pn-chat-hint.tone-calm {
+    --pn-hint-bg: rgba(48, 45, 43, .86);
+    --pn-hint-ink: #e5d8ce;
+}

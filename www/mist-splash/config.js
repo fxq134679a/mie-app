@@ -5,12 +5,12 @@
     var cfg = {};
     try { cfg = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { }
 
+    // 旧版内置默认文案只用于识别历史自动保存的默认值；现在的默认开屏文字全部为空
     var D = window.MistSplashDefaults || {};
-    var defaultQuotes = Array.isArray(D.quotes) ? D.quotes
-        : (Array.isArray(window.MistSplashQuotes) ? window.MistSplashQuotes : []);
-    var defaultIntroEn = typeof D.introEn === 'string' ? D.introEn : 'TOUCH THE GLASS.';
-    var defaultIntroCn = typeof D.introCn === 'string' ? D.introCn : '用手指擦开这层雾。';
-    var defaultTitle = typeof D.title === 'string' ? D.title : 'Mist';
+    var legacyQuotes = Array.isArray(D.quotes) ? D.quotes : [];
+    var legacyIntroEn = typeof D.introEn === 'string' ? D.introEn : '';
+    var legacyIntroCn = typeof D.introCn === 'string' ? D.introCn : '';
+    var legacyTitle = typeof D.title === 'string' ? D.title : '';
 
     var customQuotes = false;
     var customIntro = false;
@@ -28,30 +28,36 @@
         if (img) img.src = window.MistSplashPhotoData;
     }
 
-    // --- 擦开后显示的文字：空行分段 ---
+    // --- 擦开后显示的文字：空行分段；未自定义 / 空数组 = 不显示任何文字 ---
+    var quotes = [];
     if (Array.isArray(cfg.quotes)) {
-        var quotes = cfg.quotes
+        quotes = cfg.quotes
             .filter(function (q) { return typeof q === 'string' && q.trim(); })
             .map(function (q) { return q.replace(/\r/g, '').trim(); });
-        if (quotes.length) {
-            window.MistSplashQuotes = quotes;
-            if (quotes.join('\u0000') !== defaultQuotes.join('\u0000')) customQuotes = true;
+        if (legacyQuotes.length && quotes.length === legacyQuotes.length &&
+            quotes.every(function (q, i) { return q === legacyQuotes[i]; })) {
+            quotes = [];
         }
     }
+    window.MistSplashQuotes = quotes;
+    if (quotes.length) customQuotes = true;
 
-    // --- 左上角提示 ---
-    function applyIntro(selector, value, fallback) {
+    // --- 左上角提示（默认空） ---
+    function applyIntro(selector, value, legacyDefault) {
         var el = document.querySelector(selector);
         if (!el) return false;
-        var text = typeof value === 'string' ? value : fallback;
+        var text = typeof value === 'string' ? value : '';
+        if (text === legacyDefault) text = '';
         el.textContent = text;
-        return text !== fallback;
+        return text !== '';
     }
-    if (applyIntro('.alw-en', cfg.introEn, defaultIntroEn)) customIntro = true;
-    if (applyIntro('.alw-cn', cfg.introCn, defaultIntroCn)) customIntro = true;
+    if (applyIntro('.alw-en', cfg.introEn, legacyIntroEn)) customIntro = true;
+    if (applyIntro('.alw-cn', cfg.introCn, legacyIntroCn)) customIntro = true;
 
-    // --- 手写标题 ---
-    window.MistSplashTitle = typeof cfg.title === 'string' ? cfg.title : defaultTitle;
+    // --- 手写标题（默认空） ---
+    var title = typeof cfg.title === 'string' ? cfg.title : '';
+    if (title === legacyTitle) title = '';
+    window.MistSplashTitle = title;
 
     // --- 水波纹特效（美化 → 开屏动画 开关） ---
     window.MistSplashRipple = cfg && cfg.rippleOn === true;

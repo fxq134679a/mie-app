@@ -4778,6 +4778,8 @@ body.c-role-settings #chat-bg-fold { display: none !important; }
 #c-app .c-gs-wbrow + .c-gs-wbrow::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: 0.5px; background: rgba(0, 0, 0, .08); }
 #c-app .c-gs-wbrow.global { cursor: default; }
 #c-app .c-gs-wbnm { flex: 1; min-width: 0; font-size: calc(16px * var(--app-font-scale, 1)); line-height: 1.35; color: #191919; word-break: break-word; }
+#c-app .c-gs-wbrow.kao .c-gs-wbnm { flex: 0 0 auto; max-width: 38%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#c-app .c-gs-wbprev { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: calc(12.5px * var(--app-font-scale, 1)); color: #9a9a9a; font-weight: 400; line-height: 1.3; }
 #c-app .c-gs-wbnm small { display: block; margin-top: 2px; font-size: calc(11px * var(--app-font-scale, 1)); color: #999; }
 
 /* 自定义气泡样式编辑页 */
@@ -4852,6 +4854,7 @@ body.c-role-settings #chat-bg-fold { display: none !important; }
 #c-app[data-c-theme="night"] .c-gs-editlab { color: #7f7f7f; }
 #c-app[data-c-theme="night"] .c-gs-check { border-color: #555555; }
 #c-app[data-c-theme="night"] .c-gs-wbnm small { color: #7f7f7f; }
+#c-app[data-c-theme="night"] .c-gs-wbprev { color: #7f7f7f; }
 #c-app[data-c-theme="night"] .c-gs-cssprev { background: #141414; }
 #c-app[data-c-theme="night"] .c-gs-cssta { border-color: #333333; background: #242424; color: #f0f0f0; }
 #c-app[data-c-theme="night"] .c-gs-danger { color: #fa5151; }
@@ -6898,6 +6901,19 @@ body.c-mode #sticker-manager-body .sm4-cell.on::after {
     background: #07c160 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
+/* 管理表情描述：已改但还没点保存的格子用微信绿勾标出 */
+body.c-mode #sticker-manager-body .sm4-cell.desc-edited .sm4-pic {
+    border-color: #07c160;
+    box-shadow: 0 0 0 2px rgba(7, 193, 96, 0.12);
+}
+body.c-mode #sticker-manager-body .sm4-cell.desc-edited .sm4-nm {
+    color: #07c160;
+    font-weight: 500;
+}
+body.c-mode #sticker-manager-body .sm4-cell.desc-edited::after {
+    background: #07c160 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
 /* 颜文字：白色圆角卡片 + 浅灰格 */
 body.c-mode #sticker-manager-body .sm4-kao {
     background: #fff;
@@ -6974,7 +6990,7 @@ body.c-mode #sticker-manager-body .sm4-pad { height: 64px; }
 /* 「管理」下拉小浮层：纯白圆角 */
 body.c-mode #sticker-manager-screen .sm4-pop {
     top: calc(100% + 44px);
-    min-width: 132px;
+    min-width: 156px;
     padding: 6px;
     border: 0;
     border-radius: 12px;
@@ -7871,6 +7887,7 @@ body.c-mode #keepsake-screen.c-wx.c-ks-night .c-ks-rec-prev-line { color: #9a9a9
     row-gap: 20px;
     padding-bottom: 10px;
 }
+#c-app .c-em-packgrid.c-em-packgrid-nodesc { row-gap: 12px; }
 #c-app .c-em-packcell {
     border: none;
     background: none;

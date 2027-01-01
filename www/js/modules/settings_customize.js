@@ -4,16 +4,19 @@
 const MIE_SPLASH_CONFIG_KEY = 'mie_splash_config_v1';
 const MIE_SPLASH_DEFAULT_MS = 7000;
 
-// 默认文案来自 mist-splash/quotes.js（宿主也加载了这份文件）
+// 默认不预填任何开屏文字（擦开文字 / 英文提示 / 中文提示 / 手写标题全部为空）
+// 旧的 MistSplashDefaults 只用于识别并清掉历史自动保存的默认文案
 function getMieSplashDefaults() {
+    return { quotes: [], introEn: '', introCn: '', title: '' };
+}
+
+function getLegacyMieSplashDefaults() {
     const d = (typeof window !== 'undefined' && window.MistSplashDefaults) || {};
     return {
-        quotes: Array.isArray(d.quotes) && d.quotes.length
-            ? d.quotes.slice()
-            : ['起雾了。\n你在玻璃那边，我在这边。'],
-        introEn: typeof d.introEn === 'string' ? d.introEn : 'TOUCH THE GLASS.',
-        introCn: typeof d.introCn === 'string' ? d.introCn : '用手指擦开这层雾。',
-        title: typeof d.title === 'string' ? d.title : 'Mist'
+        quotes: Array.isArray(d.quotes) ? d.quotes.slice() : [],
+        introEn: typeof d.introEn === 'string' ? d.introEn : '',
+        introCn: typeof d.introCn === 'string' ? d.introCn : '',
+        title: typeof d.title === 'string' ? d.title : ''
     };
 }
 
@@ -25,29 +28,46 @@ function readMieSplashRawConfig() {
 
 function getMieSplashConfig() {
     const cfg = readMieSplashRawConfig();
+    const legacy = getLegacyMieSplashDefaults();
     let ms = Number(cfg.durationMs);
     if (!Number.isFinite(ms)) ms = MIE_SPLASH_DEFAULT_MS;
     ms = Math.max(3000, Math.min(20000, ms));
+    let quotes = null;
+    if (Array.isArray(cfg.quotes)) {
+        quotes = cfg.quotes
+            .filter(q => typeof q === 'string' && q.trim())
+            .map(q => q.replace(/\r/g, '').trim());
+        // 旧版会把内置默认文案一起存进 localStorage，读取时按空默认处理
+        if (legacy.quotes.length && quotes.length === legacy.quotes.length && quotes.every((q, i) => q === legacy.quotes[i])) {
+            quotes = [];
+        }
+    }
+    let introEn = typeof cfg.introEn === 'string' ? cfg.introEn : null;
+    let introCn = typeof cfg.introCn === 'string' ? cfg.introCn : null;
+    let title = typeof cfg.title === 'string' ? cfg.title : null;
+    if (introEn === legacy.introEn) introEn = '';
+    if (introCn === legacy.introCn) introCn = '';
+    if (title === legacy.title) title = '';
     return {
         enabled: cfg.enabled !== false,
         durationMs: ms,
         // 开屏不再提供「停留时间 / 不自动消失」设置：固定为不自动消失，停留到用户点击进入
         stayUntilEnter: true,
         bg: typeof cfg.bg === 'string' ? cfg.bg : '',
-        // null 表示没自定义，界面回退到默认文案
-        quotes: Array.isArray(cfg.quotes)
-            ? cfg.quotes.filter(q => typeof q === 'string' && q.trim()).map(q => q.replace(/\r/g, '').trim())
-            : null,
-        introEn: typeof cfg.introEn === 'string' ? cfg.introEn : null,
-        introCn: typeof cfg.introCn === 'string' ? cfg.introCn : null,
-        title: typeof cfg.title === 'string' ? cfg.title : null,
+        // null / [] 都表示默认空文案
+        quotes,
+        introEn,
+        introCn,
+        title,
         revealColor: (typeof cfg.revealColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(cfg.revealColor.trim())) ? cfg.revealColor.trim() : '',
-        // 锁屏时钟（液态玻璃）
+        // 锁屏时钟（液态玻璃）：涟漪开屏用一组，雨滴玻璃开屏用独立一组
         clockOn: cfg.clockOn === true,
+        rainClockOn: cfg.rainClockOn === true,
         rippleOn: cfg.rippleOn === true,
         // 开屏样式：ripple（涟漪，默认）/ ios7（iOS 7 锁屏）/ rain（雨滴玻璃）
         splashStyle: cfg.splashStyle === 'ios7' ? 'ios7' : (cfg.splashStyle === 'rain' ? 'rain' : 'ripple'),
-        clockColor: (typeof cfg.clockColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(cfg.clockColor.trim())) ? cfg.clockColor.trim().toUpperCase() : ''
+        clockColor: (typeof cfg.clockColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(cfg.clockColor.trim())) ? cfg.clockColor.trim().toUpperCase() : '',
+        rainClockColor: (typeof cfg.rainClockColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(cfg.rainClockColor.trim())) ? cfg.rainClockColor.trim().toUpperCase() : ''
     };
 }
 
@@ -139,23 +159,23 @@ const MIE_SPLASH_CLOCK_PRESETS = [
     { hex: '#6bd06b', name: '绿' }
 ];
 
-function refreshSplashClockUI() {
-    const box = document.getElementById('splash-clock-swatches');
+function refreshSplashClockSwatches(boxId, inputId, cur, clockKind) {
+    const box = document.getElementById(boxId);
     if (!box) return;
-    const cfg = getMieSplashConfig();
-    const cur = (cfg.clockColor || '').toUpperCase();
+    const color = (cur || '').toUpperCase();
     box.innerHTML = '';
 
     const mkSwatch = (hex, title, isCustom) => {
         const HEX = (hex || '').toUpperCase();
         const selected = isCustom
-            ? (cur && !MIE_SPLASH_CLOCK_PRESETS.some(p => p.hex.toUpperCase() === cur))
-            : (HEX === cur);
+            ? (color && !MIE_SPLASH_CLOCK_PRESETS.some(p => p.hex.toUpperCase() === color))
+            : (HEX === color);
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'splash-clock-swatch' + (selected ? ' selected' : '');
         b.title = title;
         b.dataset.color = hex || '';
+        b.dataset.clock = clockKind;
         b.style.cssText = 'width:32px;height:32px;border-radius:50%;cursor:pointer;padding:0;' +
             'border:2px solid ' + (selected ? '#000' : 'rgba(0,0,0,0.12)') + ';' +
             'box-shadow:' + (selected ? '0 0 0 2px rgba(0,0,0,0.14)' : 'none') + ';' +
@@ -172,18 +192,26 @@ function refreshSplashClockUI() {
     custom.style.background = 'conic-gradient(#ff5a5a,#ffb84d,#ffe14d,#6bd06b,#4da6ff,#a56bff,#ff5a5a)';
     const colorInput = document.createElement('input');
     colorInput.type = 'color';
-    colorInput.id = 'splash-clock-custom';
-    colorInput.value = cur || '#ffffff';
+    colorInput.id = inputId;
+    colorInput.value = color || '#ffffff';
     colorInput.style.cssText = 'position:absolute;opacity:0;width:0;height:0;pointer-events:none;';
     custom.style.position = 'relative';
     custom.appendChild(colorInput);
     box.appendChild(custom);
 }
 
+function refreshSplashClockUI() {
+    const cfg = getMieSplashConfig();
+    refreshSplashClockSwatches('splash-clock-swatches', 'splash-clock-custom', cfg.clockColor, 'ripple');
+    refreshSplashClockSwatches('splash-rain-clock-swatches', 'splash-rain-clock-custom', cfg.rainClockColor, 'rain');
+}
+
 function updateSplashClockGroupUI() {
     const cfg = getMieSplashConfig();
     const colorGroup = document.getElementById('splash-clock-color-group');
     if (colorGroup) colorGroup.style.display = cfg.clockOn ? '' : 'none';
+    const rainColorGroup = document.getElementById('splash-rain-clock-color-group');
+    if (rainColorGroup) rainColorGroup.style.display = cfg.rainClockOn ? '' : 'none';
 }
 
 // 开屏样式切换：涟漪 / iOS 7 / 雨滴玻璃
@@ -198,19 +226,20 @@ function refreshSplashStyleUI() {
     });
     const only = document.getElementById('splash-ripple-only');
     if (only) only.style.display = style === 'ripple' ? '' : 'none';
+    const rainClockFold = document.getElementById('splash-fold-rain-clock');
+    if (rainClockFold) rainClockFold.style.display = style === 'rain' ? '' : 'none';
 }
 
 function fillMieSplashTextInputs() {
     const cfg = getMieSplashConfig();
-    const defaults = getMieSplashDefaults();
     const quotesEl = document.getElementById('splash-quotes-input');
     const enEl = document.getElementById('splash-intro-en');
     const cnEl = document.getElementById('splash-intro-cn');
     const titleEl = document.getElementById('splash-title-input');
-    if (quotesEl) quotesEl.value = (cfg.quotes && cfg.quotes.length ? cfg.quotes : defaults.quotes).join('\n\n');
-    if (enEl) enEl.value = cfg.introEn === null ? defaults.introEn : cfg.introEn;
-    if (cnEl) cnEl.value = cfg.introCn === null ? defaults.introCn : cfg.introCn;
-    if (titleEl) titleEl.value = cfg.title === null ? defaults.title : cfg.title;
+    if (quotesEl) quotesEl.value = (cfg.quotes || []).join('\n\n');
+    if (enEl) enEl.value = cfg.introEn || '';
+    if (cnEl) cnEl.value = cfg.introCn || '';
+    if (titleEl) titleEl.value = cfg.title || '';
 }
 
 // 返回 false 表示校验没过（预览按钮会因此中止）
@@ -224,10 +253,7 @@ function saveMieSplashTextFromUI(silent) {
         .map(s => s.trim())
         .filter(Boolean);
 
-    if (!quotes.length) {
-        if (!silent) showToast('至少保留一段开屏文字');
-        return false;
-    }
+    // 允许全部留空：默认就是不带任何开屏文字
     if (quotes.length > 12) {
         if (!silent) showToast('最多 12 段，合并一下吧');
         return false;
@@ -261,6 +287,8 @@ function openMieSplashSettings() {
     if (toggle) toggle.checked = cfg.enabled;
     const clockToggle = document.getElementById('splash-clock-toggle');
     if (clockToggle) clockToggle.checked = cfg.clockOn;
+    const rainClockToggle = document.getElementById('splash-rain-clock-toggle');
+    if (rainClockToggle) rainClockToggle.checked = cfg.rainClockOn;
     const rippleToggle = document.getElementById('splash-ripple-toggle');
     if (rippleToggle) rippleToggle.checked = cfg.rippleOn;
     updateSplashClockGroupUI();
@@ -536,12 +564,14 @@ function setupCustomizeApp() {
             if (previewStyle === 'ripple' && !saveMieSplashTextFromUI(true)) return;
             const toggle = document.getElementById('splash-enabled-toggle');
             const clockToggle = document.getElementById('splash-clock-toggle');
+            const rainClockToggle = document.getElementById('splash-rain-clock-toggle');
             const rippleToggle = document.getElementById('splash-ripple-toggle');
             saveMieSplashConfig({
                 durationMs: MIE_SPLASH_DEFAULT_MS,
                 stayUntilEnter: true,
                 enabled: toggle ? toggle.checked : true,
                 clockOn: clockToggle ? clockToggle.checked : false,
+                rainClockOn: rainClockToggle ? rainClockToggle.checked : false,
                 rippleOn: rippleToggle ? rippleToggle.checked : false
             });
             // 不关设置弹窗：开屏遮罩在它上面，淡出后正好回到设置界面继续调
@@ -557,9 +587,9 @@ function setupCustomizeApp() {
         }
 
         if (target.matches('#splash-reset-text-btn')) {
-            if (!saveMieSplashConfig({ quotes: null, introEn: null, introCn: null, title: null })) return;
+            if (!saveMieSplashConfig({ quotes: [], introEn: '', introCn: '', title: '' })) return;
             fillMieSplashTextInputs();
-            showToast('已恢复默认文字');
+            showToast('已清空开屏文字');
         }
 
         if (target.matches('#splash-reset-bg-btn')) {
@@ -586,22 +616,29 @@ function setupCustomizeApp() {
             showToast('已恢复默认擦开底色');
         }
 
-        // 锁屏时钟：色板 / 自定义 / 恢复玻璃白
+        // 锁屏时钟：色板 / 自定义 / 恢复默认（涟漪与雨滴玻璃各自独立）
         if (target.matches('.splash-clock-swatch')) {
+            const isRainClock = target.dataset.clock === 'rain';
             if (target.dataset.custom === '1') {
-                const ci = document.getElementById('splash-clock-custom');
+                const ci = document.getElementById(isRainClock ? 'splash-rain-clock-custom' : 'splash-clock-custom');
                 if (ci) ci.click();
                 return;
             }
-            if (!saveMieSplashConfig({ clockColor: target.dataset.color || '' })) return;
+            const color = target.dataset.color || '';
+            if (!saveMieSplashConfig(isRainClock ? { rainClockColor: color } : { clockColor: color })) return;
             refreshSplashClockUI();
-            showToast(target.dataset.color ? '时钟颜色已更新' : '已恢复玻璃白');
+            showToast(color ? '时钟颜色已更新' : '已恢复玻璃白');
             return;
         }
         if (target.matches('#splash-reset-clock-btn')) {
             if (!saveMieSplashConfig({ clockColor: '' })) return;
             refreshSplashClockUI();
             showToast('已恢复玻璃白');
+        }
+        if (target.matches('#splash-reset-rain-clock-btn')) {
+            if (!saveMieSplashConfig({ rainClockColor: '' })) return;
+            refreshSplashClockUI();
+            showToast('已恢复默认白');
         }
     });
 
@@ -745,6 +782,13 @@ function setupCustomizeApp() {
             return;
         }
 
+        if (e.target.id === 'splash-rain-clock-toggle') {
+            saveMieSplashConfig({ rainClockOn: e.target.checked });
+            updateSplashClockGroupUI();
+            showToast(e.target.checked ? '已开启雨滴玻璃时钟' : '已关闭雨滴玻璃时钟');
+            return;
+        }
+
         if (e.target.id === 'splash-ripple-toggle') {
             saveMieSplashConfig({ rippleOn: e.target.checked });
             showToast(e.target.checked ? '已开启水波纹特效' : '已关闭水波纹特效');
@@ -754,6 +798,15 @@ function setupCustomizeApp() {
         if (e.target.id === 'splash-clock-custom') {
             const hex = (e.target.value || '').toUpperCase();
             if (/^#[0-9A-F]{6}$/.test(hex) && saveMieSplashConfig({ clockColor: hex })) {
+                refreshSplashClockUI();
+                showToast('时钟颜色已更新');
+            }
+            return;
+        }
+
+        if (e.target.id === 'splash-rain-clock-custom') {
+            const hex = (e.target.value || '').toUpperCase();
+            if (/^#[0-9A-F]{6}$/.test(hex) && saveMieSplashConfig({ rainClockColor: hex })) {
                 refreshSplashClockUI();
                 showToast('时钟颜色已更新');
             }
@@ -1692,19 +1745,22 @@ function renderCustomizeForm() {
     const container = document.createElement('div');
     container.className = 'kkt-settings-container';
     
-    /* 只列「真的会显示图标」的 id：25 个桌面 App + 状态栏的 设置/夜间/存储，
+    /* 优先用主屏 setupHomeScreen 自动收集的图标清单（主屏用 getIcon 取过的 App 全在里面，
+       以后新增 App 不会再漏）；主屏还没初始化时用下面这份完整兜底清单。
+       只列「真的会显示图标」的 id：25 个桌面 App + 状态栏的 设置/夜间/存储，
        老版本里 设置(api-settings)/字体(font-settings)/music(tutorial) 这三项
        在界面上并不渲染图标，改了不起作用，已剔除 */
-    const iconOrder = [
-        'chat-list-screen', 'instagram-screen', 'x-social-screen',
-        'world-book-screen', 'customize-screen', 'mailbox-screen', 'have-you-eaten-screen', 'douyin-screen',
-        'night-mode-btn', 'storage-analysis-screen', 'widget-market-screen', 'placeholder-app', 'calendar-screen',
-        'day-mode-btn', 'knowledge-screen',
-        'shop-screen', 'xiaohongshu-screen', 'jili-screen',
-        'tongye-screen', 'diary-screen',
-        /* 记忆 / 情侣空间：后加的两个桌面 App，之前漏在清单外，图标改不了 */
-        'memory-screen', 'couple-space-screen'
+    const FALLBACK_ICON_ORDER = [
+        'have-you-eaten-screen', 'chat-list-screen', 'douyin-screen', 'instagram-screen',
+        'world-book-screen', 'preset-app-screen', 'alchemy-screen', 'customize-screen',
+        'mailbox-screen', 'game-lobby-screen', 'widget-market-screen', 'placeholder-app',
+        'x-social-screen', 'knowledge-screen', 'calendar-screen', 'app-store-screen',
+        'shop-screen', 'xiaohongshu-screen', 'jili-screen', 'tongye-screen',
+        'diary-screen', 'memory-screen', 'tmoment-screen', 'petx-screen', 'couple-space-screen',
+        'day-mode-btn', 'night-mode-btn', 'storage-analysis-screen'
     ];
+    const recordedIconOrder = Array.isArray(window.__homeAppIconOrder) ? window.__homeAppIconOrder : [];
+    const iconOrder = recordedIconOrder.length ? recordedIconOrder.slice() : FALLBACK_ICON_ORDER;
     /* 个别 id 的默认名字对不上界面，这里给个更准的显示名 */
     const ICON_LABEL = { 'day-mode-btn': '设置（状态栏）' };
 
@@ -1997,59 +2053,6 @@ function renderCustomizeForm() {
             </div>
         </div>
 
-        <!-- 灵动岛开关（整行可点击展开/收起设置） -->
-        <div class="kkt-item" id="island-toggle-row" style="cursor: pointer;" onclick="AIslandUI.toggleExpand()">
-            <div class="kkt-item-content">
-                <div class="kkt-item-title">灵动岛</div>
-            </div>
-            <label class="a-mode-switch" onclick="event.stopPropagation();">
-                <input type="checkbox" id="island-toggle" ${window.AIsland && window.AIsland.isOn() ? 'checked' : ''} onchange="if(window.AIsland){window.AIsland.setOn(this.checked); AIslandUI.onSwitchChange(this.checked);}">
-                <span class="a-mode-switch-slider"></span>
-            </label>
-            <span class="kkt-arrow" id="island-expand-arrow" style="transition: transform 0.2s ease, color 0.2s ease; transform: rotate(0deg); color: #bbb;">›</span>
-        </div>
-        ${(function(){
-            const cfg = (window.AIsland && window.AIsland.getCfg) ? window.AIsland.getCfg() : { crabSide: 'left', textOn: true, textSide: 'right', gapW: 126, crabSize: 38 };
-            return `
-        <!-- 刘海假岛设置（默认收起，开关打开后点击灵动岛栏展开） -->
-        <div class="island-cfg" id="island-fake-cfg" style="display:none;">
-            <div class="island-cfg-row">
-                <span class="island-cfg-label">蟹的位置</span>
-                <div class="island-cfg-seg" data-kind="crab">
-                    <button type="button" data-side="left" onclick="if(window.AIsland)AIsland.setCfg({crabSide:'left'})">左边</button>
-                    <button type="button" data-side="right" onclick="if(window.AIsland)AIsland.setCfg({crabSide:'right'})">右边</button>
-                </div>
-            </div>
-            <div class="island-cfg-row">
-                <span class="island-cfg-label">状态文字</span>
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <label class="a-mode-switch" onclick="event.stopPropagation();">
-                        <input type="checkbox" class="island-cfg-text-toggle" ${cfg.textOn ? 'checked' : ''} onchange="if(window.AIsland)AIsland.setCfg({textOn:this.checked})">
-                        <span class="a-mode-switch-slider"></span>
-                    </label>
-                    <div class="island-cfg-seg" data-kind="text">
-                        <button type="button" data-side="left" onclick="if(window.AIsland)AIsland.setCfg({textSide:'left'})">左</button>
-                        <button type="button" data-side="right" onclick="if(window.AIsland)AIsland.setCfg({textSide:'right'})">右</button>
-                    </div>
-                </div>
-            </div>
-            <div class="island-cfg-row" style="flex-direction: column; align-items: stretch; gap: 6px;">
-                <span class="island-cfg-label">黑色胶囊长短</span>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <input type="range" class="island-cfg-len" min="40" max="220" step="2" value="${cfg.gapW}" style="flex: 1; accent-color: var(--primary-color);">
-                    <span class="island-cfg-len-val" style="color: #888; font-size: calc(12px * var(--app-font-scale, 1)); min-width: 36px; text-align: right;">${cfg.gapW}</span><span style="color:#aaa;font-size:calc(12px * var(--app-font-scale, 1));">px</span>
-                </div>
-            </div>
-            <div class="island-cfg-row" style="flex-direction: column; align-items: stretch; gap: 6px;">
-                <span class="island-cfg-label">螃蟹大小</span>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <input type="range" class="island-cfg-crab" min="24" max="52" step="2" value="${cfg.crabSize}" style="flex: 1; accent-color: var(--primary-color);">
-                    <span class="island-cfg-crab-val" style="color: #888; font-size: calc(12px * var(--app-font-scale, 1)); min-width: 36px; text-align: right;">${cfg.crabSize}</span><span style="color:#aaa;font-size:calc(12px * var(--app-font-scale, 1));">px</span>
-                </div>
-            </div>
-        </div>`;
-        })()}
-
         <!-- 通知栏美化 -->
         <div class="collapsible-section" id="notif-css-section">
             <div class="collapsible-header">
@@ -2238,94 +2241,6 @@ function renderCustomizeForm() {
     container.innerHTML = appearanceSection + fontSectionHTML + soundSectionHTML + iconsSectionHTML;
     customizeForm.appendChild(container);
 
-    // === 灵动岛设置：展开/收起 + 滑块实时绑定 ===
-    window.AIslandUI = {
-        _expanded: false,
-        _init: function () {
-            // 开关关掉时强制收起
-            this._updateVisibility();
-            // 滑块 input 实时预览，change 最终保存
-            container.querySelectorAll('.island-cfg-len, .island-cfg-crab').forEach((r) => {
-                r.addEventListener('input', this._onSliderInput.bind(this));
-                r.addEventListener('change', this._onSliderChange.bind(this));
-            });
-            // 初始化箭头方向（如果一开始开关是打开的，就允许展开）
-            this._updateArrow();
-        },
-        _isEnabled: function () {
-            const toggle = container.querySelector('#island-toggle');
-            return toggle ? toggle.checked : false;
-        },
-        _updateVisibility: function () {
-            const panel = container.querySelector('#island-fake-cfg');
-            if (!panel) return;
-            // 开关未开时强制隐藏；开关打开才根据展开状态决定
-            if (!this._isEnabled()) {
-                this._expanded = false;
-                panel.classList.remove('is-open');
-                panel.style.display = 'none';
-            } else {
-                const open = !!this._expanded;
-                panel.classList.toggle('is-open', open);
-                panel.style.display = open ? '' : 'none';
-            }
-            this._updateArrow();
-        },
-        _updateArrow: function () {
-            const arrow = container.querySelector('#island-expand-arrow');
-            if (!arrow) return;
-            if (!this._isEnabled()) {
-                // 开关没开：箭头淡化
-                arrow.style.color = '#ccc';
-                arrow.style.transform = 'rotate(0deg)';
-            } else if (this._expanded) {
-                arrow.style.color = 'var(--primary-color, #ff6b9d)';
-                arrow.style.transform = 'rotate(90deg)';
-            } else {
-                arrow.style.color = '#bbb';
-                arrow.style.transform = 'rotate(0deg)';
-            }
-        },
-        toggleExpand: function () {
-            if (!this._isEnabled()) {
-                showToast('先打开灵动岛开关哦');
-                return;
-            }
-            this._expanded = !this._expanded;
-            this._updateVisibility();
-        },
-        onSwitchChange: function (isOn) {
-            if (!isOn) {
-                this._expanded = false;
-            }
-            this._updateVisibility();
-        },
-        _onSliderInput: function (e) {
-            // 实时预览：只更新数字显示 + 直接写入配置（render 会同步 CSS 变量）
-            const t = e.target;
-            const val = +t.value;
-            if (t.classList.contains('island-cfg-len')) {
-                const label = container.querySelector('.island-cfg-len-val');
-                if (label) label.textContent = val;
-                if (window.AIsland) window.AIsland.setCfg({ gapW: val });
-            } else if (t.classList.contains('island-cfg-crab')) {
-                const label = container.querySelector('.island-cfg-crab-val');
-                if (label) label.textContent = val;
-                if (window.AIsland) window.AIsland.setCfg({ crabSize: val });
-            }
-        },
-        _onSliderChange: function (e) {
-            // input 里已经实时保存，这里只是防止极端情况再同步一次
-            const t = e.target;
-            if (t.classList.contains('island-cfg-len') && window.AIsland) {
-                window.AIsland.setCfg({ gapW: +t.value });
-            } else if (t.classList.contains('island-cfg-crab') && window.AIsland) {
-                window.AIsland.setCfg({ crabSize: +t.value });
-            }
-        }
-    };
-    window.AIslandUI._init();
-
     // 注入模态框 HTML 到 body (如果不存在)
     if (!document.getElementById('splash-settings-modal')) {
         const modalsHTML = `
@@ -2375,19 +2290,19 @@ function renderCustomizeForm() {
                             </button>
                             <div class="mie-sp-fold-body">
                                 <label class="mie-sp-field-label" for="splash-quotes-input">擦开文字</label>
-                                <textarea id="splash-quotes-input" rows="6" placeholder="起雾了。&#10;你在玻璃那边，我在这边。" class="mie-sp-textarea"></textarea>
+                                <textarea id="splash-quotes-input" rows="6" class="mie-sp-textarea"></textarea>
                                 <div class="mie-sp-grid2">
                                     <div>
                                         <label class="mie-sp-field-label" for="splash-intro-en">英文提示</label>
-                                        <input type="text" id="splash-intro-en" maxlength="60" placeholder="TOUCH THE GLASS." class="mie-sp-input">
+                                        <input type="text" id="splash-intro-en" maxlength="60" class="mie-sp-input">
                                     </div>
                                     <div>
                                         <label class="mie-sp-field-label" for="splash-intro-cn">中文提示</label>
-                                        <input type="text" id="splash-intro-cn" maxlength="60" placeholder="用手指擦开这层雾。" class="mie-sp-input">
+                                        <input type="text" id="splash-intro-cn" maxlength="60" class="mie-sp-input">
                                     </div>
                                 </div>
                                 <label class="mie-sp-field-label" for="splash-title-input">手写标题</label>
-                                <input type="text" id="splash-title-input" maxlength="16" placeholder="Mist" class="mie-sp-input">
+                                <input type="text" id="splash-title-input" maxlength="16" class="mie-sp-input">
                                 <div class="mie-sp-actions">
                                     <button type="button" id="splash-reset-text-btn" class="mie-sp-btn">恢复默认</button>
                                     <button type="button" id="splash-save-text-btn" class="mie-sp-btn mie-sp-btn-primary">保存文字</button>
@@ -2433,6 +2348,30 @@ function renderCustomizeForm() {
                             </div>
                         </section>
                     </div>
+
+                    <!-- 雨滴玻璃锁屏时钟（折叠，独立于涟漪的时钟开关与颜色） -->
+                    <section class="mie-sp-fold" id="splash-fold-rain-clock" style="display:none;">
+                        <button type="button" class="mie-sp-fold-head">
+                            <span>锁屏时钟</span>
+                            <span class="mie-sp-fold-arrow">›</span>
+                        </button>
+                        <div class="mie-sp-fold-body">
+                            <div class="mie-sp-row mie-sp-row-inner">
+                                <label for="splash-rain-clock-toggle">显示时钟</label>
+                                <label class="kkt-switch">
+                                    <input type="checkbox" id="splash-rain-clock-toggle">
+                                    <span class="kkt-slider"></span>
+                                </label>
+                            </div>
+                            <div id="splash-rain-clock-color-group">
+                                <div class="mie-sp-row-split" style="margin: 6px 0 10px;">
+                                    <span class="mie-sp-label">时钟颜色</span>
+                                    <button type="button" id="splash-reset-rain-clock-btn" class="mie-sp-mini-btn">默认白</button>
+                                </div>
+                                <div id="splash-rain-clock-swatches" class="mie-sp-swatches"></div>
+                            </div>
+                        </div>
+                    </section>
 
                     <!-- 背景图（折叠） -->
                     <section class="mie-sp-fold" id="splash-fold-bg">
@@ -3250,38 +3189,79 @@ function currentHomePageForPreset() {
     return 0;
 }
 
-function capturePageWidgetSnapshot(pageIndex) {
-    const pages = Array.isArray(db.homeLayoutPages) ? db.homeLayoutPages : [];
-    const idx = Math.max(0, Math.min(pageIndex || 0, Math.max(0, pages.length - 1)));
-    const pageIds = Array.isArray(pages[idx]) ? pages[idx] : [];
-    const widgets = Array.isArray(db.addedWidgets) ? db.addedWidgets : [];
-    const templates = Array.isArray(db.widgetTemplates) ? db.widgetTemplates : [];
-    const pins = (db.homeLayoutPins && typeof db.homeLayoutPins === 'object') ? db.homeLayoutPins : {};
-
-    const pageWidgets = [];
-    const placements = [];
-    pageIds.forEach((id, order) => {
-        const inst = widgets.find(w => w && w.id === id);
-        if (!inst) return;
-        pageWidgets.push(deepClone(inst));
-        const pin = pins[id];
-        placements.push({
-            id,
-            order,
-            pin: (pin && Number.isInteger(pin.r) && Number.isInteger(pin.c)) ? { r: pin.r, c: pin.c } : null
-        });
+function captureDesktopSnapshot() {
+    // 整套桌面快照：全部 App 图标 + 主屏幕壁纸 + 所有页的布局/顺序/钉格位置 + 全部小组件及模板
+    const pages = (Array.isArray(db.homeLayoutPages) ? db.homeLayoutPages : [[]]).map(page =>
+        (Array.isArray(page) ? page : []).filter(id => typeof id === 'string' && id)
+    );
+    if (!pages.length) pages.push([]);
+    const inLayout = new Set(pages.flat());
+    const rawPins = (db.homeLayoutPins && typeof db.homeLayoutPins === 'object') ? db.homeLayoutPins : {};
+    const pins = {};
+    Object.keys(rawPins).forEach(id => {
+        if (!inLayout.has(id)) return;
+        const p = rawPins[id];
+        if (p && Number.isInteger(p.r) && Number.isInteger(p.c)) pins[id] = { r: p.r, c: p.c };
     });
-    const usedTemplateIds = [...new Set(pageWidgets.map(w => w && w.templateId).filter(Boolean))];
-    const pageWidgetTemplates = usedTemplateIds
-        .map(tid => templates.find(t => t && t.id === tid))
-        .filter(Boolean)
-        .map(deepClone);
+    const widgets = Array.isArray(db.addedWidgets) ? deepClone(db.addedWidgets) : [];
+    const templates = Array.isArray(db.widgetTemplates) ? db.widgetTemplates : [];
+    const usedTplIds = new Set(widgets.map(w => w && w.templateId).filter(Boolean));
+    const widgetTemplates = templates
+        .filter(t => t && usedTplIds.has(t.id))
+        .map(t => deepClone(t));
     return {
-        pageIndex: idx,
-        pageWidgets,
-        pageWidgetTemplates,
-        pageWidgetPlacements: placements
+        version: 2,
+        icons: deepClone(db.customIcons || {}),
+        wallpaper: db.wallpaper || '',
+        pageIndex: currentHomePageForPreset(),
+        pages,
+        pins,
+        widgets,
+        widgetTemplates
     };
+}
+
+function applyFullHomeSnapshot(snap) {
+    const savedWidgets = Array.isArray(snap.widgets) ? deepClone(snap.widgets) : [];
+    const savedTemplates = Array.isArray(snap.widgetTemplates) ? deepClone(snap.widgetTemplates) : [];
+    const templateById = new Map();
+    savedTemplates.forEach(t => { if (t && t.id) templateById.set(t.id, t); });
+    // 快照里漏了某个组件模板时，用当前库里同名模板兜底，保证组件至少能渲染出来
+    savedWidgets.forEach(w => {
+        if (!w || !w.templateId || templateById.has(w.templateId)) return;
+        const cur = Array.isArray(db.widgetTemplates) ? db.widgetTemplates.find(t => t && t.id === w.templateId) : null;
+        if (cur) templateById.set(w.templateId, deepClone(cur));
+    });
+    if (!Array.isArray(db.widgetTemplates)) db.widgetTemplates = [];
+    templateById.forEach((tpl, tid) => {
+        const idx = db.widgetTemplates.findIndex(t => t && t.id === tid);
+        if (idx >= 0) db.widgetTemplates[idx] = deepClone(tpl);
+        else db.widgetTemplates.push(deepClone(tpl));
+    });
+    // 预设用到以前删掉的内置组件模板时，恢复模板并去掉「已删除」标记
+    if (Array.isArray(db.deletedBuiltinWidgets) && templateById.size) {
+        db.deletedBuiltinWidgets = db.deletedBuiltinWidgets.filter(id => !templateById.has(id));
+    }
+
+    // 主屏幕上的小组件整套替换：预设里没有的当前组件全部移除
+    db.addedWidgets = savedWidgets;
+
+    // 所有页的 App/组件顺序、分页和钉格位置整套替换
+    const pages = (Array.isArray(snap.pages) ? deepClone(snap.pages) : []).map(page =>
+        (Array.isArray(page) ? page : []).filter(id => typeof id === 'string' && id)
+    );
+    db.homeLayoutPages = pages.length ? pages : [[]];
+    db.homeLayoutOrder = db.homeLayoutPages.flat();
+
+    const pins = {};
+    const savedPins = (snap.pins && typeof snap.pins === 'object') ? snap.pins : {};
+    const inLayout = new Set(db.homeLayoutOrder);
+    Object.keys(savedPins).forEach(id => {
+        if (!inLayout.has(id)) return;
+        const p = savedPins[id];
+        if (p && Number.isInteger(p.r) && Number.isInteger(p.c)) pins[id] = { r: p.r, c: p.c };
+    });
+    db.homeLayoutPins = pins;
 }
 
 function applyPageWidgetSnapshot(snap) {
@@ -3362,15 +3342,6 @@ function applyPageWidgetSnapshot(snap) {
     return targetPage;
 }
 
-function captureDesktopSnapshot() {
-    // 预设记录三样：当前全部 App 图标 + 当前主屏幕壁纸 + 当前这一页上的组件（实例/模板/位置）
-    const pageIndex = currentHomePageForPreset();
-    return Object.assign({
-        icons: deepClone(db.customIcons || {}),
-        wallpaper: db.wallpaper || ''
-    }, capturePageWidgetSnapshot(pageIndex));
-}
-
 function applyDesktopSnapshot(snap) {
     if (!snap || typeof snap !== 'object') return false;
     // 全部 App 图标：直接替换整张自定义图标表，不需要自定义的 App 回到默认图标
@@ -3379,8 +3350,11 @@ function applyDesktopSnapshot(snap) {
     if (Object.prototype.hasOwnProperty.call(snap, 'wallpaper')) {
         db.wallpaper = snap.wallpaper || '';
     }
-    // 组件：只有带 pageWidgets 的新预设才恢复当前页组件，旧预设保持现有组件不动
-    if (Object.prototype.hasOwnProperty.call(snap, 'pageWidgets')) {
+    // 新版整套桌面快照：所有图标/壁纸/小组件/页面布局位置一起替换
+    if (Array.isArray(snap.pages)) {
+        applyFullHomeSnapshot(snap);
+    } else if (Object.prototype.hasOwnProperty.call(snap, 'pageWidgets')) {
+        // 兼容旧版只保存当前页组件的预设
         applyPageWidgetSnapshot(snap);
     }
     return true;
@@ -3398,17 +3372,22 @@ function describePreset(preset) {
     const iconCount = Object.keys(snap.icons || {}).length;
     const parts = [iconCount ? `${iconCount} 个自定义图标` : '全部默认图标'];
     if (snap.wallpaper) parts.push('壁纸');
-    if (Array.isArray(snap.pageWidgets) && snap.pageWidgets.length) parts.push(`${snap.pageWidgets.length} 个组件`);
+    const widgetCount = Array.isArray(snap.widgets)
+        ? snap.widgets.length
+        : (Array.isArray(snap.pageWidgets) ? snap.pageWidgets.length : 0);
+    if (widgetCount) parts.push(`${widgetCount} 个组件`);
     return parts.join(' · ');
 }
 
 function saveCurrentIconsAsPreset() {
     const snap = captureDesktopSnapshot();
-    if (!Object.keys(snap.icons).length && !snap.wallpaper && !(snap.pageWidgets || []).length) return showToast('当前没有可保存的图标、壁纸或组件');
+    if (!Object.keys(snap.icons).length && !snap.wallpaper && !(snap.widgets || []).length && !(snap.pages || []).some(p => p.length)) {
+        return showToast('当前没有可保存的内容');
+    }
 
     openGlassNameModal({
         title: '保存预设',
-        hint: '会保存当前全部 App 图标、主屏幕壁纸，以及当前页的组件和位置，应用时一起切换',
+        hideHint: true,
         placeholder: '预设名称',
         onConfirm: async (name) => {
             if (!Array.isArray(db.iconPresets)) db.iconPresets = [];
@@ -3430,15 +3409,16 @@ async function applyIconPreset(name) {
     if (!preset) return showToast('未找到该预设');
 
     const snap = presetSnapshot(preset);
+    const isFullDesktop = Array.isArray(snap.pages);
     const hasPageWidgets = Object.prototype.hasOwnProperty.call(snap, 'pageWidgets');
     // 旧预设只有 icons 字段，缺 wallpaper / pageWidgets 字段就保留当前对应状态
     applyDesktopSnapshot(snap);
     if (typeof applyWallpaper === 'function') applyWallpaper(db.wallpaper || '');
     await saveData();
     renderCustomizeForm();
-    // 重渲主屏幕：所有 App 图标、壁纸和当前页组件一起换成预设里保存的状态
+    // 重渲主屏幕：所有 App 图标、壁纸、小组件和桌面布局一起换成预设里保存的状态
     setupHomeScreen();
-    if (hasPageWidgets) {
+    if (isFullDesktop || hasPageWidgets) {
         try {
             const pageIdx = Math.max(0, parseInt(snap.pageIndex, 10) || 0);
             if (typeof currentPageIndex !== 'undefined') currentPageIndex = pageIdx;
@@ -3446,7 +3426,9 @@ async function applyIconPreset(name) {
         } catch (e) { /* ignore */ }
     }
     refreshIconWallpaperUI();
-    showToast(hasPageWidgets ? '预设已应用，图标、壁纸和当前页组件已切换' : '预设已应用，图标和壁纸已切换');
+    showToast(isFullDesktop
+        ? '预设已应用，图标、壁纸、小组件和布局已切换'
+        : (hasPageWidgets ? '预设已应用，图标、壁纸和当前页组件已切换' : '预设已应用，图标和壁纸已切换'));
 }
 
 function openIconManageModal() {
@@ -3457,7 +3439,7 @@ function openIconManageModal() {
     list.innerHTML = '';
     const presets = db.iconPresets || [];
     if (!presets.length) {
-        list.innerHTML = '<div class="icg-empty">还没有预设<br>在「自定义图标」页调好图标、壁纸和当前页组件后点「保存」即可</div>';
+        list.innerHTML = '<div class="icg-empty">还没有预设</div>';
     } else {
         presets.forEach((p, idx) => {
             const row = document.createElement('div');

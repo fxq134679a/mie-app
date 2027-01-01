@@ -10,17 +10,30 @@ window.showRedPacketDetails = function(message, chat) {
     const infoElem = document.getElementById('red-packet-modal-info');
     const listElem = document.getElementById('red-packet-detail-list');
 
+    const isExclusive = message.hbGroupType === 'exclusive' || !!message.hbExclusiveToId;
+    const totalCount = message.count || 1;
+
     // 设置金额
     let myAmount = 0;
-    if (message.distributions && message.distributions['user_me']) {
-        myAmount = message.distributions['user_me'];
+    if (message.distributions && message.distributions['user_me'] !== undefined) {
+        myAmount = Number(message.distributions['user_me']) || 0;
+    } else if (isExclusive && message.senderId === 'user_me') {
+        myAmount = Number(message.totalAmount) || 0;
     }
     amountElem.innerHTML = `${myAmount.toFixed(2)}<span>元</span>`;
 
     // 设置信息
-    const totalCount = message.count || 1;
     const grabbedCount = message.distributions ? Object.keys(message.distributions).length : 0;
-    infoElem.textContent = `共 ${totalCount} 个红包，已领取 ${grabbedCount}/${totalCount} 个`;
+    if (isExclusive) {
+        const targetId = String(message.hbExclusiveToId || '');
+        const targetName = message.hbExclusiveToName || '指定成员';
+        const targetAmt = message.distributions
+            ? message.distributions[targetId === 'user_me' ? 'user_me' : targetId]
+            : undefined;
+        infoElem.textContent = `专属红包 · 只给 ${targetName}${targetAmt !== undefined ? ' · 已领取' : ' · 待领取'}`;
+    } else {
+        infoElem.textContent = `共 ${totalCount} 个红包，已领取 ${grabbedCount}/${totalCount} 个`;
+    }
 
     // 渲染列表
     listElem.innerHTML = '';
@@ -28,12 +41,14 @@ window.showRedPacketDetails = function(message, chat) {
         // 找出运气王
         let maxAmount = 0;
         let luckyId = null;
-        Object.entries(message.distributions).forEach(([id, amt]) => {
-            if (amt > maxAmount) {
-                maxAmount = amt;
-                luckyId = id;
-            }
-        });
+        if (!isExclusive) {
+            Object.entries(message.distributions).forEach(([id, amt]) => {
+                if (amt > maxAmount) {
+                    maxAmount = amt;
+                    luckyId = id;
+                }
+            });
+        }
 
         Object.entries(message.distributions).forEach(([memId, amt]) => {
             let name = '未知成员';
@@ -50,7 +65,7 @@ window.showRedPacketDetails = function(message, chat) {
                 }
             }
             
-            const isLucky = memId === luckyId;
+            const isLucky = !isExclusive && memId === luckyId;
             const timeStr = new Date(message.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
 
             const itemDiv = document.createElement('div');
@@ -70,6 +85,12 @@ window.showRedPacketDetails = function(message, chat) {
             `;
             listElem.appendChild(itemDiv);
         });
+    }
+    if (isExclusive && !listElem.children.length) {
+        const empty = document.createElement('div');
+        empty.className = 'red-packet-detail-empty';
+        empty.textContent = `等待 ${message.hbExclusiveToName || '指定成员'} 领取`;
+        listElem.appendChild(empty);
     }
 
     modal.classList.add('visible');
@@ -388,7 +409,8 @@ function setupChatRoom() {
     if (groupVoiceBtn) {
         groupVoiceBtn.addEventListener('click', () => {
             if (window.GroupVoiceCall) {
-                window.GroupVoiceCall.open();
+                if (typeof window.GroupVoiceCall.openInvitePicker === 'function') window.GroupVoiceCall.openInvitePicker();
+                else window.GroupVoiceCall.open();
                 showPanel('none');
             } else {
                 showToast('群语音模块未加载');
@@ -448,6 +470,11 @@ function setupChatRoom() {
                 } else {
                     showToast('红包模块未加载');
                 }
+                return;
+            }
+            if (typeof window.openGroupRedPacketModal === 'function') {
+                window.openGroupRedPacketModal();
+                showPanel('none');
                 return;
             }
             document.getElementById('send-red-packet-form').reset();
@@ -534,7 +561,13 @@ function setupChatRoom() {
         if (typeof updateMentionPicker === 'function') updateMentionPicker();
     });
 
-    getReplyBtn.addEventListener('click', () => getAiReply(currentChatId, currentChatType));
+    getReplyBtn.addEventListener('click', () => {
+        const _relBusy = (typeof isGenerating !== 'undefined' && isGenerating);
+        const _replyPromise = getAiReply(currentChatId, currentChatType);
+        if (!_relBusy && currentChatType === 'group' && typeof window.noteGroupReplyTriggerClick === 'function') {
+            window.noteGroupReplyTriggerClick(currentChatId, _replyPromise);
+        }
+    });
     regenerateBtn.addEventListener('click', handleRegenerate);
     
     messageArea.addEventListener('click', (e) => {

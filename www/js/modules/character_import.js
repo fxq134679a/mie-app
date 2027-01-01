@@ -10,14 +10,20 @@ const DEFAULT_CHAR_AVATAR = 'data:image/svg+xml;charset=utf-8,' + encodeURICompo
 );
 /* 旧版默认的蓝底小人头像：启动时把仍用它的角色迁移成新的灰白默认头像 */
 const LEGACY_DEFAULT_CHAR_AVATAR = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNTAiIGZpbGw9IiM0QTkwRTIiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIxNSIgZmlsbD0iI0ZGRiIvPjxwYXRoIGQ9Ik01MCA2NSBRMzUgNzUgNTAgODUgUTY1IDc1IDUwIDY1WiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==';
+/* 旧版用户默认头像（网络图）：启动时把仍是它的「我」头像也迁移成灰白默认头像 */
+const LEGACY_DEFAULT_MY_AVATAR = 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg';
 function defaultCharAvatar() { return DEFAULT_CHAR_AVATAR; }
 window.defaultCharAvatar = defaultCharAvatar;
 function repairDefaultCharAvatars() {
-    if (typeof db === 'undefined' || !db || !Array.isArray(db.characters)) return 0;
+    if (typeof db === 'undefined' || !db) return 0;
     let fixed = 0;
-    for (const c of db.characters) {
+    for (const c of (Array.isArray(db.characters) ? db.characters : [])) {
         if (!c || c.altOf) continue;
         if (c.avatar === LEGACY_DEFAULT_CHAR_AVATAR) { c.avatar = DEFAULT_CHAR_AVATAR; fixed++; }
+        if (c.myAvatar === LEGACY_DEFAULT_MY_AVATAR) { c.myAvatar = DEFAULT_CHAR_AVATAR; fixed++; }
+    }
+    for (const g of (Array.isArray(db.groups) ? db.groups : [])) {
+        if (g && g.me && g.me.avatar === LEGACY_DEFAULT_MY_AVATAR) { g.me.avatar = DEFAULT_CHAR_AVATAR; fixed++; }
     }
     if (fixed && typeof saveData === 'function') { try { saveData(); } catch (e) { } }
     return fixed;
@@ -243,7 +249,7 @@ function setupAddCharModal() {
             myName: document.getElementById('my-name-for-char').value || 'user',
             myRemarkName: '',
             myPersona: '',
-            myAvatar: 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg',
+            myAvatar: DEFAULT_CHAR_AVATAR,
             theme: 'white_pink',
             maxMemory: 100,
             chatBg: '',
@@ -529,7 +535,7 @@ async function createCharacterFromData(data, avatar) {
         myName: 'user',
         myRemarkName: '',
         myPersona: '',
-        myAvatar: 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg',
+        myAvatar: DEFAULT_CHAR_AVATAR,
         theme: 'white_pink',
         maxMemory: 100,
         chatBg: '',

@@ -15,6 +15,7 @@
 #sticker-manager-screen .app-header {
     background: rgba(255, 255, 255, 0.86);
     border-bottom-color: rgba(0, 0, 0, 0.06);
+    padding-top: calc(max(10px, env(safe-area-inset-top)) + 8px);
 }
 
 #sticker-manager-screen .app-header .title {
@@ -508,6 +509,66 @@
     word-break: break-word;
 }
 
+.sm-del-check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 14px 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    line-height: 1.45;
+    color: #3a3a40;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.sm4-mrow.sm4-mcheck {
+    width: 100%;
+    font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.sm-chk {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    display: inline-block;
+    width: 19px;
+    height: 19px;
+    margin: 0;
+    border: 1.5px solid #c7c7cc;
+    border-radius: 6px;
+    background: #fff;
+    box-sizing: border-box;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sm-chk.on {
+    background: #111;
+    border-color: #111;
+}
+
+.sm-chk.on::after {
+    content: '';
+    position: absolute;
+    left: 4.5px;
+    top: 1.2px;
+    width: 5px;
+    height: 10px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.sm4-allin .sm-chk { cursor: default; }
+
 .sm-dialog-actions {
     display: flex;
     gap: 10px;
@@ -910,7 +971,7 @@
 #sticker-manager-screen .app-header .sm4-seg {
     position: absolute;
     left: 50%;
-    top: 50%;
+    top: calc(50% + 4px);
     transform: translate(-50%, -50%);
     display: flex;
     align-items: center;
@@ -1265,7 +1326,7 @@
     top: calc(100% - 2px);
     right: 10px;
     z-index: 60;
-    min-width: 118px;
+    min-width: 142px;
     padding: 4px;
     border-radius: 16px;
     border: 1px solid rgba(255, 255, 255, 0.85);
@@ -1313,6 +1374,32 @@
 }
 
 .sm4-pop-i:active { background: rgba(0, 0, 0, 0.05); }
+
+.sm4-pop-i.sm4-pop-toggle { text-align: left; }
+.sm4-pop-i .sm4-pop-txt { flex: 1; min-width: 0; white-space: nowrap; }
+.sm4-pop-sw {
+    flex: none;
+    width: 34px;
+    height: 20px;
+    margin-left: 8px;
+    border-radius: 999px;
+    background: #e5e5ea;
+    position: relative;
+    transition: background 0.18s ease;
+}
+.sm4-pop-sw b {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+    transition: transform 0.18s ease;
+}
+.sm4-pop-sw.on { background: #111; }
+.sm4-pop-sw.on b { transform: translateX(14px); }
 
 /* =========================================================
    居中弹窗
@@ -1699,6 +1786,9 @@
     color: #b0b0b6;
 }
 
+.sm4-mrow.sm4-mcheck { cursor: pointer; }
+.sm4-mrow.sm4-mcheck.sm4-allin { opacity: 0.55; }
+
 /* 小屏 */
 @media (max-width: 360px) {
     .sm4-act { padding: 7px 11px; font-size: calc(11.5px * var(--app-font-scale, 1)); }
@@ -1748,4 +1838,33 @@
     justify-content: center;
     font-size: calc(10px * var(--app-font-scale, 1));
     color: #b6b6bc;
+}
+
+/* —— 管理表情描述：已修改、待点保存的格子 —— */
+.sm4-cell.desc-edited .sm4-pic {
+    border-color: rgba(0, 0, 0, 0.6);
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
+}
+
+.sm4-cell.desc-edited .sm4-nm {
+    color: #111;
+    font-weight: 600;
+}
+
+.sm4-cell.desc-edited::after {
+    content: '✓';
+    position: absolute;
+    top: -4px;
+    right: 6px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #111;
+    color: #fff;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #fff;
 }

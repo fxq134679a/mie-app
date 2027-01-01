@@ -46,23 +46,35 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #mist-living-water .alw-slide-band{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 8px;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.6);pointer-events:none;-webkit-mask-image:linear-gradient(90deg,#0000,#000,#0000);mask-image:linear-gradient(90deg,#0000,#000,#0000);-webkit-mask-size:20px 100%;mask-size:20px 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:-50% 0;mask-position:-50% 0;animation:alw-slide-shimmer 2s linear infinite}
 /* 拇指：静止是一颗透的液态玻璃球——球内是背后照片按位置放大 3% 的透镜像（alw-slide-lens），
    外面叠 sheen（左上高光 + 亮边 + 底缘折射线），所以透过它看得见背景，而不是一块纯白圆片 */
-#mist-living-water .alw-slide-thumb{position:absolute;top:4px;left:4px;width:88px;height:88px;border-radius:50%;z-index:40;display:flex;align-items:center;justify-content:center;color:#171717;transform:translate3d(0,0,0);transform-origin:center;will-change:transform;transition:color .15s ease;cursor:grab}
-#mist-living-water .alw-slide.done .alw-slide-thumb{cursor:default;color:#171717}
-#mist-living-water .alw-slide-disc{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:transparent;box-shadow:0 10px 24px rgba(0,10,35,.24),0 1px 2px rgba(0,10,30,.10);transition:opacity .15s ease}
-/* 透镜：把背后那张照片按拇指的位置放大 3% 铺进来，玻璃里就不是一块纯色，而是真实背景 */
-#mist-living-water .alw-slide-lens{position:absolute;inset:0;border-radius:50%;overflow:hidden;-webkit-clip-path:circle(50% at 50% 50%);clip-path:circle(50% at 50% 50%);background-repeat:no-repeat;background-position:0 0;background-size:100% 100%;filter:blur(3px) saturate(1) brightness(1.10);will-change:background-position,background-size}
-/* 玻璃的sheen：雾面白 + 左上高光 + 一圈厚亮边 + 边缘向内收的斜面 + 底缘折射线 */
-#mist-living-water .alw-slide-sheen{position:absolute;inset:0;border-radius:50%;-webkit-clip-path:circle(50% at 50% 50%);clip-path:circle(50% at 50% 50%);background-color:rgba(255,255,255,.34);background-image:radial-gradient(95% 65% at 32% 10%,rgba(255,255,255,.45) 0%,rgba(255,255,255,.12) 36%,rgba(255,255,255,0) 62%),radial-gradient(circle at 50% 50%,rgba(255,255,255,0) 58%,rgba(255,255,255,.34) 86%,rgba(255,255,255,.86) 100%),linear-gradient(180deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.04) 44%,rgba(255,255,255,.14) 100%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.92),inset 0 0 0 9px rgba(255,255,255,.16),inset 0 11px 18px rgba(255,255,255,.50),inset 0 -14px 24px rgba(255,255,255,.38),inset 0 -2px 6px rgba(20,50,90,.16)}
+#mist-living-water .alw-slide-thumb{position:absolute;top:4px;left:4px;width:88px;height:88px;border-radius:50%;z-index:40;display:flex;align-items:center;justify-content:center;color:#000;transform:translate3d(0,0,0);transform-origin:center;will-change:transform;transition:color .15s ease;cursor:grab}
+#mist-living-water .alw-slide.done .alw-slide-thumb{cursor:default;color:#fff}
+#mist-living-water .alw-slide-disc{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:rgba(255,255,255,.015);-webkit-backdrop-filter:blur(.2px) saturate(1.04);backdrop-filter:blur(.2px) saturate(1.04);box-shadow:0 10px 26px rgba(0,8,26,.24),0 1px 2px rgba(0,8,24,.12);transition:opacity .15s ease}
+/* 透镜：把背后那张照片按拇指的位置放大 3% 铺进来，不做模糊，清透地透出背景 */
+#mist-living-water .alw-slide-lens{position:absolute;inset:0;border-radius:50%;overflow:hidden;-webkit-clip-path:circle(50% at 50% 50%);clip-path:circle(50% at 50% 50%);background-repeat:no-repeat;background-position:0 0;background-size:100% 100%;opacity:.2;filter:saturate(1.04);will-change:background-position,background-size}
+/* sheen：清透玻璃，只在底部压一点点暗；光泽分两层由 splash.js 按周围背景实时取色：
+   ::before 是内侧柔和反光带（--alw-glow），::after 是贴着边缘的一圈细亮线（--alw-line），都随背景变化 */
+#mist-living-water .alw-slide-sheen{position:absolute;inset:0;border-radius:50%;-webkit-clip-path:circle(50% at 50% 50%);clip-path:circle(50% at 50% 50%);background-color:rgba(255,255,255,.006);background-image:linear-gradient(180deg,rgba(255,255,255,.015) 0%,rgba(255,255,255,0) 35%,rgba(0,8,24,.045) 100%)}
+#mist-living-water .alw-slide-sheen::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--alw-glow,conic-gradient(from 0deg,rgba(255,255,255,.12),rgba(255,255,255,.04) 90deg,rgba(255,255,255,.10) 180deg,rgba(255,255,255,.04) 270deg,rgba(255,255,255,.12)));-webkit-mask:radial-gradient(circle closest-side at 50% 50%,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 42%,rgba(0,0,0,.05) 58%,rgba(0,0,0,.14) 72%,rgba(0,0,0,.34) 85%,rgba(0,0,0,.62) 93%,rgba(0,0,0,.40) 97%,rgba(0,0,0,0) 100%);mask:radial-gradient(circle closest-side at 50% 50%,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 42%,rgba(0,0,0,.05) 58%,rgba(0,0,0,.14) 72%,rgba(0,0,0,.34) 85%,rgba(0,0,0,.62) 93%,rgba(0,0,0,.40) 97%,rgba(0,0,0,0) 100%);filter:blur(1.3px);pointer-events:none}
+#mist-living-water .alw-slide-sheen::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--alw-line,conic-gradient(from 0deg,rgba(255,255,255,.4),rgba(255,255,255,.18) 90deg,rgba(255,255,255,.34) 180deg,rgba(255,255,255,.18) 270deg,rgba(255,255,255,.4)));-webkit-mask:radial-gradient(circle closest-side at 50% 50%,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 87%,rgba(0,0,0,.16) 90%,rgba(0,0,0,.78) 92.8%,rgba(0,0,0,1) 94.5%,rgba(0,0,0,.86) 96.2%,rgba(0,0,0,.26) 98.4%,rgba(0,0,0,0) 100%);mask:radial-gradient(circle closest-side at 50% 50%,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 87%,rgba(0,0,0,.16) 90%,rgba(0,0,0,.78) 92.8%,rgba(0,0,0,1) 94.5%,rgba(0,0,0,.86) 96.2%,rgba(0,0,0,.26) 98.4%,rgba(0,0,0,0) 100%);filter:blur(.35px);pointer-events:none}
 #mist-living-water .alw-slide.traveling .alw-slide-disc,#mist-living-water .alw-slide.done .alw-slide-disc{opacity:0}
-#mist-living-water .alw-slide.traveling .alw-slide-thumb{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.62),inset 0 0 0 6px rgba(255,255,255,.10),inset 0 12px 24px rgba(255,255,255,.20),inset 0 -12px 20px rgba(0,20,60,.14),0 12px 30px rgba(0,20,60,.22);-webkit-backdrop-filter:blur(2.5px) saturate(1.2) brightness(1.03);backdrop-filter:blur(2.5px) saturate(1.2) brightness(1.03)}
+#mist-living-water .alw-slide.traveling .alw-slide-thumb{background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 0 0 5px rgba(255,255,255,.08),inset 0 10px 20px rgba(255,255,255,.12),inset 0 -10px 16px rgba(0,20,60,.10),0 12px 30px rgba(0,20,60,.22);-webkit-backdrop-filter:blur(.4px) saturate(1.1) brightness(1.02);backdrop-filter:blur(.4px) saturate(1.1) brightness(1.02)}
+/* 官网 LiquidGlass WebGL 引擎接管拇指后的画布：与官网 Slide to Confirm 完全同源的折射/玻璃面/镜像边光 */
+#mist-living-water .alw-slide-glass{position:absolute;z-index:35;max-width:none;pointer-events:none;width:0;height:0;opacity:0}
+#mist-living-water .alw-slide.glass-webgl .alw-slide-glass{opacity:1}
+#mist-living-water .alw-slide.glass-webgl.done .alw-slide-glass{opacity:0}
+#mist-living-water .alw-slide.glass-webgl .alw-slide-disc,
+#mist-living-water .alw-slide.glass-webgl .alw-slide-lens,
+#mist-living-water .alw-slide.glass-webgl .alw-slide-sheen{display:none}
+#mist-living-water .alw-slide.glass-webgl .alw-slide-thumb,
+#mist-living-water .alw-slide.glass-webgl.traveling .alw-slide-thumb{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 /* 成功时玻璃染成深色：去掉清玻璃叠层，只留 done 圆盘 */
 #mist-living-water .alw-slide.done .alw-slide-thumb{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 /* 图标（自定 icon：20px 圆角方块）与成功对勾的互换 */
 #mist-living-water .alw-slide-mark{position:relative;display:flex;align-items:center;justify-content:center;transition:filter .2s ease}
-#mist-living-water .alw-slide.traveling .alw-slide-mark{filter:drop-shadow(0 0 5px rgba(255,255,255,.35))}
+#mist-living-water .alw-slide.traveling .alw-slide-mark{filter:none}
 #mist-living-water .alw-slide-glyph{display:flex;transition:transform .3s ease,opacity .3s ease,filter .3s ease}
 #mist-living-water .alw-slide-icon{display:block;width:28px;height:28px;border-radius:6px;background:currentColor}
-#mist-living-water .alw-slide-check{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#171717;opacity:0;transform:scale(.25);filter:blur(4px);transition:transform .3s ease,opacity .3s ease,filter .3s ease}
+#mist-living-water .alw-slide-check{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;opacity:0;transform:scale(.25);filter:blur(4px);transition:transform .3s ease,opacity .3s ease,filter .3s ease}
 #mist-living-water .alw-slide-check svg{display:block;width:32px;height:32px}
 #mist-living-water .alw-slide.done .alw-slide-glyph{opacity:0;transform:scale(.25);filter:blur(4px)}
 #mist-living-water .alw-slide.done .alw-slide-check{opacity:1;transform:scale(1);filter:blur(0)}

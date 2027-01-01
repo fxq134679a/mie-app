@@ -40,7 +40,9 @@ function applyAvatarFrame(avatarImg, frame, chatType) {
 
 /* 头像显示模式是应用的核心设置，不能被自定义气泡 CSS 里的 !important 规则改写。
    给头像元素及其所在的 .message-info / 头像框容器直接写行内 !important——行内 !important
-   在 CSS 优先级里高于任何样式表规则，主题写什么都盖不掉。 */
+   在 CSS 优先级里高于任何样式表规则，主题写什么都盖不掉。
+   同时把可见状态下的隐藏/替换类属性（滤镜透明、裁剪、遮罩、背景图、content 替换等）
+   一并锁成正常值，确保主题只能画头像外框，不能把真实头像换掉。 */
 function applyAvatarModeGuard(avatarImg, messageInfo, state) {
     if (!avatarImg) return;
     const wrap = avatarImg.parentElement && avatarImg.parentElement.classList && avatarImg.parentElement.classList.contains('avatar-frame-wrap')
@@ -49,20 +51,62 @@ function applyAvatarModeGuard(avatarImg, messageInfo, state) {
         if (!el || !el.style) return;
         Object.keys(props).forEach(k => el.style.setProperty(k, props[k], 'important'));
     };
+    // 标记头像容器：配套的兜底样式会关掉它的 ::before / ::after，防止自定义 CSS 在伪元素上画假头像
+    if (messageInfo) messageInfo.classList.add('mie-avatar-guard');
     if (state === 'hide') {
         set(avatarImg, { display: 'none', visibility: 'hidden', opacity: '0' });
         set(wrap, { display: 'none', visibility: 'hidden', opacity: '0' });
         return;
     }
     if (messageInfo) {
-        set(messageInfo, { display: 'flex', visibility: 'visible', opacity: '1' });
+        // 主题常把 .message-info 压窄/裁切来迁就假头像贴纸，这里恢复成按真实头像自适应
+        set(messageInfo, {
+            display: 'flex', visibility: 'visible', opacity: '1',
+            width: 'auto', 'min-width': '0', 'max-width': 'none',
+            height: 'auto', 'max-height': 'none', flex: '0 0 auto', overflow: 'visible',
+            filter: 'none', '-webkit-filter': 'none',
+            'clip-path': 'none', '-webkit-clip-path': 'none', mask: 'none', '-webkit-mask': 'none',
+            'mix-blend-mode': 'normal',
+            'background-color': 'transparent', 'background-image': 'none'
+        });
     }
     if (state === 'ghost') {
         set(avatarImg, { display: 'block', visibility: 'hidden', opacity: '0' });
         set(wrap, { display: 'inline-flex', visibility: 'hidden', opacity: '0' });
     } else {
-        set(avatarImg, { display: 'block', visibility: 'visible', opacity: '1' });
-        set(wrap, { display: 'inline-flex', visibility: 'visible', opacity: '1' });
+        const keepRealAvatar = {
+            display: 'block',
+            visibility: 'visible',
+            opacity: '1',
+            filter: 'none',
+            '-webkit-filter': 'none',
+            'clip-path': 'none',
+            '-webkit-clip-path': 'none',
+            mask: 'none',
+            '-webkit-mask': 'none',
+            'mix-blend-mode': 'normal',
+            'background-image': 'none',
+            content: 'normal',
+            'object-position': 'center',
+            'pointer-events': 'auto'
+        };
+        // 养崽小螃蟹头像有自己固定的 44px/contain 样式，不套聊天头像的尺寸和圆角
+        const isPetAvatar = avatarImg.classList && avatarImg.classList.contains('pn-chat-avatar');
+        if (!isPetAvatar) {
+            // 旧主题会把真实头像压成 31x18 的小框或改成直角，这里按应用自己的头像大小/形状设置锁回来
+            Object.assign(keepRealAvatar, {
+                width: 'var(--chat-avatar-size, 36px)',
+                height: 'var(--chat-avatar-size, 36px)',
+                'min-width': '0',
+                'min-height': '0',
+                'max-width': 'none',
+                'max-height': 'none',
+                'border-radius': 'var(--chat-avatar-radius, 50%)',
+                'object-fit': 'cover'
+            });
+        }
+        set(avatarImg, keepRealAvatar);
+        set(wrap, Object.assign({}, keepRealAvatar, { display: 'inline-flex', width: 'auto', height: 'auto', overflow: 'visible' }));
     }
 }
 
@@ -305,7 +349,7 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
         lastMsgTime = currentMsgTime;
 
         let isContinuous = false;
-        const isSystemMsg = isSystemMsgRegex.test(msg.content);
+        const isSystemMsg = isSystemMsgRegex.test(msg.content) || !!(msg && msg.groupVoiceLog);
         
         if (!isSystemMsg && prevVisibleMsg) {
             // 连续消息只看当前这一页里前面的消息（按顺序记录上一条可见消息，不再每条都回头全扫）
@@ -318,7 +362,7 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
                 isContinuous = true;
             }
         }
-        if (!invisibleRegex.test(msg.content)) prevVisibleMsg = msg;
+        if (!msg.groupVoiceLog && !invisibleRegex.test(msg.content)) prevVisibleMsg = msg;
 
         const bubble = createMessageBubbleElement(msg, isContinuous, chat);
         if (bubble) fragment.appendChild(bubble);
@@ -576,6 +620,58 @@ function createNurseryPetBubbleElement(message, chat, isContinuous = false) {
 
 function createMessageBubbleElement(message, isContinuous = false, chatOverride = null) {
     const chat = chatOverride || ((currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId));
+    /* 群语音通话记录卡片：独立居中渲染，不套角色头像与普通气泡 */
+    if (message && message.groupVoiceLog) {
+        const wrapper = document.createElement('div');
+        wrapper.dataset.id = message.id || '';
+        wrapper.className = 'message-wrapper group-call-log-row';
+        const rec = ((chat && chat.callHistory) || []).find(r => r && r.id === message.callRecordId) || null;
+        const durSec = rec ? rec.duration : 0;
+        const mm = Math.floor((Number(durSec) || 0) / 60);
+        const ss = Math.floor((Number(durSec) || 0) % 60);
+        const durText = message.callDuration || (rec ? (mm ? (mm + '分' + ss + '秒') : (ss + '秒')) : '');
+        const hasSummary = !!(rec && rec.summary);
+        const pending = !!(rec && rec.summaryStatus === 'pending');
+        const card = document.createElement('div');
+        card.className = 'gclog-card';
+        card.setAttribute('role', 'button');
+        card.setAttribute('aria-label', '查看群语音通话记录');
+        const icon = document.createElement('div');
+        icon.className = 'gclog-icon';
+        icon.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+        const main = document.createElement('div');
+        main.className = 'gclog-main';
+        const title = document.createElement('div');
+        title.className = 'gclog-title';
+        const titleText = document.createElement('span');
+        titleText.textContent = '群语音通话已结束';
+        title.appendChild(titleText);
+        if (durText) {
+            const dur = document.createElement('span');
+            dur.className = 'gclog-dur';
+            dur.textContent = durText;
+            title.appendChild(dur);
+        }
+        const sub = document.createElement('div');
+        sub.className = 'gclog-sub';
+        sub.textContent = pending ? '正在生成通话总结…' : (hasSummary ? '点击查看总结' : '点击查看通话记录');
+        main.appendChild(title);
+        main.appendChild(sub);
+        const arrow = document.createElement('span');
+        arrow.className = 'gclog-arrow';
+        arrow.textContent = '›';
+        arrow.style.cssText = 'color:#c7b7c0;font-size:20px;line-height:1;flex:none;';
+        card.appendChild(icon);
+        card.appendChild(main);
+        card.appendChild(arrow);
+        card.addEventListener('click', function () {
+            if (window.GroupVoiceCall && typeof window.GroupVoiceCall.showRecordDetail === 'function') {
+                window.GroupVoiceCall.showRecordDetail((chat && chat.id) || currentChatId, message.callRecordId);
+            }
+        });
+        wrapper.appendChild(card);
+        return wrapper;
+    }
     /* 养崽小螃蟹插话：独立渲染，不走角色头像框/气泡主题/回复解析 */
     if (message && message.isNurseryPet) return createNurseryPetBubbleElement(message, chat, isContinuous);
     // 这里需要把 isThinking 从 message 里解构出来
@@ -1241,9 +1337,17 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             bubbleElement = window.Hongbao.buildPrivateCard(message, chat, { isSent, remark });
         } else if (window.Hongbao) {
             // 群聊红包：沿用拼手气领取逻辑，套上好友 / 用户红包样式
+            const isExclusiveGroupPacket = message.hbGroupType === 'exclusive' || !!message.hbExclusiveToId;
             bubbleElement = window.Hongbao.buildGroupCard(message, chat, { isSent, senderName, remark });
             bubbleElement.style.cursor = 'pointer';
             bubbleElement.addEventListener('click', async () => {
+                // 专属红包只给指定成员；不是自己的一律只能看详情、不能领
+                if (isExclusiveGroupPacket && String(message.hbExclusiveToId || '') !== 'user_me') {
+                    if (typeof showRedPacketDetails === 'function') {
+                        showRedPacketDetails(message, chat);
+                    }
+                    return;
+                }
                 if (!message.isRevealed) {
                     if (message.distributions && message.distributions['user_me']) {
                         if (typeof showRedPacketDetails === 'function') {
@@ -1261,7 +1365,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
                             Wallet.income(grabbedAmount, {
                                 type: 'redpacket_in',
                                 title: '收到群红包',
-                                subtitle: `来自 ${senderName} 的拼手气红包`
+                                subtitle: isExclusiveGroupPacket ? `来自 ${senderName} 的专属红包` : `来自 ${senderName} 的拼手气红包`
                             });
                         }
 
@@ -1479,7 +1583,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             
             let targetSticker = null;
             if (groups.length > 0) {
-                targetSticker = db.myStickers.find(s => groups.includes(s.group) && s.name === stickerName);
+                targetSticker = db.myStickers.find(s => stickerGroupsOf(s).some(g => groups.includes(g)) && s.name === stickerName);
             }
             
             if (!targetSticker) {
@@ -2054,6 +2158,10 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             : `你已把 ${whoName} 拉黑，这条消息被拒收`;
         wrapper.appendChild(rejectTip);
     }
+    /* 群聊「自动生成语音」：开启后给填了角色音色的成员消息自动合成语音，气泡上加小喇叭按钮 */
+    if (window.GroupAutoVoice && typeof window.GroupAutoVoice.decorateBubble === 'function') {
+        try { window.GroupAutoVoice.decorateBubble(wrapper, chat, message); } catch (e) { /* 忽略 */ }
+    }
     /* 镜像输入框：有历史输入轨迹的角色消息，在气泡下方挂「回放输入」 */
     if (!isSent && window.MieMirrorTyping && typeof window.MieMirrorTyping.decorateBubble === 'function') {
         try { window.MieMirrorTyping.decorateBubble(wrapper, chat, message); } catch (e) { /* 忽略 */ }
@@ -2379,6 +2487,13 @@ function addMessageBubble(message, targetChatId, targetChatType) {
     // 关键词特效：消息落进当前聊天时检测触发词并播放演出（内部自带可见性与开关判断）
     if (window.ChatFx && typeof window.ChatFx.onMessage === 'function') {
         try { window.ChatFx.onMessage(message, targetChatId, targetChatType); } catch (e) { console.warn('[ChatFx]', e); }
+    }
+    // 群聊自动生成语音：角色消息一落地就按群设置后台合成（不在看这个群也照常生成）
+    if (targetChatType === 'group' && window.GroupAutoVoice && typeof window.GroupAutoVoice.onMessage === 'function') {
+        try {
+            const gvGroup = (db.groups || []).find(g => g.id === targetChatId);
+            if (gvGroup) window.GroupAutoVoice.onMessage(gvGroup, message);
+        } catch (e) { /* 忽略 */ }
     }
     // 用户是否真的正在看这个聊天：B 模式看聊天室屏幕是否激活；C（微信）模式看自己的聊天页。
     // 注意不能只比较 chat id——AI 回复生成期间用户切去别的页面时 currentChatId 不会重置。

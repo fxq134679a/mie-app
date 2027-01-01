@@ -44,10 +44,10 @@
             js: ['js/modules/preset_app.js?v=20261229presetstay1']
         },
         'mailbox': {
-            css: ['css/modules/mailbox.css?v=20261228mail3'],
+            css: ['css/modules/mailbox.css?v=20270102mail9'],
             js: [
                 'js/modules/mailbox_envelopes.js?v=20261228mail3',
-                'js/modules/mailbox.js?v=20261228mail4'
+                'js/modules/mailbox.js?v=20270102mail12'
             ]
         },
         'worldbook': {

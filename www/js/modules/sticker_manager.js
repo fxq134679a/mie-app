@@ -14,10 +14,13 @@
     let kaoGroup = 'all';       // 颜文字分类：all | 分类下标
     let selectMode = false;     // 多选态
     let picked = new Set();     // 表情用 id，颜文字用 "分类下标:条目下标"
-    let sheet = '';             // '' | manageList | groups | cats | newName | addEmoji | impEmoji | addKao | impKao | move | rename | confirm
+    let sheet = '';             // '' | manageList | groups | cats | newName | addEmoji | impEmoji | addKao | impKao | move | rename | confirm | descEdit
+    let descEditMode = false;   // 管理表情描述：同一页点表情改描述，底部统一保存
+    let descDraft = new Map();  // 表情 id -> 待保存的新描述（不点保存不会写入）
+    let descEditorId = null;    // 当前正在编辑描述的表情 id
     let renameCtx = null;       // { kind: 'grp'|'cat'|'emoji', target, id }
     let moveCtx = null;         // { kind: 'emoji', id } | { kind: 'kao', key } | null(多选)
-    let pendingConfirm = null;  // { title, msg, act, data }
+    let pendingConfirm = null;  // { title, msg, act, data, check }
     let wired = false;
 
     function esc(s) {
@@ -36,7 +39,7 @@
             ov.id = OVERLAY_ID;
             document.body.appendChild(ov);
             ov.addEventListener('click', (e) => {
-                if (e.target === ov) { sheet = ''; drawSheet(); return; }
+                if (e.target === ov) { sheet = ''; descEditorId = null; drawSheet(); return; }
                 const node = e.target.closest('[data-act]');
                 if (!node) return;
                 e.preventDefault();
@@ -58,26 +61,42 @@
     function groups() {
         if (!Array.isArray(db.stickerGroups)) db.stickerGroups = [];
         const known = new Set(db.stickerGroups);
-        const extra = [...new Set(db.myStickers.map(s => s.group).filter(g => g))].filter(g => !known.has(g));
+        const all = [];
+        db.myStickers.forEach(s => stickerGroupsOf(s).forEach(g => {
+            if (all.indexOf(g) < 0) all.push(g);
+        }));
+        const extra = all.filter(g => !known.has(g));
         return [...db.stickerGroups, ...extra];
     }
 
-    function cats() { return kaoList(); }
-    function kaoTotal() { return cats().reduce((n, c) => n + c.items.length, 0); }
+    function cats() { return kaoVisibleCats(); }
+    function kaoTotal() { return kaoAllEntries().length; }
     function browseList() {
         if (browseGroup === 'all') return db.myStickers;
-        if (browseGroup === '') return db.myStickers.filter(s => !s.group);
-        return db.myStickers.filter(s => s.group === browseGroup);
+        if (browseGroup === '') return db.myStickers.filter(s => !stickerGroupsOf(s).length);
+        return db.myStickers.filter(s => stickerGroupsOf(s).includes(browseGroup));
     }
     function kaoItemList() {
-        const cs = cats();
-        const only = kaoGroup === 'all' ? -1 : Number(kaoGroup);
+        if (kaoGroup === 'all') {
+            return kaoAllEntries().map(e => ({ id: e.id, item: e.item }));
+        }
+        const c = cats()[Number(kaoGroup)];
+        if (!c) return [];
+        const seen = new Set();
         const out = [];
-        cs.forEach((c, i) => {
-            if (only >= 0 && i !== only) return;
-            c.items.forEach((x, k) => out.push({ i, k, x }));
+        (c.items || []).forEach(x => {
+            if (!x || !x.id || seen.has(x.id)) return;
+            seen.add(x.id);
+            out.push({ id: x.id, item: x });
         });
         return out;
+    }
+    function kaoItemDoc(id) {
+        const hit = kaoFindById(id);
+        return hit ? hit.item : null;
+    }
+    function kaoCatFor(id) {
+        return kaoItemCats(id);
     }
 
     function notifyPanel() {
@@ -109,6 +128,8 @@
         move: '<svg viewBox="0 0 24 24"><path d="M4 6h7v5H4zM13 13h7v5h-7z"/><path d="M11 8.5h3.5a2 2 0 0 1 2 2V13"/></svg>',
         x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
         chev: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+        eye: '<svg viewBox="0 0 24 24"><path d="M2.8 12s3.5-6 9.2-6 9.2 6 9.2 6-3.5 6-9.2 6-9.2-6-9.2-6z"/><circle cx="12" cy="12" r="2.5"/></svg>',
+        edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 7.5l3 3"/></svg>',
         heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5l-1.1-1C6 15.2 3 12.4 3 9.1 3 6.4 5.1 4.3 7.8 4.3c1.6 0 3.2.8 4.2 2 .9-1.2 2.5-2 4.2-2C18.9 4.3 21 6.4 21 9.1c0 3.3-3 6.1-7.9 10.4L12 20.5z"/></svg>'
     };
 
@@ -118,6 +139,7 @@
         if (!scr) return;
         const ph = scr.querySelector('.app-header .placeholder');
         if (!ph) return;
+        ph.style.display = descEditMode ? 'none' : '';
         const old = document.getElementById(MANAGE_BTN_ID);
         if (old) old.style.display = 'none';
         if (!ph.querySelector('#sm4-manage')) {
@@ -164,6 +186,7 @@
             });
         }
         seg.querySelectorAll('.sm4-seg-b').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+        seg.style.display = descEditMode ? 'none' : '';
     }
 
     // 「管理」正下方的小浮层
@@ -182,18 +205,26 @@
                 if (!node) return;
                 e.preventDefault();
                 e.stopPropagation();
+                if (node.dataset.act === 'toggle-sticker-desc') {
+                    act(node.dataset.act, node);
+                    return;
+                }
                 closePop();
                 act(node.dataset.act, node);
             });
         }
         const isEmoji = tab === 'emoji';
+        const showDesc = db.cStickerShowDesc !== false;
         pop.innerHTML = `
-            <button class="sm4-pop-i" data-act="open-manage-list">
-                <i>${isEmoji ? ICON.check : ICON.move}</i><span>管理${isEmoji ? '表情' : '颜文字'}</span>
-            </button>
+            ${isEmoji
+                ? `<button class="sm4-pop-i" data-act="open-desc-edit"><i>${ICON.edit}</i><span>管理表情描述</span></button>`
+                : `<button class="sm4-pop-i" data-act="open-manage-list"><i>${ICON.check}</i><span>管理颜文字</span></button>`}
             <button class="sm4-pop-i" data-act="open-groups">
                 <i>${ICON.folder}</i><span>管理${isEmoji ? '分组' : '分类'}</span>
-            </button>`;
+            </button>
+            ${isEmoji ? `<button class="sm4-pop-i sm4-pop-toggle" type="button" role="switch" aria-checked="${showDesc ? 'true' : 'false'}" data-act="toggle-sticker-desc">
+                <i>${ICON.eye}</i><span class="sm4-pop-txt">显示描述</span><span class="sm4-pop-sw${showDesc ? ' on' : ''}" aria-hidden="true"><b></b></span>
+            </button>` : ''}`;
     }
 
     function openPop() {
@@ -257,12 +288,12 @@
             const one = (g, label, n) => `<button class="sm4-chip ${browseGroup === g ? 'on' : ''}" data-act="browse-group" data-g="${esc(g)}">${esc(label)}<em>${n}</em></button>`;
             return `<div class="sm4-chips">
                 ${one('all', '全部', db.myStickers.length)}
-                ${one('', '未分组', db.myStickers.filter(s => !s.group).length)}
-                ${gs.map(g => one(g, g, db.myStickers.filter(s => s.group === g).length)).join('')}
+                ${one('', '未分组', db.myStickers.filter(s => !stickerGroupsOf(s).length).length)}
+                ${gs.map(g => one(g, g, db.myStickers.filter(s => stickerGroupsOf(s).includes(g)).length)).join('')}
             </div>`;
         }
         const cs = cats();
-        if (Number(kaoGroup) >= cs.length) kaoGroup = 'all';
+        if (kaoGroup !== 'all' && Number(kaoGroup) >= cs.length) kaoGroup = 'all';
         return `<div class="sm4-chips">
             <button class="sm4-chip ${kaoGroup === 'all' ? 'on' : ''}" data-act="kao-group" data-i="all">全部<em>${kaoTotal()}</em></button>
             ${cs.map((c, i) => `<button class="sm4-chip ${kaoGroup === String(i) ? 'on' : ''}" data-act="kao-group" data-i="${i}">${esc(c.name)}<em>${c.items.length}</em></button>`).join('')}
@@ -279,10 +310,13 @@
         list.forEach(s => {
             const on = selectMode && picked.has(s.id);
             const favOn = !!s.fav;
-            h += `<div class="sm4-cell ${on ? 'on' : ''}" data-act="cell" data-id="${esc(s.id)}" role="button" tabindex="0">
+            const draft = descDraft.has(s.id) ? descDraft.get(s.id) : null;
+            const edited = descEditMode && draft !== null;
+            const label = edited ? draft : s.name;
+            h += `<div class="sm4-cell ${on ? 'on' : ''}${edited ? ' desc-edited' : ''}" data-act="cell" data-id="${esc(s.id)}" role="button" tabindex="0">
                 <span class="sm4-pic"><img src="${esc(s.data || s.url || '')}" alt="" loading="lazy"
-                    onerror="this.style.display='none';this.parentNode.classList.add('sm4-noimg')">${selectMode ? '' : `<button type="button" class="sm4-fav${favOn ? ' on' : ''}" data-act="toggle-fav" data-id="${esc(s.id)}" aria-label="${favOn ? '取消喜爱' : '喜爱'}" aria-pressed="${favOn ? 'true' : 'false'}">${ICON.heart}</button>`}</span>
-                <span class="sm4-nm">${esc(s.name)}</span>
+                    onerror="this.style.display='none';this.parentNode.classList.add('sm4-noimg')">${selectMode || descEditMode ? '' : `<button type="button" class="sm4-fav${favOn ? ' on' : ''}" data-act="toggle-fav" data-id="${esc(s.id)}" aria-label="${favOn ? '取消喜爱' : '喜爱'}" aria-pressed="${favOn ? 'true' : 'false'}">${ICON.heart}</button>`}</span>
+                <span class="sm4-nm">${esc(label)}</span>
             </div>`;
         });
         h += '</div>';
@@ -297,11 +331,11 @@
         }
         h += '<div class="sm4-kao">';
         list.forEach(o => {
-            const key = o.i + ':' + o.k;
+            const key = o.id;
             const on = selectMode && picked.has(key);
-            const desc = kaoDesc(o.x);
-            h += `<button class="sm4-kcell ${on ? 'on' : ''}" data-act="kao-cell" data-key="${key}">
-                <b>${esc(kaoText(o.x))}</b>${desc ? `<span>${esc(desc)}</span>` : ''}
+            const desc = kaoDesc(o.item);
+            h += `<button class="sm4-kcell ${on ? 'on' : ''}" data-act="kao-cell" data-key="${esc(key)}">
+                <b>${esc(kaoText(o.item))}</b>${desc ? `<span>${esc(desc)}</span>` : ''}
             </button>`;
         });
         h += '</div>';
@@ -318,7 +352,12 @@
             dock.id = 'sm4-dock';
             scr.appendChild(dock);
         }
-        if (selectMode) {
+        if (descEditMode) {
+            dock.className = 'sm4-dock desc-edit';
+            dock.innerHTML = `
+                <button class="sm4-act" data-act="desc-cancel"><span>取消</span></button>
+                <button class="sm4-act primary" data-act="desc-save"><span>保存</span></button>`;
+        } else if (selectMode) {
             dock.className = 'sm4-dock select';
             dock.innerHTML = `
                 <button class="sm4-act" data-act="pick-all"><i>${ICON.check}</i><span>全选</span></button>
@@ -379,9 +418,10 @@
             let rows = '';
             if (!list.length) rows = '<p class="sm4-tip">这里还没有表情</p>';
             list.forEach(s => {
+                const gsText = stickerGroupsOf(s).join('、') || '未分组';
                 rows += `<div class="sm4-li">
                     <span class="sm4-lpic"><img src="${esc(s.data || s.url || '')}" alt="" onerror="this.style.display='none'"></span>
-                    <span class="sm4-ln"><b>${esc(s.name)}</b><em>${esc(s.group || '未分组')}</em></span>
+                    <span class="sm4-ln"><b>${esc(s.name)}</b><em>${esc(gsText)}</em></span>
                     <span class="sm4-lops">
                         <button class="sm4-ico" data-act="one-rename" data-id="${esc(s.id)}">改名</button>
                         <button class="sm4-ico" data-act="one-move" data-id="${esc(s.id)}">移动</button>
@@ -391,18 +431,18 @@
             });
             return modal('管理表情', `<div class="sm4-mlist">${rows}</div>`);
         }
-        const list = [];
-        cats().forEach((c, i) => c.items.forEach((x, k) => list.push({ i, k, x, cname: c.name })));
+        const list = kaoAllEntries();
         let rows = '';
         if (!list.length) rows = '<p class="sm4-tip">这里还没有颜文字</p>';
-        list.forEach(o => {
-            const key = o.i + ':' + o.k;
+        list.forEach(e => {
+            const key = e.id;
+            const catsText = kaoItemCats(key).join('、') || '未分类';
             rows += `<div class="sm4-li kao">
-                <span class="sm4-lb">${esc(kaoText(o.x))}</span>
-                <span class="sm4-ln"><em>${esc(o.cname)}</em></span>
+                <span class="sm4-lb">${esc(kaoText(e.item))}</span>
+                <span class="sm4-ln"><em>${esc(catsText)}</em></span>
                 <span class="sm4-lops">
-                    <button class="sm4-ico" data-act="one-move" data-key="${key}">移动</button>
-                    <button class="sm4-ico danger" data-act="one-del" data-key="${key}">删除</button>
+                    <button class="sm4-ico" data-act="one-move" data-key="${esc(key)}">移动</button>
+                    <button class="sm4-ico danger" data-act="one-del" data-key="${esc(key)}">删除</button>
                 </span>
             </div>`;
         });
@@ -412,14 +452,14 @@
     // —— 管理分组 / 分类：右上角「新建」 ——
     function groupsSheet() {
         const gs = groups();
-        const un = db.myStickers.filter(s => !s.group).length;
+        const un = db.myStickers.filter(s => !stickerGroupsOf(s).length).length;
         let rows = `<div class="sm4-grow">
             <span class="sm4-gn">未分组<em>${un}</em></span>
             <span class="sm4-gtip">固定</span>
         </div>`;
         gs.forEach((g, i) => {
             rows += `<div class="sm4-grow">
-                <span class="sm4-gn">${esc(g)}<em>${db.myStickers.filter(s => s.group === g).length}</em></span>
+                <span class="sm4-gn">${esc(g)}<em>${db.myStickers.filter(s => stickerGroupsOf(s).includes(g)).length}</em></span>
                 <span class="sm4-gops">
                     <button class="sm4-ico" data-act="grp-up" data-i="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
                     <button class="sm4-ico" data-act="grp-down" data-i="${i}" ${i === gs.length - 1 ? 'disabled' : ''}>↓</button>
@@ -514,25 +554,64 @@
             </div>`);
     }
 
-    // —— 移动到分组（只列现有分组，不能新建） ——
+    // —— 移动 / 添加到分组（只列现有分组，不能新建） ——
     function moveSheet() {
         if (tab === 'emoji') {
             const gs = groups();
-            const n = moveCtx ? 1 : picked.size;
-            let rows = `<button class="sm4-mrow" data-act="move-to" data-g="">
-                <i>${ICON.folder}</i><span>未分组</span><em>${db.myStickers.filter(s => !s.group).length}</em>
-            </button>`;
-            rows += gs.map(g => `<button class="sm4-mrow" data-act="move-to" data-g="${esc(g)}">
-                <i>${ICON.folder}</i><span>${esc(g)}</span><em>${db.myStickers.filter(s => s.group === g).length}</em>
+            const single = moveCtx && moveCtx.id;
+            const ids = single ? [moveCtx.id] : [...picked];
+            const n = ids.length;
+            if (browseGroup === 'all') {
+                const rows = gs.map(g => {
+                    const allIn = ids.length > 0 && ids.every(id => {
+                        const s = findEmojiById(id);
+                        return s && stickerGroupsOf(s).includes(g);
+                    });
+                    return `<button type="button" class="sm4-mrow sm4-mcheck${allIn ? ' sm4-allin on' : ''}" data-act="move-toggle" data-g="${esc(g)}">
+                        <b class="sm-chk${allIn ? ' on' : ''}" role="checkbox" aria-checked="${allIn ? 'true' : 'false'}"></b><span>${esc(g)}</span><em>${allIn ? '已在' : db.myStickers.filter(s => stickerGroupsOf(s).includes(g)).length}</em>
+                    </button>`;
+                }).join('');
+                return modal(n > 1 ? `添加 ${n} 个表情` : '添加到分组', `
+                    <div class="sm4-mlist">${rows || '<p class="sm4-tip">还没有分组</p>'}</div>
+                    <div class="sm4-btns">
+                        <button class="sm4-btn ghost" data-act="sheet-close">取消</button>
+                        <button class="sm4-btn primary" data-act="move-add-run">添加</button>
+                    </div>`);
+            }
+            let rows = '';
+            if (browseGroup !== '') {
+                rows += `<button class="sm4-mrow" data-act="move-to" data-g="">
+                    <span>未分组</span><em>${db.myStickers.filter(s => !stickerGroupsOf(s).length).length}</em>
+                </button>`;
+            }
+            rows += gs.filter(g => g !== browseGroup).map(g => `<button class="sm4-mrow" data-act="move-to" data-g="${esc(g)}">
+                <span>${esc(g)}</span><em>${db.myStickers.filter(s => stickerGroupsOf(s).includes(g)).length}</em>
             </button>`).join('');
-            return modal(n > 1 ? `移动 ${n} 个表情` : '移动到分组', `<div class="sm4-mlist">${rows}</div>`);
+            return modal(n > 1 ? `移动 ${n} 个表情` : '移动到分组', `<div class="sm4-mlist">${rows || '<p class="sm4-tip">还没有其他分组</p>'}</div>`);
         }
         const cs = cats();
-        const n = moveCtx ? 1 : picked.size;
-        const rows = cs.map((c, i) => `<button class="sm4-mrow" data-act="kao-move-to" data-c="${esc(c.name)}">
-            <i>${ICON.folder}</i><span>${esc(c.name)}</span><em>${c.items.length}</em>
-        </button>`).join('');
-        return modal(n > 1 ? `移动 ${n} 条颜文字` : '移动到分类', `<div class="sm4-mlist">${rows || '<p class="sm4-tip">还没有分类</p>'}</div>`);
+        const single = moveCtx && moveCtx.kind === 'kao';
+        const ids = single ? [moveCtx.key] : [...picked];
+        const n = ids.length;
+        if (kaoGroup === 'all') {
+            const rows = cs.map(c => {
+                const allIn = ids.length > 0 && ids.every(id => (c.items || []).some(x => x && x.id === id));
+                return `<button type="button" class="sm4-mrow sm4-mcheck${allIn ? ' sm4-allin on' : ''}" data-act="move-toggle" data-c="${esc(c.name)}">
+                    <b class="sm-chk${allIn ? ' on' : ''}" role="checkbox" aria-checked="${allIn ? 'true' : 'false'}"></b><span>${esc(c.name)}</span><em>${allIn ? '已在' : c.items.length}</em>
+                </button>`;
+            }).join('');
+            return modal(n > 1 ? `添加 ${n} 条颜文字` : '添加到分类', `
+                <div class="sm4-mlist">${rows || '<p class="sm4-tip">还没有分类</p>'}</div>
+                <div class="sm4-btns">
+                    <button class="sm4-btn ghost" data-act="sheet-close">取消</button>
+                    <button class="sm4-btn primary" data-act="kao-move-add-run">添加</button>
+                </div>`);
+        }
+        const curIdx = Number(kaoGroup);
+        const rows = cs.map((c, i) => i === curIdx ? '' : `<button class="sm4-mrow" data-act="kao-move-to" data-c="${esc(c.name)}">
+            <span>${esc(c.name)}</span><em>${c.items.length}</em>
+        </button>`).filter(Boolean).join('');
+        return modal(n > 1 ? `移动 ${n} 条颜文字` : '移动到分类', `<div class="sm4-mlist">${rows || '<p class="sm4-tip">还没有其他分类</p>'}</div>`);
     }
 
     function renameSheet() {
@@ -546,13 +625,28 @@
             </div>`);
     }
 
+    function descEditorSheet() {
+        const s = findEmojiById(descEditorId);
+        if (!s) return '';
+        const cur = descDraft.has(s.id) ? descDraft.get(s.id) : (s.name || '');
+        return modal('修改描述', `
+            <div class="sm4-pv"><img src="${esc(s.data || s.url || '')}" alt=""></div>
+            <div class="sm4-field"><label>描述</label><input type="text" id="sm-desc-input" value="${esc(cur)}" placeholder="输入新的描述" autocomplete="off"></div>
+            <div class="sm4-btns">
+                <button class="sm4-btn ghost" data-act="sheet-close">取消</button>
+                <button class="sm4-btn primary" data-act="desc-item-ok">确定</button>
+            </div>`);
+    }
+
     function confirmSheet() {
         const ctx = pendingConfirm || {};
+        const chk = ctx.check || null;
         return `<div class="sm-dialog" role="dialog" aria-modal="true">
             <div class="sm-dialog-card">
                 <div class="sm-dialog-icon">${ICON.trash}</div>
                 <div class="sm-dialog-title">${esc(ctx.title || '确认操作')}</div>
                 ${ctx.msg ? `<div class="sm-dialog-text">${esc(ctx.msg)}</div>` : ''}
+                ${chk ? `<button type="button" class="sm-del-check" id="sm-del-check-input" role="checkbox" aria-checked="${chk.checked ? 'true' : 'false'}" data-act="del-check-toggle"><span class="sm-chk${chk.checked ? ' on' : ''}"></span><span>${esc(chk.label || '')}</span></button>` : ''}
                 <div class="sm-dialog-actions">
                     <button class="sm-dialog-btn ghost" data-act="sheet-close">取消</button>
                     <button class="sm-dialog-btn danger" data-act="confirm-run">删除</button>
@@ -562,6 +656,7 @@
     }
 
     function drawSheet() {
+        if (sheet !== 'descEdit') descEditorId = null;
         let html = '';
         if (sheet === 'manageList') html = manageListSheet();
         else if (sheet === 'groups') html = groupsSheet();
@@ -573,6 +668,7 @@
         else if (sheet === 'impKao') html = impKaoSheet();
         else if (sheet === 'move') html = moveSheet();
         else if (sheet === 'rename') html = renameSheet();
+        else if (sheet === 'descEdit') html = descEditorSheet();
         else if (sheet === 'confirm') html = confirmSheet();
 
         const ov = html ? overlay() : document.getElementById(OVERLAY_ID);
@@ -581,6 +677,12 @@
             ov.innerHTML = html;
             ov.classList.add('open', 'sm-ov-center');
             if (sheet === 'addEmoji') bindAddEmoji(ov);
+            if (sheet === 'descEdit') {
+                const di = ov.querySelector('#sm-desc-input');
+                if (di) di.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); act('desc-item-ok', null); }
+                });
+            }
             const inp = ov.querySelector('.sm4-mbody input, #sm-rename-input');
             if (inp && sheet !== 'addEmoji') setTimeout(() => inp.focus(), 160);
         } else {
@@ -599,57 +701,62 @@
     }
 
     // ==================== 工具 ====================
-    function takePickedKao() {
-        const byCat = {};
-        picked.forEach(key => {
-            const p = String(key).split(':');
-            const i = p[0], k = Number(p[1]);
-            if (!byCat[i]) byCat[i] = [];
-            byCat[i].push(k);
-        });
-        const list = cats();
-        const out = [];
-        Object.keys(byCat).forEach(i => {
-            const c = list[+i];
-            if (!c) return;
-            byCat[i].sort((a, b) => b - a).forEach(k => {
-                if (k < c.items.length) out.push(c.items.splice(k, 1)[0]);
-            });
-        });
-        return out;
-    }
-
     function findEmojiById(id) { return db.myStickers.find(s => s.id === id); }
-    function findKaoByKey(key) {
-        const p = String(key).split(':');
-        const c = cats()[Number(p[0])];
-        if (!c) return null;
-        return { cat: c, index: Number(p[1]), item: c.items[Number(p[1])] };
-    }
+    function findEmojiIdx(id) { return db.myStickers.findIndex(s => s.id === id); }
 
-    function askConfirm(title, msg, actName, data) {
-        pendingConfirm = { title, msg, act: actName, data };
+    function askConfirm(title, msg, actName, data, opts) {
+        pendingConfirm = { title, msg, act: actName, data, check: (opts && opts.check) || null };
         sheet = 'confirm';
         drawSheet();
     }
 
     // ==================== 动作 ====================
-    async function act(name, node, arg) {
-        if (name === 'sheet-close') { sheet = ''; pendingConfirm = null; drawSheet(); return; }
+    async function act(name, node, arg, extra) {
+        if (name === 'sheet-close') { sheet = ''; pendingConfirm = null; descEditorId = null; drawSheet(); return; }
         if (name === 'toggle-manage-pop') {
             const pop = document.getElementById(POP_ID);
             if (pop && pop.classList.contains('open')) closePop();
             else openPop();
             return;
         }
+        if (name === 'toggle-sticker-desc') {
+            db.cStickerShowDesc = db.cStickerShowDesc === false;
+            mountPop();
+            try { if (window.CMode && typeof window.CMode.refreshStickerPanel === 'function') window.CMode.refreshStickerPanel(); } catch (e) { /* ignore */ }
+            try { saveData(); } catch (e) { console.warn('[表情包] 保存显示描述失败:', e); }
+            return;
+        }
 
+        if (name === 'del-check-toggle') {
+            const btn = document.getElementById('sm-del-check-input');
+            if (!btn) return;
+            const on = btn.getAttribute('aria-checked') !== 'true';
+            btn.setAttribute('aria-checked', on ? 'true' : 'false');
+            btn.classList.toggle('on', on);
+            const box = btn.querySelector('.sm-chk');
+            if (box) box.classList.toggle('on', on);
+            return;
+        }
+        if (name === 'move-toggle') {
+            if (!node || node.classList.contains('sm4-allin')) return;
+            const on = !node.classList.contains('on');
+            node.classList.toggle('on', on);
+            const box = node.querySelector('.sm-chk');
+            if (box) {
+                box.classList.toggle('on', on);
+                box.setAttribute('aria-checked', on ? 'true' : 'false');
+            }
+            return;
+        }
         if (name === 'confirm-run') {
+            const chk = document.getElementById('sm-del-check-input');
+            const checked = !!(chk && chk.getAttribute('aria-checked') === 'true');
             const ctx = pendingConfirm;
             pendingConfirm = null;
             sheet = '';
             drawSheet();
             if (!ctx || !ctx.act) return;
-            try { await act(ctx.act, node, ctx.data); }
+            try { await act(ctx.act, node, ctx.data, { checked }); }
             catch (err) {
                 console.warn('[表情包] 操作失败:', err);
                 showToast('操作失败，请再试一次');
@@ -663,7 +770,76 @@
             selectMode = false;
             picked.clear();
             sheet = '';
+            descEditMode = false;
+            descDraft.clear();
+            descEditorId = null;
             closePop();
+            render();
+            return;
+        }
+
+        if (name === 'open-desc-edit') {
+            tab = 'emoji';
+            selectMode = false;
+            picked.clear();
+            descEditMode = true;
+            descDraft.clear();
+            descEditorId = null;
+            sheet = '';
+            closePop();
+            render();
+            return;
+        }
+        if (name === 'desc-item-ok') {
+            const inp = find('#sm-desc-input');
+            const val = inp ? inp.value.trim() : '';
+            if (!val) return showToast('描述不能为空');
+            const s = findEmojiById(descEditorId);
+            if (!s) { sheet = ''; descEditorId = null; drawSheet(); return; }
+            if (val === (s.name || '')) descDraft.delete(s.id);
+            else descDraft.set(s.id, val);
+            sheet = '';
+            descEditorId = null;
+            render();
+            return;
+        }
+        if (name === 'desc-save') {
+            const changes = [];
+            descDraft.forEach((val, id) => {
+                const s = findEmojiById(id);
+                if (s && s.name !== val) changes.push([s, val]);
+            });
+            if (!changes.length) {
+                descDraft.clear();
+                descEditMode = false;
+                descEditorId = null;
+                sheet = '';
+                render();
+                return;
+            }
+            const prev = changes.map(([s]) => [s, s.name]);
+            changes.forEach(([s, val]) => { s.name = val; });
+            try {
+                await persistStickers();
+            } catch (err) {
+                console.warn('[表情包] 保存描述失败:', err);
+                prev.forEach(([s, oldName]) => { s.name = oldName; });
+                showToast('保存失败，请再试一次');
+                return;
+            }
+            descDraft.clear();
+            descEditMode = false;
+            descEditorId = null;
+            sheet = '';
+            render();
+            showToast(`已更新 ${changes.length} 个描述`);
+            return;
+        }
+        if (name === 'desc-cancel') {
+            descDraft.clear();
+            descEditMode = false;
+            descEditorId = null;
+            sheet = '';
             render();
             return;
         }
@@ -673,6 +849,11 @@
         if (name === 'go-new-group' || name === 'go-new-cat') { sheet = 'newName'; drawSheet(); return; }
 
         if (name === 'toggle-select') {
+            if (descEditMode) {
+                descEditMode = false;
+                descDraft.clear();
+                descEditorId = null;
+            }
             selectMode = !selectMode;
             picked.clear();
             sheet = '';
@@ -713,7 +894,7 @@
                 render();
             } else {
                 if (cats().some(c => c.name === t)) return showToast('已经有这个分类了');
-                cats().push({ name: t, items: [] });
+                kaoPushCat({ name: t, items: [] });
                 persistKaomoji();
                 showToast(`已新建分类「${t}」`);
                 sheet = 'cats';
@@ -733,7 +914,7 @@
             if (!data) return showToast('先填图片地址');
             db.myStickers.push({
                 id: `sticker_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-                name: label, data, group, lastUsedTime: Date.now()
+                name: label, data, group, groups: group ? [group] : [], lastUsedTime: Date.now()
             });
             await persistStickers();
             sheet = '';
@@ -759,7 +940,7 @@
                 if (label && url.startsWith('http')) {
                     fresh.push({
                         id: `sticker_${Date.now()}_${Math.random().toString(36).substr(2, 6)}_${fresh.length}`,
-                        name: label, data: url, group, lastUsedTime: Date.now()
+                        name: label, data: url, group, groups: group ? [group] : [], lastUsedTime: Date.now()
                     });
                 }
             });
@@ -785,8 +966,15 @@
             return;
         }
         if (name === 'cell') {
-            if (!selectMode) return;
             const id = node.dataset.id;
+            if (descEditMode) {
+                if (!findEmojiById(id)) return;
+                descEditorId = id;
+                sheet = 'descEdit';
+                drawSheet();
+                return;
+            }
+            if (!selectMode) return;
             if (picked.has(id)) picked.delete(id); else picked.add(id);
             render();
             return;
@@ -800,7 +988,7 @@
         }
         if (name === 'pick-all') {
             if (tab === 'emoji') browseList().forEach(s => picked.add(s.id));
-            else kaoItemList().forEach(o => picked.add(o.i + ':' + o.k));
+            else kaoItemList().forEach(o => picked.add(o.id));
             render();
             return;
         }
@@ -826,14 +1014,14 @@
                 await persistStickers();
                 showToast(`已删除 ${ids.length} 个表情`);
             } else {
-                const n = picked.size;
-                takePickedKao();
+                const ids = [...picked];
+                ids.forEach(id => kaoRemoveIdEverywhere(id));
                 picked.clear();
                 selectMode = false;
                 kaoGroup = 'all';
                 render();
                 persistKaomoji();
-                showToast(`已删除 ${n} 条颜文字`);
+                showToast(`已删除 ${ids.length} 条颜文字`);
             }
             return;
         }
@@ -873,7 +1061,7 @@
         if (name === 'one-del') {
             if (node.dataset.key) {
                 const key = node.dataset.key;
-                const hit = findKaoByKey(key);
+                const hit = kaoFindById(key);
                 if (!hit) return;
                 askConfirm('删除颜文字', `删除「${kaoText(hit.item)}」？`, 'do-one-del-kao', key);
             } else {
@@ -895,21 +1083,35 @@
             return;
         }
         if (name === 'do-one-del-kao') {
-            const hit = findKaoByKey(arg);
+            const hit = kaoFindById(arg);
             if (!hit) return;
-            hit.cat.items.splice(hit.index, 1);
+            kaoRemoveIdEverywhere(arg);
             render();
             persistKaomoji();
             showToast('已删除');
             return;
         }
 
-        // —— 移动：点分组行即移动并关闭 ——
+        // —— 移动：在「全部」下是添加到多个分组，在具体分组下是移动到另一个分组 ——
         if (name === 'move-to') {
-            const target = node.dataset.g;
+            const target = node.dataset.g || '';
             const ids = moveCtx && moveCtx.id ? [moveCtx.id] : [...picked];
-            const n = ids.length;
-            db.myStickers.forEach(s => { if (ids.includes(s.id)) s.group = target; });
+            if (!ids.length) return;
+            ids.forEach(id => {
+                const s = findEmojiById(id);
+                if (!s) return;
+                let arr = stickerGroupsOf(s);
+                if (browseGroup === 'all') {
+                    if (target && arr.indexOf(target) < 0) arr.push(target);
+                } else if (browseGroup === '') {
+                    if (target) arr.push(target);
+                } else {
+                    arr = arr.filter(g => g !== browseGroup);
+                    if (target) arr.push(target);
+                    else arr = [];
+                }
+                setStickerGroups(s, arr);
+            });
             picked.clear();
             moveCtx = null;
             selectMode = false;
@@ -919,40 +1121,91 @@
             render();
             return;
         }
+        if (name === 'move-add-run') {
+            const ids = moveCtx && moveCtx.id ? [moveCtx.id] : [...picked];
+            const ov = document.getElementById(OVERLAY_ID);
+            const targets = [...(ov ? ov.querySelectorAll('.sm4-mcheck.on:not(.sm4-allin)') : [])]
+                .map(el => el.dataset.g).filter(Boolean);
+            if (!targets.length) return showToast('先选一个分组');
+            ids.forEach(id => {
+                const s = findEmojiById(id);
+                if (!s) return;
+                const arr = stickerGroupsOf(s);
+                targets.forEach(g => { if (arr.indexOf(g) < 0) arr.push(g); });
+                setStickerGroups(s, arr);
+            });
+            picked.clear();
+            moveCtx = null;
+            selectMode = false;
+            sheet = '';
+            await persistStickers();
+            showToast(targets.length > 1 ? `已添加到 ${targets.length} 个分组` : `已添加到「${targets[0]}」`);
+            render();
+            return;
+        }
         if (name === 'kao-move-to') {
-            const target = node.dataset.c;
-            let moved = [];
-            if (moveCtx && moveCtx.kind === 'kao') {
-                const hit = findKaoByKey(moveCtx.key);
-                if (hit) moved = hit.cat.items.splice(hit.index, 1);
-            } else {
-                moved = takePickedKao();
-            }
-            if (!moved.length) { sheet = ''; drawSheet(); return; }
-            const list = cats();
-            let ti = list.findIndex(c => c.name === target);
-            if (ti < 0) { sheet = ''; drawSheet(); return showToast('分类不见了'); }
-            list[ti].items.push(...(Array.isArray(moved) ? moved : [moved]));
+            const targetName = node.dataset.c;
+            const ids = moveCtx && moveCtx.kind === 'kao' ? [moveCtx.key] : [...picked];
+            const cur = cats()[Number(kaoGroup)];
+            const target = cats().find(c => c.name === targetName);
+            if (!cur || !target) { sheet = ''; drawSheet(); return showToast('分类不见了'); }
+            ids.forEach(id => {
+                const hit = kaoFindById(id);
+                if (!hit) return;
+                const item = hit.item;
+                kaoRemoveIdFromCat(cur, id);
+                kaoAddToCat(target, item);
+            });
             picked.clear();
             moveCtx = null;
             selectMode = false;
             kaoGroup = 'all';
             sheet = '';
             persistKaomoji();
-            showToast(`已移动到「${target}」`);
+            showToast(`已移动到「${targetName}」`);
+            render();
+            return;
+        }
+        if (name === 'kao-move-add-run') {
+            const ids = moveCtx && moveCtx.kind === 'kao' ? [moveCtx.key] : [...picked];
+            const ov = document.getElementById(OVERLAY_ID);
+            const targets = [...(ov ? ov.querySelectorAll('.sm4-mcheck.on:not(.sm4-allin)') : [])]
+                .map(el => el.dataset.c).filter(Boolean);
+            if (!targets.length) return showToast('先选一个分类');
+            const cs = cats();
+            let added = 0;
+            targets.forEach(name => {
+                const cat = cs.find(c => c.name === name);
+                if (!cat) return;
+                ids.forEach(id => {
+                    const hit = kaoFindById(id);
+                    if (hit && kaoAddToCat(cat, hit.item)) added++;
+                });
+            });
+            picked.clear();
+            moveCtx = null;
+            selectMode = false;
+            sheet = '';
+            persistKaomoji();
+            if (added) showToast(targets.length > 1 ? `已添加到 ${targets.length} 个分类` : `已添加到「${targets[0]}」`);
+            else showToast('已经在这个分类里了');
             render();
             return;
         }
 
         if (name === 'grp-up' || name === 'grp-down') {
             const i = parseInt(node.dataset.i, 10);
-            if (!Array.isArray(db.stickerGroups)) db.stickerGroups = groups().slice();
+            const gs = groups().slice();
             const j = name === 'grp-up' ? i - 1 : i + 1;
-            if (j < 0 || j >= db.stickerGroups.length) return;
-            [db.stickerGroups[i], db.stickerGroups[j]] = [db.stickerGroups[j], db.stickerGroups[i]];
-            await persistStickers();
-            sheet = 'groups';
+            if (isNaN(i) || i < 0 || i >= gs.length || j < 0 || j >= gs.length) return;
+            [gs[i], gs[j]] = [gs[j], gs[i]];
+            db.stickerGroups = gs;
             render();
+            notifyPanel();
+            try {
+                if (typeof window.persistGlobalKeysNow === 'function') await window.persistGlobalKeysNow(['stickerGroups']);
+                else if (typeof saveData === 'function') saveData();
+            } catch (e) { console.warn('[表情包] 保存分组顺序失败:', e); }
             return;
         }
         if (name === 'grp-rename') {
@@ -963,29 +1216,33 @@
         }
         if (name === 'grp-del') {
             const g = node.dataset.g;
-            const doomed = db.myStickers.filter(s => (g === '' ? !s.group : s.group === g));
-            if (!doomed.length) {
-                if (Array.isArray(db.stickerGroups)) db.stickerGroups = db.stickerGroups.filter(x => x !== g);
-                await persistStickers();
-                showToast('已删除空分组');
-                sheet = 'groups';
-                render();
-                return;
-            }
-            askConfirm('删除分组', `将删除分组「${g || '未分组'}」和里面的 ${doomed.length} 个表情，删除后不可恢复。`, 'do-grp-del', g);
+            if (!g) return;
+            askConfirm('删除分组', '', 'do-grp-del', g, {
+                check: { label: '同时删除该分组下的表情', checked: false }
+            });
             return;
         }
         if (name === 'do-grp-del') {
-            const g = (arg === undefined || arg === null) ? '' : arg;
-            const doomed = db.myStickers.filter(s => (g === '' ? !s.group : s.group === g));
-            const ids = doomed.map(s => s.id);
-            db.myStickers = db.myStickers.filter(s => (g === '' ? !!s.group : s.group !== g));
+            const g = arg || '';
+            if (!g) return;
+            const removeItems = !!(extra && extra.checked);
+            let ids = [];
+            if (removeItems) {
+                const doomed = db.myStickers.filter(s => stickerGroupsOf(s).includes(g));
+                ids = doomed.map(s => s.id);
+                db.myStickers = db.myStickers.filter(s => !stickerGroupsOf(s).includes(g));
+            } else {
+                db.myStickers.forEach(s => {
+                    const arr = stickerGroupsOf(s);
+                    if (arr.includes(g)) setStickerGroups(s, arr.filter(x => x !== g));
+                });
+            }
             if (Array.isArray(db.stickerGroups)) db.stickerGroups = db.stickerGroups.filter(x => x !== g);
             if (browseGroup === g) browseGroup = 'all';
             render();
-            await purgeStickerIds(ids);
+            if (ids.length) await purgeStickerIds(ids);
             await persistStickers();
-            showToast(g ? `已删除分组「${g}」` : '已清空未分组表情');
+            showToast(`已删除分组「${g}」`);
             return;
         }
 
@@ -998,12 +1255,17 @@
             renameCtx = null;
             if (ctx.kind === 'grp') {
                 db.myStickers.forEach(s => {
-                    if (ctx.target === '' ? !s.group : s.group === ctx.target) s.group = t;
+                    const arr = stickerGroupsOf(s);
+                    if (ctx.target === '') {
+                        if (!arr.length) setStickerGroups(s, [t]);
+                    } else if (arr.includes(ctx.target)) {
+                        setStickerGroups(s, arr.map(g => g === ctx.target ? t : g));
+                    }
                 });
                 if (!Array.isArray(db.stickerGroups)) db.stickerGroups = [];
                 const gi = db.stickerGroups.indexOf(ctx.target);
                 if (gi >= 0) db.stickerGroups[gi] = t;
-                else db.stickerGroups.push(t);
+                else if (db.stickerGroups.indexOf(t) < 0) db.stickerGroups.push(t);
                 if (browseGroup === ctx.target) browseGroup = t;
                 sheet = 'groups';
                 await persistStickers();
@@ -1033,7 +1295,7 @@
             let ti = list.findIndex(c => c.name === catName);
             if (ti < 0) ti = 0;
             if (!list[ti]) return showToast('还没有分类');
-            list[ti].items.push(text);
+            list[ti].items.push(kaoNewItem(text, ''));
             sheet = '';
             persistKaomoji();
             showToast(`已添加到「${list[ti].name}」`);
@@ -1048,18 +1310,18 @@
             if (!text) return showToast('先粘贴要导入的内容');
             const list = cats();
             const label = catName || '未分类';
-            let ti = list.findIndex(c => c.name === label);
-            if (ti < 0) { list.push({ name: label, items: [] }); ti = list.length - 1; }
+            let target = list[list.findIndex(c => c.name === label)];
+            if (!target) { target = kaoPushCat({ name: label, items: [] }); }
             let n = 0;
             text.split('\n').forEach(line => {
                 const t = line.trim().replace('：', ':');
                 if (!t) return;
                 const at = t.indexOf(':');
-                if (at < 0) { list[ti].items.push(t); n++; return; }
+                if (at < 0) { target.items.push(kaoNewItem(t, '')); n++; return; }
                 const desc = t.substring(0, at).trim();
                 const kao = t.substring(at + 1).trim();
                 if (!kao) return;
-                list[ti].items.push(desc ? { d: desc, t: kao } : kao);
+                target.items.push(kaoNewItem(kao, desc));
                 n++;
             });
             if (!n) return showToast('没解析出有效行');
@@ -1073,9 +1335,13 @@
         if (name === 'cat-up' || name === 'cat-down') {
             const i = parseInt(node.dataset.i, 10);
             const j = name === 'cat-up' ? i - 1 : i + 1;
+            const raw = kaoList();
             const list = cats();
-            if (j < 0 || j >= list.length) return;
-            [list[i], list[j]] = [list[j], list[i]];
+            if (isNaN(i) || j < 0 || j >= list.length) return;
+            const ai = raw.indexOf(list[i]);
+            const aj = raw.indexOf(list[j]);
+            if (ai < 0 || aj < 0) return;
+            [raw[ai], raw[aj]] = [raw[aj], raw[ai]];
             if (kaoGroup === String(i)) kaoGroup = String(j);
             else if (kaoGroup === String(j)) kaoGroup = String(i);
             picked.clear();
@@ -1097,14 +1363,31 @@
             const i = parseInt(node.dataset.i, 10);
             const c = cats()[i];
             if (!c) return;
-            askConfirm('删除分类', `将删除分类「${c.name}」和里面 ${c.items.length} 条颜文字。`, 'do-cat-del', i);
+            askConfirm('删除分类', '', 'do-cat-del', c.name, {
+                check: { label: '同时删除该分类下的颜文字', checked: false }
+            });
             return;
         }
         if (name === 'do-cat-del') {
-            const i = Number(arg);
-            if (isNaN(i)) return;
-            cats().splice(i, 1);
+            const raw = kaoList();
+            const cat = raw.find(c => c && !c.hidden && c.name === arg);
+            if (!cat) return;
+            const ids = [...new Set((cat.items || []).map(x => x && x.id).filter(Boolean))];
+            if (extra && extra.checked) {
+                ids.forEach(id => kaoRemoveIdEverywhere(id));
+            } else {
+                ids.forEach(id => {
+                    const inOther = raw.some(c => c !== cat && c && !c.hidden && (c.items || []).some(x => x && x.id === id));
+                    if (!inOther) {
+                        const hit = kaoFindById(id);
+                        if (hit) kaoAddToCat(kaoUnfiledCat(true), hit.item);
+                    }
+                });
+            }
+            const ri = raw.indexOf(cat);
+            if (ri >= 0) raw.splice(ri, 1);
             picked.clear();
+            selectMode = false;
             kaoGroup = 'all';
             render();
             persistKaomoji();
@@ -1158,6 +1441,7 @@
                         name: short + '·' + p.names[i],
                         data: testStickerSVG(p.bg, m),
                         group: p.group,
+                        groups: [p.group],
                         lastUsedTime: Date.now() - (20 - serial) * 1000
                     });
                 });
@@ -1199,10 +1483,14 @@
             selectMode = false;
             picked.clear();
             sheet = '';
+            descEditMode = false;
+            descDraft.clear();
+            descEditorId = null;
             moveCtx = null;
             renameCtx = null;
             kaoGroup = 'all';
             browseGroup = 'all';
+            closePop();
             await seedTestPacks();
             switchScreen(SCREEN_ID);
             render();

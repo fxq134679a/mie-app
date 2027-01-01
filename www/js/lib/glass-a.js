@@ -31,7 +31,27 @@
 
   var CSS =
     '.ag-host{position:relative;isolation:isolate}\n' +
-    '.ag-host>canvas[data-glass-canvas]{position:absolute;z-index:-1;max-width:none;pointer-events:none}\n';
+    '.ag-host>canvas[data-glass-canvas]{position:absolute;z-index:-1;max-width:none;pointer-events:none}\n' +
+    /* 滚动中：左右两颗按钮的玻璃画布先藏起来，用一层原生模糊蒙版顶替，停手后再交回玻璃引擎 */
+    '.ag-host.ag-scroll-mask>canvas[data-glass-canvas]{opacity:0 !important}\n' +
+    'body.a-mode #a-app .a-header button.a-iconbtn.ag-scroll-mask[data-glass-ready]{' +
+      'background:rgba(255,255,255,.30) !important;' +
+      '-webkit-backdrop-filter:blur(16px) saturate(170%) brightness(1.04) !important;' +
+      'backdrop-filter:blur(16px) saturate(170%) brightness(1.04) !important;' +
+      'box-shadow:inset 0 0 0 .5px rgba(255,255,255,.45),0 4px 14px rgba(0,0,0,.08) !important;' +
+      'transition:none !important}\n' +
+    'body.a-mode #a-app .a-header button.a-iconbtn.ag-scroll-mask[data-glass-ready][data-glass-tone="dark"]{' +
+      'background:rgba(34,36,42,.26) !important}\n' +
+    /* 滚动中：底栏输入条也先换成原生磨砂蒙版（实时模糊，不会卡着旧一帧的聊天文字），停手后再交回玻璃引擎 */
+    'body.a-mode #a-app .a-composer.ag-scroll-mask[data-glass-ready]{' +
+      'background:rgba(255,255,255,.30) !important;' +
+      '-webkit-backdrop-filter:blur(16px) saturate(180%) brightness(1.04) !important;' +
+      'backdrop-filter:blur(16px) saturate(180%) brightness(1.04) !important;' +
+      'border:none !important;' +
+      'box-shadow:var(--lg-edge-b, inset 1.5px 1.5px 1px -1px rgba(255,255,255,.95), inset -1.5px -1.5px 1px -1px rgba(255,255,255,.55), inset 0 0 0 .5px rgba(255,255,255,.30), 0 0 0 .5px rgba(0,0,0,.06), 0 6px 24px rgba(0,0,0,.08)) !important;' +
+      'transition:none !important}\n' +
+    'body.a-mode #a-app .a-composer.ag-scroll-mask[data-glass-ready][data-glass-tone="dark"]{' +
+      'background:rgba(34,36,42,.26) !important}\n';
   if (!document.getElementById('ag-style')) {
     var st = document.createElement('style');
     st.id = 'ag-style';
@@ -46,7 +66,10 @@
     strength: 1,
     refract: 0, dispersion: 0,
     bevelCap: 22,
-    springs: false
+    springs: false,
+    /* 输入条展开成高功能栏后，沿左右长边的边缘高光会被拉成一整条白色竖边；
+       输入条这块玻璃去掉 rim 高光，避免和液态玻璃质感违和。 */
+    optics: { rim: 0 }
   };
 
   /* 背后有画面（聊天壁纸 / 气象图层）时，同一个 GlassInput 换成"清透"参数：
@@ -83,32 +106,48 @@
      换行、键盘弹起时同一帧会连拍 5 次。现在同一帧只拍一份：根只取 #a-app
      （玻璃背后的壁纸、气泡都在这棵子树里），5 块玻璃各自按自己的位置裁一块。 */
   var aViews = [], aEngine = null;
-  var shared = { canvas: document.createElement('canvas'), ctx: null, w: 0, h: 0, dpr: 0, ox: 0, oy: 0, at: 0, stale: true, wakeT: 0 };
+  function makeShared() {
+    return { canvas: document.createElement('canvas'), ctx: null, w: 0, h: 0, dpr: 0, ox: 0, oy: 0, at: 0, stale: true, wakeT: 0 };
+  }
+  var shared = makeShared();       // 整屏快照：底部输入条 / 发送键用（滚动中冻结，停手后再补）
+  var sharedTop = makeShared();    // 顶部窄带快照：顶栏玻璃解冻后重画时只拍这一小条
 
   function markAll() {
     for (var i = 0; i < aViews.length; i++) { aViews[i].dirty = true; aViews[i].repaint = true; }
     try { if (aEngine) aEngine.wake(); } catch (e) { /* ignore */ }
   }
 
-  function sharedSnapshot() {
+  function sharedSnapshot(mode) {
+    var topOnly = mode === 'top';
+    var sh = topOnly ? sharedTop : shared;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     var app = document.getElementById('a-app');
     if (!app) return null;
     var ar = app.getBoundingClientRect();
     var ox = ar.left, oy = ar.top;
     var vw = Math.max(2, ar.width), vh = Math.max(2, ar.height);
-    var cw = Math.max(2, Math.round(vw * dpr)), ch = Math.max(2, Math.round(vh * dpr));
-    if (!shared.ctx) shared.ctx = shared.canvas.getContext('2d');
-    if (!shared.ctx) return null;
-    if (shared.w !== cw || shared.h !== ch || shared.dpr !== dpr || shared.ox !== ox || shared.oy !== oy) {
-      shared.w = cw; shared.h = ch; shared.dpr = dpr; shared.ox = ox; shared.oy = oy;
-      shared.canvas.width = cw; shared.canvas.height = ch;
-      shared.stale = true;
+    if (topOnly) {
+      /* 顶部三颗玻璃的绘制盒最多延伸到 header 下方 46px；只拍这一条窄带，
+         滚动时每帧重拍的范围很小，不会像整屏快照那样拖慢滚动。 */
+      var band = 0;
+      for (var k = 0; k < aViews.length; k++) {
+        var av = aViews[k];
+        if (av.glassTop && av.bandBottom) band = Math.max(band, av.bandBottom - oy + 2);
+      }
+      vh = Math.min(vh, Math.max(96, band));
     }
-    if (shared.stale) {
-      shared.stale = false;
-      shared.at = performance.now();
-      var c2 = shared.ctx;
+    var cw = Math.max(2, Math.round(vw * dpr)), ch = Math.max(2, Math.round(vh * dpr));
+    if (!sh.ctx) sh.ctx = sh.canvas.getContext('2d');
+    if (!sh.ctx) return null;
+    if (sh.w !== cw || sh.h !== ch || sh.dpr !== dpr || sh.ox !== ox || sh.oy !== oy) {
+      sh.w = cw; sh.h = ch; sh.dpr = dpr; sh.ox = ox; sh.oy = oy;
+      sh.canvas.width = cw; sh.canvas.height = ch;
+      sh.stale = true;
+    }
+    if (sh.stale) {
+      sh.stale = false;
+      sh.at = performance.now();
+      var c2 = sh.ctx;
       c2.setTransform(1, 0, 0, 1, 0, 0);
       c2.clearRect(0, 0, cw, ch);
       c2.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -122,22 +161,23 @@
              星芒镜片不能采到相邻发送键（也不让发送键采到星芒），否则会透出邻居的月牙倒影。
              除了 .ag-host，再按按钮类名兜底，防止挂玻璃/刷新瞬间某个键暂时还没加 ag-host。 */
           skip: function (el) {
-            return !!(el && el.classList && (el.classList.contains('ag-host') || el.classList.contains('a-send') || el.classList.contains('a-reply-trigger') || el.hasAttribute('data-glass-canvas') || el.hasAttribute('data-glass-skip')));
+            return !!(el && el.classList && (el.classList.contains('ag-host') || el.classList.contains('a-send') || el.classList.contains('a-reply-trigger') || el.classList.contains('a-header') || el.hasAttribute('data-glass-canvas') || el.hasAttribute('data-glass-skip')));
           },
           onStale: function () {
-            shared.stale = true;
+            sh.stale = true;
             /* 背景一直在动（光标 / 打字点 / 粒子）时别每帧唤醒：200ms 一次够看 */
             var t = performance.now();
-            if (t - shared.wakeT > 200) { shared.wakeT = t; markAll(); }
+            if (t - sh.wakeT > 200) { sh.wakeT = t; markAll(); }
           }
         });
       } catch (e) { /* ignore */ }
     }
-    return shared;
+    return sh;
   }
 
-  /* ── 冻结（20261226）：滑聊天记录 / 玻璃滚出屏幕时先别重画，
-     停手 180ms 后再统一补一帧；画面保持最后一帧，看不出变化 ── */
+  /* ── 滚动节奏（20270101 按用户方案重做）：滚动时顶部三颗玻璃全部不重画——
+     角色名胶囊保持进入页面/上次停手时的玻璃画面不动；左右两个按钮藏起玻璃画布，
+     由一层很轻的原生模糊蒙版顶替。停手 180ms 后再统一补一帧快照、交回玻璃引擎。 ── */
   var freezeTimer = 0, freezeUntil = 0;
   function unfreezeAll() {
     freezeTimer = 0;
@@ -145,15 +185,22 @@
     if (now < freezeUntil) { freezeTimer = setTimeout(unfreezeAll, Math.max(20, freezeUntil - now)); return; }
     for (var j = 0; j < aViews.length; j++) {
       var v = aViews[j];
+      if (v.glassMask) v.el.classList.remove('ag-scroll-mask');
       if (v.__ioFrozen) continue;
+      if (v.remeasure) v.remeasure();
       v.frozen = false; v.dirty = true; v.repaint = true;
     }
     shared.stale = true;
+    sharedTop.stale = true;
     try { if (aEngine) aEngine.wake(); } catch (e) { /* ignore */ }
   }
   function freezeAll(ms) {
     freezeUntil = Math.max(freezeUntil, performance.now() + ms);
-    for (var i = 0; i < aViews.length; i++) aViews[i].frozen = true;
+    for (var i = 0; i < aViews.length; i++) {
+      var v = aViews[i];
+      if (v.glassMask && !v.__ioFrozen) v.el.classList.add('ag-scroll-mask');
+      v.frozen = true;
+    }
     if (!freezeTimer) freezeTimer = setTimeout(unfreezeAll, ms);
   }
   var freezeBound = false;
@@ -162,12 +209,64 @@
     freezeBound = true;
     document.addEventListener('scroll', function (e) {
       var t = e.target;
-      if (t && t.nodeType === 1 && (t.id === 'a-log' || (t.closest && t.closest('#a-log')))) freezeAll(180);
+      if (t && t.nodeType === 1 && (t.id === 'a-log' || (t.closest && t.closest('#a-log')))) {
+        freezeAll(180);
+      }
     }, true);
     document.addEventListener('touchmove', function (e) {
       var t = e.target;
-      if (t && t.nodeType === 1 && t.closest && t.closest('#a-log')) freezeAll(180);
+      if (t && t.nodeType === 1 && t.closest && t.closest('#a-log')) {
+        freezeAll(180);
+      }
     }, { passive: true, capture: true });
+  }
+
+  /* ── 位置重测（20270101）：键盘收起、输入条长高、窗口/可视区变化时，
+     #a-app 和底栏会移动，但按钮自己的尺寸不变、ResizeObserver 不触发；
+     玻璃若继续按旧坐标裁背景，就会把聊天文字错裁进底栏和星芒按钮里。
+     这里统一监听外壳/底栏尺寸和可视区变化，把所有玻璃的位置重测并重画。 ── */
+  var layoutBound = false, layoutApp = null, layoutRaf = 0;
+  function remeasureAll() {
+    for (var i = 0; i < aViews.length; i++) {
+      var v = aViews[i];
+      if (v.remeasure) v.remeasure();
+      if (v.frozen || v.__ioFrozen) continue;
+      v.dirty = true; v.repaint = true;
+    }
+    shared.stale = true;
+    sharedTop.stale = true;
+    try { if (aEngine) aEngine.wake(); } catch (e) { /* ignore */ }
+  }
+  function scheduleRemeasure() {
+    if (layoutRaf) return;
+    layoutRaf = requestAnimationFrame(function () {
+      layoutRaf = 0;
+      remeasureAll();
+    });
+  }
+  function bindLayoutSync() {
+    if (layoutBound) return;
+    layoutBound = true;
+    var app = document.getElementById('a-app');
+    if (app) {
+      layoutApp = app;
+      if (typeof ResizeObserver !== 'undefined') {
+        var ro = new ResizeObserver(scheduleRemeasure);
+        ro.observe(app);
+        var comp = app.querySelector('.a-composer');
+        if (comp) ro.observe(comp);
+        var foot = app.querySelector('.a-foot');
+        if (foot) ro.observe(foot);
+      }
+    }
+    window.addEventListener('resize', scheduleRemeasure, { passive: true });
+    window.addEventListener('orientationchange', scheduleRemeasure, { passive: true });
+    if (window.visualViewport) {
+      try {
+        window.visualViewport.addEventListener('resize', scheduleRemeasure, { passive: true });
+        window.visualViewport.addEventListener('scroll', scheduleRemeasure, { passive: true });
+      } catch (e) { /* ignore */ }
+    }
   }
 
   function attach(host, cfg) {
@@ -187,9 +286,11 @@
     if (!ctx) { delete host.dataset.agAttached; host.classList.remove('ag-host'); return null; }
 
     var w = 0, h = 0, hostLeft = 0, hostTop = 0;
+    var measureRetry = 0, measureRetryCount = 0;
     var box = { l: 0, t: 0, w: 0, h: 0 };
     var shape = { hx: 0, hy: 0, r: 0 };
     var surface = [1, 1, 1], ink = [1, 1, 1], color = [1, 1, 1];
+    var picLift = false;
     var radius = 0;
     var page = { canvas: document.createElement('canvas'), ctx: null, key: '', uploaded: '' };
     var ready = false, snapT = 0, wakeT = 0;
@@ -199,11 +300,37 @@
     /* ── 尺寸 ── */
     function measure() {
       var r = host.getBoundingClientRect();
-      hostLeft = r.left; hostTop = r.top;
+      /* 入场缩放动画期间 rect 带 transform（比布局框小）：这时保留上一次的布局坐标，别把错位坐标记下来。
+         容差放到 1.2px：offsetWidth 是取整值，标题胶囊这类带小数宽度（82.5 vs 83）不能被误判成缩放动画。 */
+      var fit = Math.abs(r.width - host.offsetWidth) < 1.2 && Math.abs(r.height - host.offsetHeight) < 1.2;
+      if (fit) {
+        measureRetryCount = 0;
+        hostLeft = r.left; hostTop = r.top;
+      } else if (!measureRetry && measureRetryCount < 10) {
+        /* 挂载时刚好在播放入场动画（比如星芒键延迟挂玻璃）：等动画快结束时补测，别把 0,0 或缩放位置留在缓存里 */
+        measureRetryCount++;
+        measureRetry = setTimeout(function () {
+          measureRetry = 0;
+          if (!host.isConnected || host.dataset.agAttached == null) return;
+          measure();
+          view.dirty = true;
+          view.repaint = true;
+          try { engine.wake(); } catch (e) { /* ignore */ }
+        }, 120);
+      }
       var w2 = host.clientWidth, h2 = host.clientHeight;
-      if (w2 === w && h2 === h && box.w > 0) { applyShape(); return; }
+      if (w2 === w && h2 === h && box.w > 0) {
+        view.bandBottom = hostTop + box.t + box.h;
+        applyShape();
+        return;
+      }
       w = w2; h = h2;
       box = { l: -cfg.pad, t: -cfg.padTop, w: w + cfg.pad * 2, h: h + cfg.padTop + cfg.padBottom };
+      if (view) {
+        view.glassTop = !!(host.closest && host.closest('.a-header'));
+        view.glassMask = (view.glassTop && host.classList && host.classList.contains('a-iconbtn')) || !!(host.classList && host.classList.contains('a-composer'));
+        view.bandBottom = hostTop + box.t + box.h;
+      }
       var cs = getComputedStyle(host);
       radius = parseFloat(cs.borderTopLeftRadius) || 0;
       applyShape();
@@ -387,16 +514,43 @@
         var s = engine.resolveColor(E.surfaceColorOf(host.parentElement));
         surface = [s[0], s[1], s[2]];
         var lum = 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2];
-        /* 壁纸在下面时，明暗改按壁纸下半段算：玻璃已经透了，字色得跟着画面走 */
-        if (!cfg.springs && onPicture()) {
+        /* 壁纸在下面时，明暗改按壁纸算：玻璃已经透了，字色得跟着画面走。
+           底部输入条 / 发送键 / 星芒键按壁纸下半段，顶栏三颗按上半段；
+           发送键等 GlassButton 也要跟着壁纸走，否则深色壁纸上玻璃变暗、图标还是深色。 */
+        picLift = false;
+        if (onPicture()) {
           var pl = samplePic();
-          if (pl.src) lum = pl.bottom;
+          if (pl.src) {
+            if (cfg.springs) {
+              var ar = document.getElementById('a-app');
+              var appH = ar ? ar.getBoundingClientRect().height : (window.innerHeight || 844);
+              var hr = host.getBoundingClientRect();
+              var cy = hr.top + hr.height / 2;
+              lum = cy < appH * 0.35 ? pl.top : pl.bottom;
+              /* 深色壁纸上的玻璃按钮不要压成一整块纯黑：跟输入条一样留一层很淡的磨砂白，
+                 让按钮仍是通透的深灰玻璃，白色箭头和浅色边缘都能看清 */
+              picLift = lum <= 0.5;
+            } else {
+              lum = pl.bottom;
+            }
+          }
         }
         ink = lum > 0.5 ? [1, 1, 1] : [0, 0, 0];
-        color = E.mixRgb(ink, [1, 1, 1], cfg.springs ? 0 : 0.86);
+        color = E.mixRgb(ink, [1, 1, 1], (cfg.springs && !picLift) ? 0 : 0.86);
         host.dataset.glassTone = lum > 0.5 ? 'light' : 'dark';
       }
-      var clearPic = !cfg.springs && onPicture();
+      var clearPic = onPicture() && (!cfg.springs || picLift);
+      var picFrost = cfg.springs ? 0.22 : FIELD_CLEAR.tint;
+      var opt = cfg.optics || {};
+      var optics = {
+        rim: opt.rim != null ? opt.rim : FIELD_OPTICS.rim,
+        inner: opt.inner != null ? opt.inner : FIELD_OPTICS.inner,
+        reflection: opt.reflection != null ? opt.reflection : FIELD_OPTICS.reflection,
+        caustic: opt.caustic != null ? opt.caustic : FIELD_OPTICS.caustic,
+        saturation: opt.saturation != null ? opt.saturation : FIELD_OPTICS.saturation,
+        outlineAlpha: opt.outlineAlpha != null ? opt.outlineAlpha : FIELD_OPTICS.outlineAlpha,
+        outlineWidth: opt.outlineWidth != null ? opt.outlineWidth : FIELD_OPTICS.outlineWidth
+      };
       var bh = shape.hy * 2;
       return {
         left: box.l,
@@ -418,8 +572,8 @@
         strength: cfg.strength,
         color: color,
         border: cfg.springs ? undefined : [0, 0, 0],
-        borderAlpha: cfg.springs ? undefined : FIELD_OPTICS.outlineAlpha,
-        borderWidth: cfg.springs ? undefined : FIELD_OPTICS.outlineWidth,
+        borderAlpha: cfg.springs ? undefined : optics.outlineAlpha,
+        borderWidth: cfg.springs ? undefined : optics.outlineWidth,
         surface: surface,
         edgeClear: 0.2,
         cursorLight: true,
@@ -428,8 +582,8 @@
         screenY: hostTop + h / 2,
         scale: 1,
         tune: {
-          rim: FIELD_OPTICS.rim, inner: FIELD_OPTICS.inner, reflection: FIELD_OPTICS.reflection,
-          caustic: FIELD_OPTICS.caustic, saturation: cfg.springs ? 1 : FIELD_OPTICS.saturation,
+          rim: optics.rim, inner: optics.inner, reflection: optics.reflection,
+          caustic: optics.caustic, saturation: cfg.springs ? 1 : optics.saturation,
           bendCurve: 1.6, bendDepth: 1, frostEdge: 1, fresnel: 1
         },
         refraction: {
@@ -439,7 +593,7 @@
           dispersion: cfg.dispersion,
           blurCenter: 0.35,
           blurEdge: 2.2,
-          frost: clearPic ? FIELD_CLEAR.tint : cfg.tint,
+          frost: clearPic ? picFrost : cfg.tint,
           blur: clearPic ? FIELD_CLEAR.blur : cfg.blur,
           blurMix: cfg.frostMix,
           radial: 0
@@ -451,12 +605,24 @@
        整页只在共享快照变脏时重拍一次，这里每次只做 drawImage 裁剪 + 气象底图 */
     function paint(back) {
       frameWatch();
+      /* 裁背景前再核一次位置：底栏/按钮被键盘或输入框顶动过，但恰好没赶上上面的重测时，这里兜底 */
+      var pr = host.getBoundingClientRect();
+      if (Math.abs(pr.width - host.offsetWidth) < 1.2 && Math.abs(pr.height - host.offsetHeight) < 1.2) {
+        if (host.clientWidth !== w || host.clientHeight !== h) {
+          measure();
+        } else if (Math.abs(pr.left - hostLeft) > 0.5 || Math.abs(pr.top - hostTop) > 0.5) {
+          hostLeft = pr.left; hostTop = pr.top;
+          if (view) view.bandBottom = hostTop + box.t + box.h;
+          view.dirty = true;
+          try { engine.wake(); } catch (e) { /* ignore */ }
+        }
+      }
       var tgt = back.canvas;
       if (!page.ctx) page.ctx = page.canvas.getContext('2d');
       var dpr = Math.min(window.devicePixelRatio || 1, 2);
       var pw = Math.max(2, Math.round(box.w * dpr));
       var ph = Math.max(2, Math.round(box.h * dpr));
-      var sh = sharedSnapshot();
+      var sh = sharedSnapshot(view.glassTop ? 'top' : 'full');
       if (page.canvas.width !== pw || page.canvas.height !== ph) {
         page.canvas.width = pw;
         page.canvas.height = ph;
@@ -498,9 +664,13 @@
     var view = {
       canvas: canvas,
       ctx: ctx,
+      el: host,
       dirty: true,
       visible: false,
       frozen: false,
+      glassTop: false,
+      glassMask: false,
+      bandBottom: 0,
       button: false,
       pull: false,
       step: function (dt) {
@@ -514,6 +684,7 @@
         return a || b || c;
       },
       lens: buildLens,
+      remeasure: measure,
       drawn: function () {
         if (ready) return;
         ready = true;
@@ -555,6 +726,7 @@
     aEngine = engine;
     aViews.push(view);
     bindFreeze();
+    bindLayoutSync();
     view.visible = true;
     view.dirty = true;
     engine.wake();
@@ -567,6 +739,7 @@
         if (now === lastPic) return;
         lastPic = now;
         shared.stale = true;
+        sharedTop.stale = true;
         markAll();
       });
       mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -576,6 +749,7 @@
         /* 换一张壁纸：快照和镜片都得重来（不走上面那条"状态变了"的判断） */
         new MutationObserver(function () {
           shared.stale = true;
+          sharedTop.stale = true;
           markAll();
         }).observe(bgEl, { attributes: true, attributeFilter: ['data-bg', 'style'] });
       }
@@ -586,17 +760,20 @@
       refresh: function () {
         measure();
         shared.stale = true;
+        sharedTop.stale = true;
         page.uploaded = '';
         view.dirty = true; view.repaint = true;
         engine.wake();
       },
       destroy: function () {
+        if (measureRetry) { clearTimeout(measureRetry); measureRetry = 0; }
         if (view.__mo) view.__mo.disconnect();
         try { io.disconnect(); } catch (e) { /* ignore */ }
         var ix = aViews.indexOf(view);
         if (ix >= 0) aViews.splice(ix, 1);
         engine.remove(view);
         canvas.remove();
+        host.classList.remove('ag-scroll-mask');
         delete host.dataset.agAttached;
         host.classList.remove('ag-host');
         delete host.dataset.glassReady;

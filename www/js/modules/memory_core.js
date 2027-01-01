@@ -1791,12 +1791,13 @@
         return { applied: applied, left: Math.max(0, c.every - c.count), cfg: c };
     }
 
-    /* 自动总结：按条数 / 按天 / 每 12 小时，给「还没被任何一篇总结覆盖」的新消息自动写总结 */
+    /* 自动总结：按条数 / 按轮（用户发言轮次）/ 按天 / 每 12 小时，给「还没被任何一篇总结覆盖」的新消息自动写总结 */
     function autoSumCfg(chat) {
         const m = ensure(chat);
         const c = m.autoSum || {};
-        const kind = ['count', 'day', 'h12'].includes(c.kind) ? c.kind : 'count';
-        return { on: !!c.on, kind: kind, every: Math.max(2, Math.min(200, parseInt(c.every, 10) || 20)), lastAt: c.lastAt || 0 };
+        const kind = ['count', 'round', 'day', 'h12'].includes(c.kind) ? c.kind : 'count';
+        const minEvery = kind === 'round' ? 1 : 2;
+        return { on: !!c.on, kind: kind, every: Math.max(minEvery, Math.min(200, parseInt(c.every, 10) || 20)), lastAt: c.lastAt || 0 };
     }
     function setAutoSumCfg(chat, patch) {
         const m = ensure(chat);
@@ -1807,8 +1808,12 @@
                 if (next && !cur.on) cur.lastAt = Date.now();   // 刚打开：从现在开始计时
                 cur.on = next;
             }
-            if (patch.kind !== undefined) cur.kind = ['count', 'day', 'h12'].includes(patch.kind) ? patch.kind : 'count';
-            if (patch.every !== undefined) cur.every = Math.max(2, Math.min(200, parseInt(patch.every, 10) || 20));
+            if (patch.kind !== undefined) cur.kind = ['count', 'round', 'day', 'h12'].includes(patch.kind) ? patch.kind : 'count';
+            if (patch.every !== undefined || patch.kind !== undefined) {
+                const minEvery = cur.kind === 'round' ? 1 : 2;
+                const rawEvery = (patch.every !== undefined) ? patch.every : cur.every;
+                cur.every = Math.max(minEvery, Math.min(200, parseInt(rawEvery, 10) || 20));
+            }
             if (patch.lastAt !== undefined) cur.lastAt = patch.lastAt;
         }
         m.autoSum = cur;
@@ -1817,7 +1822,8 @@
     }
     function autoSumDue(chat, total) {
         const c = autoSumCfg(chat);
-        total = (total === undefined) ? ((chat && chat.history) ? chat.history.length : 0) : total;
+        const hist = (chat && chat.history) || [];
+        total = (total === undefined) ? hist.length : total;
         let covered = 0;
         ((chat && chat.memoryJournals) || []).forEach(j => {
             const r = j && j.range;
@@ -1825,11 +1831,19 @@
         });
         const pending = Math.max(0, total - covered);
         const start = Math.min(total + 1, covered + 1);
+        // 按轮：待总结区间里用户发言的条数（每条用户发言算一轮）
+        let rounds = 0;
+        for (let i = covered; i < Math.min(total, hist.length); i++) {
+            const msg = hist[i];
+            if (msg && msg.role === 'user' && !msg.isStatusUpdate && !msg.isThinking) rounds++;
+        }
         const now = Date.now();
         let due = false, waitMs = 0;
         if (c.on) {
             if (c.kind === 'count') {
                 due = pending >= c.every;
+            } else if (c.kind === 'round') {
+                due = pending >= 2 && rounds >= c.every;
             } else {
                 const span = (c.kind === 'h12' ? 12 : 24) * 3600 * 1000;
                 const since = c.lastAt ? (now - c.lastAt) : span;
@@ -1837,7 +1851,7 @@
                 due = pending >= 2 && since >= span;
             }
         }
-        return { due: due, on: c.on, kind: c.kind, every: c.every, pending: pending, have: pending, need: c.every, start: start, end: total, waitMs: waitMs, lastAt: c.lastAt };
+        return { due: due, on: c.on, kind: c.kind, every: c.every, pending: pending, have: pending, rounds: rounds, need: c.every, start: start, end: total, waitMs: waitMs, lastAt: c.lastAt };
     }
 
     /* 跨角色检索（记忆宫殿）：把每个角色的命中摊平，带上是哪个角色 */

@@ -5940,6 +5940,23 @@ function updateCustomBubbleStyle(chatId, css, enabled) {
     styleElement.textContent = processedCss;
 
     document.head.appendChild(styleElement);
+
+    // 底层头像兜底：自定义气泡 CSS 只能给头像加圆角/边框/阴影，不能替换或藏掉真实头像。
+    // 头像本体由 chat_render.js 的 applyAvatarModeGuard 用行内 !important 锁住；
+    // 这里用超高优先级样式关掉 .message-info 上的 ::before / ::after，防止主题画假头像盖在上面。
+    const avatarGuardStyle = document.createElement('style');
+    avatarGuardStyle.id = `custom-bubble-style-for-${chatId}-avatar-guard`;
+    avatarGuardStyle.className = STYLE_TAG_CLASS;
+    avatarGuardStyle.textContent = [
+        'html body:not(#__mie_avatar_guard_b1__):not(#__mie_avatar_guard_b2__):not(#__mie_avatar_guard_b3__) #chat-room-screen #message-area .message-wrapper .message-info.mie-avatar-guard::before,',
+        'html body:not(#__mie_avatar_guard_b1__):not(#__mie_avatar_guard_b2__):not(#__mie_avatar_guard_b3__) #chat-room-screen #message-area .message-wrapper .message-info.mie-avatar-guard::after {',
+        '  content: none !important; display: none !important; width: 0 !important; height: 0 !important;',
+        '  opacity: 0 !important; visibility: hidden !important; background: none !important;',
+        '  border: 0 !important; box-shadow: none !important; transform: none !important;',
+        '}'
+    ].join('\n');
+    document.head.appendChild(avatarGuardStyle);
+
     try { window.MiniPhone && window.MiniPhone.refreshFit && window.MiniPhone.refreshFit(); } catch (e) { /* ignore */ }
 }
 
@@ -6336,7 +6353,13 @@ function setupHomeScreen() {    currentPageIndex = 0;
         }
     } catch (e) { console.warn('[home] 清理锁屏时间组件失败:', e); }
 
-    const getIcon = (id) => db.customIcons[id] || defaultIcons[id].url;
+    /* 主屏实际用到的图标 id 自动收集：美化 App 的自定义图标页直接读这份清单，
+       以后新增桌面 App 只要在这里用 getIcon('xxx-screen') 就会自动出现，不用再手工补名单 */
+    const usedHomeIconIds = [];
+    const getIcon = (id) => {
+        if (defaultIcons[id] && !usedHomeIconIds.includes(id)) usedHomeIconIds.push(id);
+        return db.customIcons[id] || defaultIcons[id].url;
+    };
     // 防叠绑定：homeScreen 元素本身不随重渲更换，setupHomeScreen 每跑一次这里 addEventListener 就叠一层，
     // 一次点击会被处理 N 次（点击式移动下表现为选中即被搬走）。先卸旧再绑新。
     const hsBind = (type, fn, opts) => {
@@ -6391,6 +6414,11 @@ function setupHomeScreen() {    currentPageIndex = 0;
     };
     // C 模式（微信界面）的「发现」页要列同一份桌面 APP，模板在这里挂出去给它解析
     window.__homeAppItems = allItems;
+    // 底部状态栏 3 个图标（设置/夜间/存储）也支持自定义，补进清单末尾
+    ['day-mode-btn', 'night-mode-btn', 'storage-analysis-screen'].forEach(id => {
+        if (defaultIcons[id] && !usedHomeIconIds.includes(id)) usedHomeIconIds.push(id);
+    });
+    window.__homeAppIconOrder = usedHomeIconIds.slice();
 
     // 收集需要执行的 JS 代码
     const widgetScripts = [];
@@ -7961,6 +7989,30 @@ function getPresetFontFamily(name) {
 }
 
 /* 日记正文字体：db.journalFont 是默认档位，db.journalRoleFonts 按角色覆盖，值都存字体库预设名 */
+function getJournalFontName(charId) {
+    const map = (db.journalRoleFonts && typeof db.journalRoleFonts === 'object') ? db.journalRoleFonts : {};
+    return (charId && map[String(charId)]) || db.journalFont || '';
+}
+
+/* 等角色日记字体（含本地上传 / 链接字体）真正加载好再画布贴图，避免翻页时还是回退字体 */
+async function ensureJournalFontReady(charId) {
+    const name = getJournalFontName(charId);
+    if (!name || !db.fontPresets) return '';
+    const preset = db.fontPresets.find(x => x && x.name === name);
+    if (!preset) return '';
+    if (preset.isCustom && preset.fontFamily) {
+        try { await ensureCustomFontLoaded(preset); } catch (e) { /* 忽略 */ }
+        try { await document.fonts.load(`16px "${preset.fontFamily}"`); } catch (e) { /* 忽略 */ }
+        return `"${preset.fontFamily}", serif`;
+    }
+    if (preset.url) {
+        const family = getPresetFontFamily(name);
+        try { await document.fonts.load(`16px "${name}"`); } catch (e) { /* 忽略 */ }
+        return family;
+    }
+    return getPresetFontFamily(name);
+}
+
 function applyJournalFont(charId) {
     const styleId = 'journal-font-style';
     let st = document.getElementById(styleId);
@@ -7969,9 +8021,7 @@ function applyJournalFont(charId) {
         st.id = styleId;
         document.head.appendChild(st);
     }
-    const map = (db.journalRoleFonts && typeof db.journalRoleFonts === 'object') ? db.journalRoleFonts : {};
-    const name = (charId && map[String(charId)]) || db.journalFont;
-    const family = getPresetFontFamily(name);
+    const family = getPresetFontFamily(getJournalFontName(charId));
     st.textContent = family
         ? `.od-entry-zoom .odc-title, .od-entry-zoom .odc-body { font-family: ${family} !important; }`
         : '';

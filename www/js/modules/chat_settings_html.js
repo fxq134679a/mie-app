@@ -62,11 +62,18 @@ const chatSettingsHtml = `
                                 <div class="kkt-item-label" style="margin-bottom:8px;">角色人设</div>
                                 <textarea id="setting-char-persona" class="ios-glass-input" style="width:100%; min-height:80px; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.72); -webkit-backdrop-filter:blur(16px) saturate(1.7); backdrop-filter:blur(16px) saturate(1.7); border:1px solid rgba(255,255,255,.85); box-shadow:0 6px 18px rgba(28,28,30,.08), 0 1px 3px rgba(28,28,30,.05), inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.6); font-size:calc(14px * var(--app-font-scale, 1)); color:#1c1c1e; outline:none; box-sizing:border-box; resize:vertical;" placeholder="详细描述角色的性格..."></textarea>
                             </div>
-                             <!-- 表情包 -->
+                            <!-- 表情包 -->
                             <div data-a-hide class="kkt-item" style="align-items:center;">
                                 <div class="kkt-item-label">表情包</div>
                                 <div class="kkt-item-control" style="display:flex;align-items:center;gap:10px;">
                                     <button type="button" id="edit-char-sticker-groups-btn" class="btn btn-small btn-secondary cs-pill-btn">编辑</button>
+                                </div>
+                            </div>
+                            <!-- 颜文字 -->
+                            <div data-a-hide class="kkt-item" style="align-items:center;">
+                                <div class="kkt-item-label">颜文字</div>
+                                <div class="kkt-item-control" style="display:flex;align-items:center;gap:10px;">
+                                    <button type="button" id="edit-char-kaomoji-groups-btn" class="btn btn-small btn-secondary cs-pill-btn">编辑</button>
                                 </div>
                             </div>
                         </div>
@@ -471,6 +478,22 @@ const chatSettingsHtml = `
                                     <div class="island-cfg-seg" data-kind="crab">
                                         <button type="button" data-side="left" onclick="if(window.AIsland)AIsland.setCfg({crabSide:'left'})">左边</button>
                                         <button type="button" data-side="right" onclick="if(window.AIsland)AIsland.setCfg({crabSide:'right'})">右边</button>
+                                    </div>
+                                </div>
+                                <div class="island-cfg-row" style="flex-direction: column; align-items: stretch; gap: 8px;">
+                                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                                        <span class="island-cfg-label">小螃蟹微调</span>
+                                        <button type="button" class="island-cfg-clear" onclick="if(window.AIsland)AIsland.setCfg({crabX:0,crabY:0})">归中</button>
+                                    </div>
+                                    <div class="island-cfg-xy">
+                                        <span class="island-cfg-xy-label">左右</span>
+                                        <input type="range" class="island-cfg-crabx" min="-36" max="36" step="2" value="0" style="flex: 1; accent-color: #000;" oninput="if(window.AIsland)AIsland.setCfg({crabX:+this.value})">
+                                        <span class="island-cfg-crabx-val island-cfg-xy-val">0</span><span class="island-cfg-xy-unit">px</span>
+                                    </div>
+                                    <div class="island-cfg-xy">
+                                        <span class="island-cfg-xy-label">上下</span>
+                                        <input type="range" class="island-cfg-craby" min="-18" max="18" step="2" value="0" style="flex: 1; accent-color: #000;" oninput="if(window.AIsland)AIsland.setCfg({crabY:+this.value})">
+                                        <span class="island-cfg-craby-val island-cfg-xy-val">0</span><span class="island-cfg-xy-unit">px</span>
                                     </div>
                                 </div>
                                 <div class="island-cfg-row">

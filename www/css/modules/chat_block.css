@@ -473,10 +473,19 @@
     background: rgba(0, 0, 0, 0.42);
     box-sizing: border-box;
 }
-.ga-modal.visible { display: flex; }
+.ga-modal.visible {
+    display: flex;
+    /* 跟随 visualViewport：软键盘弹出时弹窗只占键盘上方的可见区域 */
+    top: var(--ga-vv-top, 0px);
+    left: var(--ga-vv-left, 0px);
+    right: auto;
+    bottom: auto;
+    width: var(--ga-vv-w, 100vw);
+    height: var(--ga-vv-h, 100vh);
+}
 .ga-modal-card {
     width: min(340px, 100%);
-    max-height: 84vh;
+    max-height: min(84vh, calc(var(--ga-vv-h, 100vh) - 40px));
     overflow-y: auto;
     box-sizing: border-box;
     padding: 18px;
@@ -680,7 +689,7 @@
 .ga-modal.ga-poll-sheet .ga-modal-card.ga-poll-glass {
     width: 100%;
     max-width: 430px;
-    max-height: 86vh;
+    max-height: min(86vh, calc(var(--ga-vv-h, 100vh) - 24px - env(safe-area-inset-bottom, 0px)));
     padding: 10px 18px 16px;
     border-radius: 30px;
     background:

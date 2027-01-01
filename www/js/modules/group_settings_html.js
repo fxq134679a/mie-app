@@ -50,6 +50,17 @@ const groupSettingsHtml = `
                         </div>
                     </div>
 
+                    <!-- 群关系图 -->
+                    <div class="kkt-group" id="group-relation-graph-group" style="margin-top:15px;">
+                        <div class="kkt-item" id="group-relation-graph-entry" style="cursor:pointer;">
+                            <div class="kkt-item-label">群关系图</div>
+                            <div class="kkt-item-control">
+                                <span id="group-relation-graph-summary" style="color:#999; font-size:calc(13px * var(--app-font-scale, 1)); margin-right:6px;">自动更新 · 每5次</span>
+                                <span class="kkt-arrow">›</span>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- 成员头衔（仅 PHONE 模式） -->
                     <div class="kkt-group" id="group-member-title-group" style="margin-top:15px;">
                         <div class="kkt-item" id="group-member-title-entry" style="cursor:pointer;">
@@ -154,6 +165,15 @@ const groupSettingsHtml = `
                             </div>
                         </div>
                         <div class="kkt-item">
+                            <div class="kkt-item-label">自动生成语音</div>
+                            <div class="kkt-item-control">
+                                <label class="kkt-switch">
+                                    <input type="checkbox" id="setting-group-auto-gen-voice">
+                                    <span class="kkt-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="kkt-item">
                             <div class="kkt-item-label">我的语音</div>
                             <div class="kkt-item-control">
                                 <label class="kkt-switch">
@@ -189,6 +209,12 @@ const groupSettingsHtml = `
                         <div class="kkt-item" style="flex-direction:column; align-items:flex-start;">
                             <div class="kkt-item-label" style="margin-bottom:8px;">可用表情包分组</div>
                             <div id="setting-group-sticker-groups-container" style="width:100%; max-height: 120px; overflow-y: auto; border: 1px solid #eee; padding: 10px; border-radius: 8px;">
+                                <!-- JS populate -->
+                            </div>
+                        </div>
+                        <div class="kkt-item" style="flex-direction:column; align-items:flex-start;">
+                            <div class="kkt-item-label" style="margin-bottom:8px;">可用颜文字分类</div>
+                            <div id="setting-group-kaomoji-groups-container" style="width:100%; max-height: 120px; overflow-y: auto; border: 1px solid #eee; padding: 10px; border-radius: 8px;">
                                 <!-- JS populate -->
                             </div>
                         </div>

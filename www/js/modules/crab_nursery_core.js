@@ -1792,6 +1792,53 @@
         return u ? u.t : '哇——';
     }
     function stageColor(pet) { return STAGES[stageIdx(pet)].color; }
+    // 私聊页顶部的小提示：只用当前角色自己的崽和用户取的名字，不调用 API、不改聊天记录
+    function chatHintForPet(pet, now) {
+        if (!pet) return null;
+        ensureShape(pet);
+        now = now || nowMs();
+        var name = String(pet.name || '小团子').replace(/[<>]/g, '').trim().slice(0, 12) || '小团子';
+        function hint(key, tail, tone) { return { key: key, text: name + tail, tone: tone || 'calm' }; }
+        if (pet.status === 'runaway') return hint('runaway', '不在家', 'warn');
+        if (pet.status === 'active' && pet.farewell && !pet.farewell.done) return hint('farewell', '说想出去住', 'need');
+        if (pet.status === 'graduated') {
+            if (pet.visit && !pet.visit.left) return hint('visit', '回来了', 'calm');
+            var hasLetter = (pet.letters || []).some(function (l) { return l && l.dir !== 'out' && l.delivered && !l.read; });
+            if (hasLetter) return hint('letter', '寄信来了', 'need');
+            return null;
+        }
+        if (pet.sick && pet.sick.active) return hint('sick', '生病了', 'warn');
+        var p = pet.pending || {};
+        if (p.cry && !p.cry.responded) {
+            if (p.cry.type === 'hungry') return hint('cry_hungry', '饿了', 'warn');
+            if (p.cry.type === 'diaper') return hint('cry_diaper', '要换尿布了', 'warn');
+            if (p.cry.type === 'hold') return hint('cry_hold', '要抱抱', 'need');
+            return hint('cry', '哭了', 'warn');
+        }
+        if (p.burp && (!p.burp.expiresAt || now <= p.burp.expiresAt)) return hint('burp', '要拍嗝', 'need');
+        if (p.choice) return hint('choice', '有事等你拿主意', 'need');
+        if (p.ask) return hint('ask', '来找你了', 'need');
+        var st = pet.state || {};
+        var hours = Math.max(0, Math.min(48, (now - (st.lastSettledAt || now)) / 3600000));
+        var nutrition = clamp((st.nutrition == null ? 0 : st.nutrition) - 1.35 * hours, 0, 100);
+        var mood = clamp((st.mood == null ? 0 : st.mood) - 0.75 * hours, 0, 100);
+        var fatigue = clamp((st.fatigue == null ? 0 : st.fatigue) + 0.55 * hours, 0, 100);
+        var health = st.health == null ? 0 : st.health;
+        var intimacy = st.intimacy == null ? 15 : st.intimacy;
+        if (nutrition <= 24) return hint('hungry', '饿了', 'warn');
+        if (nutrition <= 38) return hint('hungry_soft', '有点饿了', 'need');
+        if (fatigue >= 75) return hint('sleepy', '困了', 'need');
+        if (health <= 35) return hint('unwell', '不太舒服', 'warn');
+        if (mood <= 32) return hint('sad', '有点难过', 'need');
+        if (intimacy <= 11) return hint('miss', '想你了', 'need');
+        if (mood <= 48) return hint('company', '想让你陪', 'need');
+        var hr = new Date(now).getHours();
+        if (hr >= 23 || hr < 7) return hint('sleep', '睡着了', 'calm');
+        if (mood >= 70 && health >= 60) return hint('happy', '心情很好', 'calm');
+        if (nutrition >= 58) return hint('full', '吃饱了', 'calm');
+        if (health >= 70) return hint('good', '今天很乖', 'calm');
+        return hint('idle', '在发呆', 'calm');
+    }
     // 角色私聊的系统提示词：只有已经点过首次确认、正式开始一起养崽的角色才会带上这段
     function chatPromptBlock(character) {
         if (!character || !character.id) return '';
@@ -1831,7 +1878,7 @@
         respondCry: respondCry, respondAsk: respondAsk, choose: choose,
         farewell: farewell, stay: stay, writeLetter: writeLetter, lettersOf: lettersOf, markLetterRead: markLetterRead,
         rename: rename, setFloat: setFloat, setFloatPos: setFloatPos, setChatSpeak: setChatSpeak, setChatSpeakLimit: setChatSpeakLimit, treasures: treasures, portrait: portrait,
-        currentBubble: currentBubble, rebuildChunks: rebuildChunks, judgeEnding: judgeEnding, chatPromptBlock: chatPromptBlock,
+        currentBubble: currentBubble, rebuildChunks: rebuildChunks, judgeEnding: judgeEnding, chatPromptBlock: chatPromptBlock, chatHint: chatHintForPet,
         // 测试/调试用
         _debug: {
             setBornAt: function (pet, ts) { pet.bornAt = ts; pet.stagePolicy = 2; },

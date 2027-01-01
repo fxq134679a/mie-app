@@ -7,13 +7,13 @@
      ② OctoNative.islandStart 桥（MIE-APP 壳，契约见 native/island/IslandBridge.swift）→ 真灵动岛
      ③ 都没有 → 刘海假岛：纯黑胶囊对称加宽盖住真灵动岛/刘海，
         蟹和状态文字住在左右延伸区（可设置左右、文字开关）；桌面浏览器同为模拟预览
-   配置存 localStorage.aIsland2；开关入口：美化 App「灵动岛」/ A 模式聊天设置
+   每个角色独立配置，存 localStorage.aIslandChar1；开关入口：该角色的聊天设置「灵动岛」
    ============================================================ */
 (function () {
     'use strict';
 
-    /* v2 键：旧 aIsland 存的是常开状态，换键让灵动岛默认回到关闭 */
-    const KEY = 'aIsland2';
+    /* 每个角色独立一份灵动岛配置（按角色 id 存）：开关、小螃蟹位置/微调、状态文字、岛长短、大小、上传动画 */
+    const KEY = 'aIslandChar1';
     const CYCLE_MS = 10000;
 
     /* 刘海假岛几何：真灵动岛（iPhone 14 Pro/Pro Max）宽约 126pt，居中；
@@ -40,7 +40,7 @@
     /* 真灵动岛可用 = 任一桥存在 */
     const NATIVE_AVAILABLE = CAP_PLUGIN || OCTO_ISLAND;
     /* IPA 里也统一走网页刘海胶囊：原生 Live Activity 受系统实时活动权限/机型影响，
-       经常出现“开关打开了但屏幕上完全没反应”，而且原生岛不认美化 App 里的
+       经常出现“开关打开了但屏幕上完全没反应”，而且原生岛不认角色设置里的
        蟹位置 / 状态文字 / 长短 / 大小设置。网页胶囊在浏览器和 IPA 里表现完全一致。 */
     const USE_NATIVE_ISLAND = false;
     const REAL_ISLAND = USE_NATIVE_ISLAND && NATIVE_AVAILABLE;
@@ -48,25 +48,96 @@
     /* 真机 Live Activity 的键是状态表里的短名（fish/care/...），主题色跟岛上样机一致 */
     const NATIVE_KEY = { 'il:fish': 'fish', 'il:care': 'care', 'il:letter': 'letter', 'il:window': 'window', 'il:travel': 'travel', 'il:food': 'food' };
     const NATIVE_ACCENT = { fish: 0x7FD1E8, care: 0xFF6B7A, letter: 0xFF97A2, window: 0xFFE066, travel: 0x9BD77A, food: 0x5C9CE6 };
-    let C = { on: false, idx: 0 };
-    try { Object.assign(C, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* ignore */ }
-    if (!C.state || typeof C.state !== 'object') C.state = {};
-    /* 刘海假岛配置：动画位置 / 状态文字开关与位置 / 岛的长短（中段宽 -60~300px，负值收窄） / 动画大小（16~64px） / 自定义动画图片（静态图或 GIF 的 dataURL） */
-    if (!C.fake || typeof C.fake !== 'object') C.fake = { crabSide: 'left', textOn: true, textSide: 'right' };
-    if (C.fake.crabSide !== 'right') C.fake.crabSide = 'left';
-    if (C.fake.textSide !== 'right') C.fake.textSide = 'left';
-    if (!Number.isFinite(+C.fake.gapW)) C.fake.gapW = 126;
-    C.fake.gapW = Math.min(300, Math.max(-60, Math.round(+C.fake.gapW)));
-    if (!Number.isFinite(+C.fake.crabSize)) C.fake.crabSize = 38;
-    C.fake.crabSize = Math.min(64, Math.max(16, Math.round(+C.fake.crabSize)));
-    if (typeof C.fake.sprite !== 'string' || !/^data:image\//.test(C.fake.sprite)) C.fake.sprite = '';
+
+    function defaultRec() {
+        return {
+            on: false,
+            idx: 0,
+            fake: { crabSide: 'left', crabX: 0, crabY: 0, textOn: true, textSide: 'right', gapW: 126, crabSize: 38, sprite: '' }
+        };
+    }
+    function normalizeRec(r) {
+        if (!r || typeof r !== 'object') r = defaultRec();
+        r.on = !!r.on;
+        if (!Number.isFinite(+r.idx)) r.idx = 0;
+        r.idx = Math.round(+r.idx);
+        if (!r.fake || typeof r.fake !== 'object') r.fake = defaultRec().fake;
+        const f = r.fake;
+        if (f.crabSide !== 'right') f.crabSide = 'left';
+        if (f.textSide !== 'right') f.textSide = 'left';
+        if (!Number.isFinite(+f.gapW)) f.gapW = 126;
+        f.gapW = Math.min(300, Math.max(-60, Math.round(+f.gapW)));
+        if (!Number.isFinite(+f.crabSize)) f.crabSize = 38;
+        f.crabSize = Math.min(64, Math.max(16, Math.round(+f.crabSize)));
+        if (!Number.isFinite(+f.crabX)) f.crabX = 0;
+        f.crabX = Math.min(36, Math.max(-36, Math.round(+f.crabX)));
+        if (!Number.isFinite(+f.crabY)) f.crabY = 0;
+        f.crabY = Math.min(18, Math.max(-18, Math.round(+f.crabY)));
+        if (typeof f.sprite !== 'string' || !/^data:image\//.test(f.sprite)) f.sprite = '';
+        return r;
+    }
+    let STORE = { byChar: {} };
+    try {
+        const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+        if (raw && raw.byChar && typeof raw.byChar === 'object') STORE.byChar = raw.byChar;
+        Object.keys(STORE.byChar).forEach((id) => { STORE.byChar[id] = normalizeRec(STORE.byChar[id]); });
+    } catch (e) { /* ignore */ }
+    let activeId = '';                 // 当前屏幕对应的角色（只在私聊页/该角色设置页有值）
+    let C = defaultRec();               // 当前生效角色的配置；没角色时用临时默认值
+    function saveStore() { try { localStorage.setItem(KEY, JSON.stringify(STORE)); } catch (e) { /* ignore */ } }
+    function save() {
+        if (!activeId) return;
+        STORE.byChar[activeId] = C;
+        saveStore();
+    }
+    function readRec(id) {
+        if (id && STORE.byChar[id]) {
+            STORE.byChar[id] = normalizeRec(STORE.byChar[id]);
+            return STORE.byChar[id];
+        }
+        return defaultRec();
+    }
+    function ensureRec(id) {
+        if (!id) return null;
+        if (!STORE.byChar[id]) STORE.byChar[id] = defaultRec();
+        return normalizeRec(STORE.byChar[id]);
+    }
+    /* 当前正在看的角色（当前聊天对象；群聊/无聊天返回空） */
+    function contextCharId() {
+        try {
+            if (typeof currentChatType !== 'undefined' && currentChatType && currentChatType !== 'private') return '';
+            return (typeof currentChatId !== 'undefined' && currentChatId) ? String(currentChatId) : '';
+        } catch (e) { return ''; }
+    }
+    /* 灵动岛只在「这个角色的私聊页」或「这个角色自己的设置页」显示 */
+    function viewCharId() {
+        try {
+            if (typeof currentChatType !== 'undefined' && currentChatType && currentChatType !== 'private') return '';
+            const id = (typeof currentChatId !== 'undefined' && currentChatId) ? String(currentChatId) : '';
+            if (!id) return '';
+            if (document.body.classList.contains('c-mode')) {
+                const cApp = document.getElementById('c-app');
+                const borrowing = !!(cApp && cApp.classList.contains('borrow'));
+                if (!borrowing) {
+                    const cm = window.CMode;
+                    const viewing = !!(cm && typeof cm.isViewingChat === 'function' && cm.isViewingChat(id));
+                    if (!viewing || document.querySelector('#c-page.on')) return '';
+                    return id;
+                }
+                /* 借用 B 的页面（比如角色设置）时按下面 B 的页面判断 */
+            }
+            const active = document.querySelector('.screen.active');
+            if (!active) return '';
+            if (active.id !== 'chat-room-screen' && active.id !== 'chat-settings-screen') return '';
+            return id;
+        } catch (e) { return ''; }
+    }
     let root = null, cycleTimer = null;
     /* 真机：真灵动岛是否真的挂上了。true = 顶部只留 126×45 的小块（真岛在黑盖里）；
        false = 实时活动没起来，退回网页胶囊，保证看得见也点得开 */
     let nativeMode = REAL_ISLAND;
     let lastNativeErr = '';
 
-    function save() { try { localStorage.setItem(KEY, JSON.stringify(C)); } catch (e) { /* ignore */ } }
     function cur() {
         if (!CRABS.length) return null;
         return CRABS[((C.idx % CRABS.length) + CRABS.length) % CRABS.length];
@@ -118,11 +189,64 @@
     }
 
     /* ---------- 刘海假岛：延伸区宽度自适应（避开系统时钟/电量） ---------- */
-    /* 角色当前状态：读聊天页顶部的状态文字（AI 更新状态时这里会同步变化） */
-    function currentStatusText() {
-        const el = document.getElementById('chat-room-status-text');
-        const t = el && el.textContent ? el.textContent.replace(/\s+/g, ' ').trim() : '';
-        return t || '在线';
+    /* 这个角色自己的当前状态（AI 更新状态后存在 chat.status / 历史标记里；没状态显示在线） */
+    function statusFor(id) {
+        try {
+            const list = (typeof db !== 'undefined' && db && db.characters) ? db.characters : [];
+            const chat = list.find((c) => c && String(c.id) === String(id));
+            if (!chat) return '在线';
+            let s = String(chat.status || '').trim();
+            if (!s && typeof findLastChatStatusUpdate === 'function') {
+                try { s = String(findLastChatStatusUpdate(chat) || '').trim(); } catch (e) { /* ignore */ }
+            }
+            if (!s) s = (chat.altOf && chat.altSide === 'theirs') ? '' : '在线';
+            return s || '在线';
+        } catch (e) { return '在线'; }
+    }
+    /* 这个角色是不是正在生成回复（只在它自己的聊天触发时显示“对方正在输入中...”） */
+    function isTypingForActive() {
+        if (!activeId) return false;
+        const key = 'private:' + activeId;
+        try {
+            if (window.__mieGeneratingTarget) return window.__mieGeneratingTarget === key;
+            if (typeof isGenerating !== 'undefined' && isGenerating) {
+                return (typeof currentChatId !== 'undefined' && String(currentChatId) === activeId)
+                    && (typeof currentChatType === 'undefined' || currentChatType === 'private');
+            }
+            if (typeof currentChatId !== 'undefined' && String(currentChatId) === activeId
+                && (typeof currentChatType === 'undefined' || currentChatType === 'private')) {
+                const ti = document.getElementById('typing-indicator');
+                if (ti && ti.style.display && ti.style.display !== 'none') return true;
+                const at = document.getElementById('a-typing');
+                if (at && at.classList.contains('on')) return true;
+                const cn = document.getElementById('c-name');
+                if (cn && cn.classList.contains('c-title-typing')) return true;
+            }
+        } catch (e) { /* ignore */ }
+        return false;
+    }
+    function updateIslandText(force) {
+        if (!root) return;
+        const typing = isTypingForActive();
+        const text = typing ? '对方正在输入中' : statusFor(activeId);
+        const key = typing ? '__typing__' : text;
+        let changed = false;
+        root.querySelectorAll('.ai-txt').forEach((node) => {
+            if (!force && node.dataset.txt === key) return;
+            node.dataset.txt = key;
+            node.dataset.typing = typing ? '1' : '0';
+            node.classList.toggle('ai-typing', typing);
+            const inner = node.querySelector('.ai-txt-in');
+            if (inner) {
+                if (typing) {
+                    inner.innerHTML = '<span class="ai-tp">对方正在输入中</span><span class="ai-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>';
+                } else {
+                    inner.textContent = text;
+                }
+            }
+            changed = true;
+        });
+        if (changed) fitExt();
     }
     let statusObs = null, statusObsEl = null;
     function watchStatus() {
@@ -131,19 +255,7 @@
         if (statusObs && statusObsEl === el && statusObsEl.isConnected) return;
         if (statusObs) statusObs.disconnect();
         statusObsEl = el;
-        statusObs = new MutationObserver(() => {
-            if (!root) return;
-            const t = currentStatusText();
-            let changed = false;
-            root.querySelectorAll('.ai-txt').forEach((node) => {
-                if (node.dataset.txt === t) return;
-                node.dataset.txt = t;
-                const inner = node.querySelector('.ai-txt-in');
-                if (inner) inner.textContent = t;
-                changed = true;
-            });
-            if (changed) fitExt();
-        });
+        statusObs = new MutationObserver(() => { updateIslandText(false); });
         statusObs.observe(el, { childList: true, characterData: true, subtree: true });
     }
 
@@ -154,11 +266,14 @@
         const crabPx = C.fake.crabSize || 38;
         root.style.setProperty('--ai-gap', gap + 'px');
         root.style.setProperty('--ai-crab-size', crabPx + 'px');
+        root.style.setProperty('--ai-crab-x', (C.fake.crabX || 0) + 'px');
+        root.style.setProperty('--ai-crab-y', (C.fake.crabY || 0) + 'px');
 
         /* 状态文字可视宽度上限 = 岛的长短，超出部分只在该侧滚动，绝不撑长岛 */
         const textCap = Math.max(0, Math.min(gap, 220));
         const txt = root.querySelector('.ai-txt');
         if (txt) txt.style.display = '';
+        const typing = !!(txt && txt.dataset.typing === '1');
         const inner = txt ? txt.querySelector('.ai-txt-in') : null;
         const natural = inner ? inner.scrollWidth : 0;
         const tw = (C.fake.textOn && natural) ? Math.min(natural, textCap) : 0;
@@ -189,7 +304,7 @@
             const viewW = Math.min(tw, avail);
             txt.style.maxWidth = viewW + 'px';
             txt.style.display = viewW > 0 ? '' : 'none';
-            if (natural > viewW + 1) {
+            if (!typing && natural > viewW + 1) {
                 txt.classList.add('ai-marquee');
                 txt.style.setProperty('--ai-txt-shift', (natural - viewW) + 'px');
                 txt.style.setProperty('--ai-txt-dur', Math.max(6, Math.min(20, Math.round((natural - viewW) / 16))) + 's');
@@ -241,7 +356,7 @@
             if (root.classList.contains('ai-open') && !root.contains(e.target)) close();
         });
         window.addEventListener('resize', () => fitExt());
-        if (!REAL_ISLAND && C.on) startCycle();
+        if (!REAL_ISLAND) startCycle();
         render();
         apply();
     }
@@ -261,11 +376,8 @@
     function txtEl() {
         const s = document.createElement('span');
         s.className = 'ai-txt';
-        const t = currentStatusText();
-        s.dataset.txt = t;
         const inner = document.createElement('span');
         inner.className = 'ai-txt-in';
-        inner.textContent = t;
         s.appendChild(inner);
         return s;
     }
@@ -287,6 +399,7 @@
                     (C.fake.textSide === 'left' ? zl : zr).appendChild(txtEl());
                 }
             }
+            updateIslandText(true);
             fitExt();
         }
         root.querySelector('.ai-big').innerHTML = imgTag(it.f);
@@ -303,13 +416,16 @@
     }
     function apply() {
         if (!root) return;
-        root.classList.toggle('ai-off', !C.on);
+        const show = !!(activeId && C.on);
+        root.classList.toggle('ai-off', !show);
+        if (!show) close();
     }
     function startCycle() {
         if (cycleTimer) return;
         cycleTimer = setInterval(() => {
-            // 岛被拆掉或关掉了，就把轮换小蟹的循环一起关掉，别空转
-            if (!root || !root.isConnected || !C.on) { clearInterval(cycleTimer); cycleTimer = null; return; }
+            if (!root || !root.isConnected) return;
+            /* 角色没开岛 / 不在这个角色自己的页面：不轮换 */
+            if (!activeId || !C.on || root.classList.contains('ai-off')) return;
             if (document.hidden) return;
             if (root.classList.contains('ai-open')) return;
             /* 上传了自定义动画时，岛上固定播它，不再轮换小蟹 */
@@ -330,26 +446,30 @@
 
     function open() {
         if (!root) build();
-        if (!root || !C.on) return;
+        if (!root || !activeId || !C.on) return;
         render();
         root.classList.add('ai-open');
     }
     function close() { if (root) root.classList.remove('ai-open'); }
 
     function toggle() {
-        setOn(!C.on);
+        setOn(!C.on, contextCharId());
     }
 
-    function setOn(v) {
+    function setOn(v, charId) {
         v = !!v;
-        if (v === C.on && root) { apply(); return; }
+        const id = charId || contextCharId();
+        if (!id) return;
+        const rec = ensureRec(id);
+        const changed = rec.on !== v;
+        rec.on = v;
+        STORE.byChar[id] = rec;
+        saveStore();
 
-        C.on = v;
-        save();
         if (REAL_ISLAND) {
-            if (C.on) {
+            if (activeId !== id) syncView();
+            if (v) {
                 build();
-                /* 真实时活动成功：顶部留 126×45 的小块（点它开挑蟹卡）；失败：退回网页胶囊 */
                 nativeStart().then((ok) => {
                     nativeMode = !!ok;
                     if (ok) {
@@ -366,44 +486,77 @@
                 nativeStop();
                 close();
                 apply();
-                if (typeof showToast === 'function') showToast('灵动岛已收起');
+                if (changed && typeof showToast === 'function') showToast('灵动岛已收起');
             }
+            syncView();
+            syncCfgUI();
             return;
         }
-        /* 没有真灵动岛桥：刘海假岛（盖在真灵动岛/刘海上的网页胶囊，以假乱真） */
-        if (C.on) { build(); apply(); startCycle(); }
-        else { if (cycleTimer) { clearInterval(cycleTimer); cycleTimer = null; } close(); apply(); }
-        if (typeof showToast === 'function') {
-            showToast(C.on ? ((IN_SHELL || IS_IOS) ? '刘海假岛已开启，盖在你的灵动岛上' : '灵动岛已开启（桌面模拟）')
-                           : '灵动岛已关闭');
+
+        if (activeId === id) {
+            C = rec;
+            if (v) {
+                if (!root) build();
+                render();
+                startCycle();
+            } else {
+                close();
+            }
         }
+        syncView();
+        if (root) apply();
+        syncCfgUI();
+
     }
 
-    /* ---------- 刘海假岛设置（蟹位置 / 状态文字开关与位置 / 岛长短 / 螃蟹大小） ---------- */
-    function getCfg() {
-        return { crabSide: C.fake.crabSide, textOn: !!C.fake.textOn, textSide: C.fake.textSide, gapW: C.fake.gapW, crabSize: C.fake.crabSize, sprite: C.fake.sprite || '' };
+    /* ---------- 刘海假岛设置（蟹位置 / 上下左右微调 / 状态文字开关与位置 / 岛长短 / 螃蟹大小 / 上传动画） ---------- */
+    function getCfg(charId) {
+        const rec = readRec(charId || contextCharId() || activeId);
+        const f = rec.fake;
+        return { crabSide: f.crabSide, crabX: f.crabX, crabY: f.crabY, textOn: !!f.textOn, textSide: f.textSide, gapW: f.gapW, crabSize: f.crabSize, sprite: f.sprite || '' };
     }
-    function setCfg(patch) {
+    function setCfg(patch, charId) {
         patch = patch || {};
-        if (patch.crabSide === 'left' || patch.crabSide === 'right') C.fake.crabSide = patch.crabSide;
-        if (typeof patch.textOn === 'boolean') C.fake.textOn = patch.textOn;
-        if (patch.textSide === 'left' || patch.textSide === 'right') C.fake.textSide = patch.textSide;
+        const id = charId || contextCharId() || activeId;
+        if (!id) return;
+        const rec = ensureRec(id);
+        const f = rec.fake;
+        if (patch.crabSide === 'left' || patch.crabSide === 'right') f.crabSide = patch.crabSide;
+        if (patch.crabX !== undefined) {
+            const n = Math.round(+patch.crabX);
+            if (Number.isFinite(n)) f.crabX = Math.min(36, Math.max(-36, n));
+        }
+        if (patch.crabY !== undefined) {
+            const n = Math.round(+patch.crabY);
+            if (Number.isFinite(n)) f.crabY = Math.min(18, Math.max(-18, n));
+        }
+        if (typeof patch.textOn === 'boolean') f.textOn = patch.textOn;
+        if (patch.textSide === 'left' || patch.textSide === 'right') f.textSide = patch.textSide;
         if (patch.gapW !== undefined) {
             const n = Math.round(+patch.gapW);
-            if (Number.isFinite(n)) C.fake.gapW = Math.min(300, Math.max(-60, n));
+            if (Number.isFinite(n)) f.gapW = Math.min(300, Math.max(-60, n));
         }
         if (patch.crabSize !== undefined) {
             const n = Math.round(+patch.crabSize);
-            if (Number.isFinite(n)) C.fake.crabSize = Math.min(64, Math.max(16, n));
+            if (Number.isFinite(n)) f.crabSize = Math.min(64, Math.max(16, n));
         }
         if (patch.sprite !== undefined) {
-            C.fake.sprite = (typeof patch.sprite === 'string' && /^data:image\//.test(patch.sprite)) ? patch.sprite : '';
+            f.sprite = (typeof patch.sprite === 'string' && /^data:image\//.test(patch.sprite)) ? patch.sprite : '';
         }
-        save(); render(); syncCfgUI();
+        STORE.byChar[id] = rec;
+        saveStore();
+        if (activeId === id) {
+            C = rec;
+            if (root) render();
+        }
+        if (viewCharId() === id && activeId !== id) syncView();
+        syncCfgUI();
     }
     /* 读取用户选择的图片 / GIF（≤1.5MB），转 dataURL 存进配置后立即上岛播放 */
-    function setSpriteFile(file) {
+    function setSpriteFile(file, charId) {
         if (!file) return;
+        const id = charId || contextCharId() || activeId;
+        if (!id) return;
         if (!/^image\//.test(file.type)) {
             if (typeof showToast === 'function') showToast('请选择图片或 GIF');
             return;
@@ -414,18 +567,21 @@
         }
         const reader = new FileReader();
         reader.onload = () => {
-            setCfg({ sprite: String(reader.result || '') });
+            setCfg({ sprite: String(reader.result || '') }, id);
             if (typeof showToast === 'function') showToast('动画已应用到灵动岛');
         };
         reader.onerror = () => { if (typeof showToast === 'function') showToast('读取图片失败'); };
         reader.readAsDataURL(file);
     }
     function syncCfgUI() {
-        const cfg = getCfg();
-        /* 面板显隐：有原生真岛时隐藏聊天设置里的刘海假岛设置；美化页面板始终渲染，由 AIslandUI 管显隐 */
+        const rec = readRec(contextCharId() || activeId);
+        const cfg = rec.fake;
+        const on = !!rec.on;
+        /* 面板显隐：有原生真岛时隐藏聊天设置里的刘海假岛设置 */
         document.querySelectorAll('#chat-settings-screen .island-settings-group .island-cfg').forEach((el) => {
             el.style.display = REAL_ISLAND ? 'none' : '';
         });
+        document.querySelectorAll('#setting-island-enabled').forEach((cb) => { cb.checked = on; });
         document.querySelectorAll('.island-cfg-seg').forEach((seg) => {
             const val = seg.dataset.kind === 'crab' ? cfg.crabSide : cfg.textSide;
             seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.side === val));
@@ -439,6 +595,14 @@
             if (+r.value !== cfg.crabSize) r.value = cfg.crabSize;
         });
         document.querySelectorAll('.island-cfg-crab-val').forEach((el) => { el.textContent = cfg.crabSize; });
+        document.querySelectorAll('.island-cfg-crabx').forEach((r) => {
+            if (+r.value !== cfg.crabX) r.value = cfg.crabX;
+        });
+        document.querySelectorAll('.island-cfg-crabx-val').forEach((el) => { el.textContent = cfg.crabX; });
+        document.querySelectorAll('.island-cfg-craby').forEach((r) => {
+            if (+r.value !== cfg.crabY) r.value = cfg.crabY;
+        });
+        document.querySelectorAll('.island-cfg-craby-val').forEach((el) => { el.textContent = cfg.crabY; });
         /* 动画大小（聊天设置里的滑块） */
         document.querySelectorAll('.island-cfg-size').forEach((r) => {
             if (+r.value !== cfg.crabSize) r.value = cfg.crabSize;
@@ -451,42 +615,53 @@
         });
     }
 
-    function isOn() { return !!C.on; }
+    function syncView(force) {
+        const id = viewCharId();
+        if (id !== activeId || force) {
+            activeId = id;
+            C = activeId ? readRec(activeId) : defaultRec();
+            if (root) {
+                close();
+                render();
+            }
+        }
+        const show = !!(activeId && C.on);
+        if (show && !root) build();
+        if (root) {
+            root.classList.toggle('ai-off', !show);
+            if (!show) close();
+            updateIslandText(false);
+            if (show) fitExt();
+        }
+        watchStatus();
+    }
 
-    window.AIsland = { boot: build, toggle, setOn, isOn, open, close, refresh: render, nativeStart, nativeStop, realIsland: REAL_ISLAND, getCfg, setCfg, setSpriteFile, syncCfgUI };
+    function isOn(charId) {
+        return !!readRec(charId || contextCharId() || activeId).on;
+    }
+
+    window.AIsland = { boot: build, toggle, setOn, isOn, open, close, refresh: render, nativeStart, nativeStop, realIsland: REAL_ISLAND, getCfg, setCfg, setSpriteFile, syncCfgUI, syncView };
 
     /* ---------- 开机 ---------- */
-    const bootSync = () => { try { syncCfgUI(); } catch (e) { /* ignore */ } };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootSync);
-    else bootSync();
+    const bootAll = () => {
+        try { syncCfgUI(); } catch (e) { /* ignore */ }
+        try { build(); } catch (e) { /* ignore */ }
+        try { syncView(true); } catch (e) { /* ignore */ }
+        try {
+            const so = new MutationObserver(() => syncView());
+            ['chat-room-screen', 'chat-settings-screen'].forEach((sid) => {
+                const el = document.getElementById(sid);
+                if (el) so.observe(el, { attributes: true, attributeFilter: ['class'] });
+            });
+        } catch (e) { /* ignore */ }
+        /* 兜底轮询：聊天对象切换 / 正在输入状态 / 角色状态变化都能跟着刷新 */
+        setInterval(() => {
+            try { if (!document.hidden) syncView(); } catch (e) { /* ignore */ }
+        }, 150);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootAll);
+    else bootAll();
     /* 旧版 IPA 可能留下未结束的原生实时活动：统一改网页胶囊后顺手收掉 */
     if (NATIVE_AVAILABLE) { try { nativeStop(); } catch (e) { /* ignore */ } }
-    if (REAL_ISLAND) {
-        /* 真机开机：开关是开着的就把上次的蟹重新放回灵动岛 */
-        const bootNative = () => {
-            if (!C.on) return;
-            build();                          /* 先建 126×45 的入口块 */
-            nativeStart().then((ok) => {
-                nativeMode = !!ok;
-                if (ok) { if (root) root.classList.add('ai-native'); render(); }
-                else applyFallback();
-            });
-        };
-        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootNative);
-        else bootNative();
-        /* 常驻保障：切后台时刷新 Live Activity（系统有时会收回灵动岛；开着就补挂，用户关了绝不强开） */
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden && C.on) {
-                nativeStart().then((ok) => {
-                    nativeMode = !!ok;
-                    if (!ok) applyFallback();
-                });
-            }
-        });
-    } else {
-        /* 没真灵动岛：刘海假岛 / 桌面模拟，开机时开关是开着就直接挂上 */
-        if (C.on && document.body) build();
-        else if (C.on) document.addEventListener('DOMContentLoaded', build);
-    }
 })();
 

@@ -91,6 +91,22 @@
 
     /* ---------- 状态 ---------- */
     let currentDiaryCharId = null; // null = 默认取排列第一的角色
+    let daCarousel = null;         // 当前居中翻阅书架的交互状态
+    let daCarouselLastCharId = null;
+    let daCarouselLastYm = null;
+
+    /* 日记美化设置：db.diaryBeautify.shelfLayout = 'timeline' | 'carousel' */
+    function diaryBeautifySettings() {
+        if (!db.diaryBeautify || typeof db.diaryBeautify !== 'object') db.diaryBeautify = {};
+        if (db.diaryBeautify.shelfLayout !== 'carousel') db.diaryBeautify.shelfLayout = 'timeline';
+        return db.diaryBeautify;
+    }
+    function normalizeShelfLayout(layout) {
+        return layout === 'carousel' ? 'carousel' : 'timeline';
+    }
+    function getShelfLayout() {
+        return diaryBeautifySettings().shelfLayout;
+    }
 
     function sortedChars() {
         return (db.characters || []).slice().sort((a, b) => {
@@ -108,18 +124,21 @@
     }
 
     /* ---------- 右上角胶囊按钮：当前角色头像 + 名字 ---------- */
-    function updateCharBtn(char) {
-        const btn = document.getElementById('diary-char-btn');
-        if (!btn) return;
-        if (!char) {
-            btn.innerHTML = '<span class="dcb-name">选择角色</span>';
-            return;
-        }
+    function charBtnHTML(char) {
+        if (!char) return '<span class="dcb-name">选择角色</span>';
         const avatar = char.avatar
             ? `<img class="dcb-avatar" src="${esc(char.avatar)}" alt="">`
             : `<span class="dcb-avatar dcb-avatar-empty">${esc(charDisplayName(char).slice(0, 1))}</span>`;
-        btn.innerHTML = `${avatar}<span class="dcb-name">${esc(charDisplayName(char))}</span>` +
+        return `${avatar}<span class="dcb-name">${esc(charDisplayName(char))}</span>` +
             '<svg class="dcb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+    }
+    function updateCharBtn(char) {
+        const btn = document.getElementById('diary-char-btn');
+        if (btn) btn.innerHTML = charBtnHTML(char);
+    }
+    function updateDbsCharBtn(char) {
+        const btn = document.getElementById('dbs-char-btn');
+        if (btn) btn.innerHTML = charBtnHTML(char);
     }
 
     /* ---------- 书架渲染（复用 journal.js 的 od_* 全局） ---------- */
@@ -129,10 +148,6 @@
 
         if (!journals.length) {
             page.innerHTML = `
-                <div class="od-head">
-                    <h1 class="od-title">Our Diaries</h1>
-                    <p class="od-sub">把日子，一本一本留下来</p>
-                </div>
                 <div class="od-empty-hint">还没有日记哦~</div>`;
             return page;
         }
@@ -153,11 +168,7 @@
         const years = {};
         ymKeys.forEach(ym => { const y = ym.split('-')[0]; (years[y] = years[y] || []).push(ym); });
 
-        let html = `
-            <div class="od-head">
-                <h1 class="od-title">Our Diaries</h1>
-                <p class="od-sub">把日子，一本一本留下来</p>
-            </div>`;
+        let html = '';
 
         Object.keys(years).sort((a, b) => b - a).forEach(y => {
             html += `
@@ -172,11 +183,10 @@
                 const pIdx = (typeof odCoverIdx === 'function') ? odCoverIdx(char, ym) : 0;
                 html += `
                 <div class="od-month-row">
-                    <div class="od-month-label">${OD_MONTH_EN[m - 1]}</div>
+                    <div class="od-month-label">${OD_MONTH_CN[m - 1]}</div>
                     <div class="od-book-col">${odBookHTML(ym, pIdx)}</div>
                     <div class="od-info">
                         <div class="od-info-count">${items.length} 篇日记</div>
-                        <div class="od-info-read">读到 · ${ld.getMonth() + 1} 月 ${ld.getDate()} 日</div>
                     </div>
                 </div>`;
             });
@@ -185,6 +195,225 @@
 
         page.innerHTML = html;
         return page;
+    }
+
+    /* ---------- 居中翻阅排列：大书本横向滑动 ---------- */
+    function odCarouselMetaHTML(ym, items) {
+        const parts = ym.split('-');
+        const y = parts[0], m = parseInt(parts[1], 10);
+        const monthCn = (typeof OD_MONTH_CN !== 'undefined' && OD_MONTH_CN[m - 1]) || '';
+        const latest = items.reduce((acc, j) => j.createdAt > acc ? j.createdAt : acc, 0);
+        const ld = new Date(latest);
+        return `
+            <div class="od-carousel-month">${monthCn} · ${y}</div>
+            <div class="od-carousel-sub">${items.length} 篇日记</div>`;
+    }
+
+    function buildCarouselBookshelf(char, journals) {
+        const page = document.createElement('div');
+        page.className = 'od-page od-carousel-page';
+
+        const byMonth = {};
+        journals.forEach(j => {
+            const d = new Date(j.createdAt);
+            if (isNaN(d.getTime())) return;
+            const ym = `${d.getFullYear()}-${d.getMonth() + 1}`;
+            (byMonth[ym] = byMonth[ym] || []).push(j);
+        });
+
+        const ymKeys = Object.keys(byMonth).sort((a, b) => {
+            const [ay, am] = a.split('-').map(Number), [by2, bm] = b.split('-').map(Number);
+            return (by2 - ay) || (bm - am);
+        });
+        page._da = { byMonth, ymKeys };
+
+        if (!ymKeys.length) {
+            page.innerHTML = `
+                <div class="od-empty-hint">还没有日记哦~</div>`;
+            return page;
+        }
+
+        const itemsHtml = ymKeys.map(ym => {
+            const pIdx = (typeof odCoverIdx === 'function') ? odCoverIdx(char, ym) : 0;
+            return `<div class="od-carousel-item" data-ym="${ym}">${odBookHTML(ym, pIdx)}</div>`;
+        }).join('');
+
+        page.innerHTML = `
+            <div class="od-carousel-wrap">
+                <div class="od-carousel" role="group" aria-label="日记本">${itemsHtml}</div>
+                <div class="od-carousel-meta" aria-live="polite"></div>
+                <div class="od-carousel-dots" aria-hidden="true"></div>
+            </div>`;
+        return page;
+    }
+
+    function initCarousel(page, char) {
+        const data = page._da;
+        const carousel = page.querySelector('.od-carousel');
+        if (!data || !carousel || !data.ymKeys.length) { daCarousel = null; return; }
+        const items = Array.from(carousel.querySelectorAll('.od-carousel-item'));
+        const metaEl = page.querySelector('.od-carousel-meta');
+        const dotsEl = page.querySelector('.od-carousel-dots');
+        const ymKeys = data.ymKeys;
+        const byMonth = data.byMonth;
+
+        let initYm = (daCarouselLastCharId === char.id) ? daCarouselLastYm : null;
+        let initIdx = ymKeys.indexOf(initYm);
+        let activeIndex = initIdx >= 0 ? initIdx : 0;
+
+        if (dotsEl) {
+            dotsEl.innerHTML = ymKeys.length > 1
+                ? ymKeys.map((ym, i) => `<span class="od-carousel-dot${i === activeIndex ? ' on' : ''}"></span>`).join('')
+                : '';
+        }
+        const dots = dotsEl ? Array.from(dotsEl.querySelectorAll('.od-carousel-dot')) : [];
+
+        function renderMeta(idx) {
+            const ym = ymKeys[idx];
+            if (metaEl) metaEl.innerHTML = odCarouselMetaHTML(ym, byMonth[ym] || []);
+            dots.forEach((d, i) => d.classList.toggle('on', i === idx));
+        }
+
+        function setActive(idx) {
+            idx = Math.max(0, Math.min(items.length - 1, idx));
+            activeIndex = idx;
+            items.forEach((it, i) => {
+                const on = i === idx;
+                it.classList.toggle('is-active', on);
+                if (on) it.setAttribute('aria-current', 'true'); else it.removeAttribute('aria-current');
+            });
+            renderMeta(idx);
+            daCarouselLastCharId = char.id;
+            daCarouselLastYm = ymKeys[idx];
+        }
+
+        function centerOf(el) { return el.offsetLeft + el.offsetWidth / 2; }
+        function stepWidth() {
+            if (items.length > 1) return Math.abs(items[1].offsetLeft - items[0].offsetLeft) || items[0].offsetWidth;
+            return items[0] ? items[0].offsetWidth : 196;
+        }
+        function leftForIndex(idx) {
+            const el = items[idx];
+            if (!el || !carousel.clientWidth) return 0;
+            const cr = carousel.getBoundingClientRect();
+            const er = el.getBoundingClientRect();
+            const contentCenter = carousel.scrollLeft + (er.left - cr.left) + er.width / 2;
+            return Math.max(0, contentCenter - carousel.clientWidth / 2);
+        }
+        function nearestIndex() {
+            if (!carousel.clientWidth) return activeIndex;
+            const mid = carousel.scrollLeft + carousel.clientWidth / 2;
+            let best = 0, bestD = Infinity;
+            items.forEach((it, i) => {
+                const d = Math.abs(centerOf(it) - mid);
+                if (d < bestD) { bestD = d; best = i; }
+            });
+            return best;
+        }
+
+        function moveToIndex(idx, smooth) {
+            idx = Math.max(0, Math.min(items.length - 1, idx));
+            if (!carousel.clientWidth) { setActive(idx); return; }
+            setActive(idx);
+            const left = leftForIndex(idx);
+            if (smooth && typeof carousel.scrollTo === 'function') {
+                carousel.scrollTo({ left, behavior: 'smooth' });
+            } else {
+                carousel.scrollLeft = left;
+            }
+        }
+
+        function recenter() {
+            if (!carousel.isConnected || !carousel.clientWidth) return;
+            carousel.scrollLeft = leftForIndex(activeIndex);
+        }
+
+        // 每次手势最多翻到相邻一个月：拖动跟手，松手吸附到正中
+        let drag = null;
+        let wheelLock = 0;
+        function endDrag() {
+            if (!drag) return;
+            window.removeEventListener('pointermove', onDragMove);
+            window.removeEventListener('pointerup', onDragEnd);
+            window.removeEventListener('pointercancel', onDragCancel);
+            drag = null;
+        }
+        function onDragStart(e) {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            if (drag) endDrag();
+            drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: carousel.scrollLeft, axis: null, moved: false };
+            window.addEventListener('pointermove', onDragMove, { passive: false });
+            window.addEventListener('pointerup', onDragEnd);
+            window.addEventListener('pointercancel', onDragCancel);
+        }
+        function onDragMove(e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+            if (!drag.axis) {
+                if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+                if (Math.abs(dy) > Math.abs(dx)) { endDrag(); return; }
+                drag.axis = 'x';
+            }
+            if (drag.axis !== 'x') return;
+            if (e.cancelable) e.preventDefault();
+            if (Math.abs(dx) > 4) drag.moved = true;
+            const minLeft = leftForIndex(0);
+            const maxLeft = leftForIndex(items.length - 1);
+            let raw = drag.left - dx;
+            if (raw < minLeft) raw = minLeft + (raw - minLeft) * .28;
+            if (raw > maxLeft) raw = maxLeft + (raw - maxLeft) * .28;
+            carousel.scrollLeft = raw;
+        }
+        function onDragCancel(e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            const d = drag;
+            endDrag();
+            if (d.axis === 'x') moveToIndex(activeIndex, true);
+        }
+        function onDragEnd(e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            const d = drag;
+            endDrag();
+            if (d.axis !== 'x') return;
+            const dx = e.clientX - d.x;
+            const step = stepWidth();
+            const movedEnough = d.moved || Math.abs(d.left - leftForIndex(activeIndex)) > step * .18;
+            if (d.moved) {
+                // 吞掉拖动松手后紧跟的 click，避免误开日记
+                const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+                carousel.addEventListener('click', swallow, true);
+                setTimeout(() => carousel.removeEventListener('click', swallow, true), 150);
+            }
+            if (!movedEnough) { moveToIndex(activeIndex, true); return; }
+            if (dx < 0) moveToIndex(activeIndex + 1, true);
+            else if (dx > 0) moveToIndex(activeIndex - 1, true);
+            else moveToIndex(activeIndex, true);
+        }
+        carousel.addEventListener('pointerdown', onDragStart);
+        carousel.addEventListener('wheel', (e) => {
+            if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 12) return;
+            e.preventDefault();
+            const now = Date.now();
+            if (now - wheelLock < 380) return;
+            wheelLock = now;
+            moveToIndex(activeIndex + (e.deltaX > 0 ? 1 : -1), true);
+        }, { passive: false });
+        carousel.addEventListener('dragstart', (e) => e.preventDefault());
+
+        setActive(activeIndex);
+        recenter();
+        requestAnimationFrame(() => { recenter(); requestAnimationFrame(recenter); });
+
+        daCarousel = {
+            carousel,
+            items,
+            ymKeys,
+            get activeIndex() { return activeIndex; },
+            scrollToIndex: (idx, smooth) => moveToIndex(idx, smooth !== false),
+            recenter,
+            syncActive: () => setActive(nearestIndex()),
+            settle: () => { recenter(); setActive(nearestIndex()); }
+        };
     }
 
     /* 点书 → 进该角色该月的日记列表 */
@@ -202,6 +431,292 @@
         if (typeof switchScreen === 'function') switchScreen('memory-journal-screen');
     }
 
+    /* ---------- 月度盖章页：居中翻阅点正中大书后进入的第一页 ---------- */
+    const DMB_STAMP_EMOJIS = ['🐾'];
+    const DMB_WEEK_HEADS = ['一 / Mon', '二 / Tue', '三 / Wed', '四 / Thu', '五 / Fri', '六 / Sat', '日 / Sun'];
+    const DMB_MONTH_CN = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+    const DMB_FALLBACK_PALETTE = { pattern: 'plaid', base: '#5e3416', cover: '#5e3416', spine: '#3d2412', ribbon: '#d2ad6d' };
+    let dmbBound = false;
+
+    // 打开的书外框跟着这个月日记本的封面色 / 纹样走（与书架上的那本一致）
+    function dmbBookPalette(char, ym) {
+        let idx = 0;
+        try {
+            if (typeof odCoverIdx === 'function') idx = odCoverIdx(char, ym);
+            else if (char && char.diaryCovers && char.diaryCovers[ym] != null) idx = parseInt(char.diaryCovers[ym], 10) || 0;
+        } catch (e) { idx = 0; }
+        const list = (typeof OD_PALETTES !== 'undefined' && Array.isArray(OD_PALETTES) && OD_PALETTES.length) ? OD_PALETTES : null;
+        if (!list) return DMB_FALLBACK_PALETTE;
+        return list[((idx % list.length) + list.length) % list.length] || DMB_FALLBACK_PALETTE;
+    }
+
+    function dmbPad2(n) { return String(n).padStart(2, '0'); }
+    function dmbHash(str) {
+        let h = 0;
+        for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+        return h;
+    }
+    function dmbStampEmoji(seed) {
+        return DMB_STAMP_EMOJIS[dmbHash(String(seed || '')) % DMB_STAMP_EMOJIS.length];
+    }
+
+    function buildMonthBookHTML(char, ym) {
+        const parts = String(ym || '').split('-');
+        const year = parseInt(parts[0], 10) || new Date().getFullYear();
+        const month = Math.max(1, Math.min(12, parseInt(parts[1], 10) || (new Date().getMonth() + 1)));
+        const monthCn = DMB_MONTH_CN[month - 1];
+        const pal = dmbBookPalette(char, ym);
+        const palStyle = [
+            `--dmb-cover:${pal.base || pal.cover || '#5e3416'}`,
+            `--dmb-accent:${pal.spine || '#4a3b2e'}`,
+            `--dmb-ribbon:${pal.ribbon || '#d2ad6d'}`,
+            `--od-light:${pal.light || 'rgba(255,255,255,.45)'}`,
+            `--od-line:${pal.line || 'rgba(70,55,35,.24)'}`,
+            `--od-gingham:${pal.gingham || 'rgba(90,60,60,.22)'}`
+        ].join(';');
+
+        // 当月每篇日记按本地日期归到具体某天（与书架按 createdAt 分月保持一致）
+        const byDay = {};
+        const monthEntries = [];
+        (char.roleDiaries || []).forEach(j => {
+            if (!j) return;
+            let d = new Date(j.createdAt);
+            if (isNaN(d.getTime()) && j.day) d = new Date(`${j.day}T12:00:00`);
+            if (isNaN(d.getTime())) return;
+            if (d.getFullYear() === year && d.getMonth() + 1 === month) {
+                const day = d.getDate();
+                (byDay[day] = byDay[day] || []).push(j);
+                monthEntries.push({ journal: j, date: d });
+            }
+        });
+        monthEntries.sort((a, b) => a.date.getTime() - b.date.getTime());
+        // Diary 页右上角标注当月第一篇日记是在第几号写的（空月用 --）
+        const notesDayLabel = monthEntries.length ? dmbPad2(monthEntries[0].date.getDate()) : '--';
+
+        const daysInMonth = new Date(year, month, 0).getDate();
+        const firstDow = new Date(year, month - 1, 1).getDay(); // 0 = 周日
+        const lead = (firstDow + 6) % 7;                        // 周一为第一列
+        const weekRows = Math.ceil((lead + daysInMonth) / 7);
+
+        let weeksHtml = '';
+        for (let r = 0; r < weekRows; r++) {
+            let cells = '';
+            for (let c = 0; c < 7; c++) {
+                const dayNum = r * 7 + c - lead + 1;
+                const valid = dayNum >= 1 && dayNum <= daysInMonth;
+                const list = valid ? (byDay[dayNum] || []) : [];
+                const dateTxt = valid ? `${dmbPad2(month)}/${dmbPad2(dayNum)}` : '';
+                let stampHtml = '';
+                if (list.length) {
+                    const seed = `${ym}-${dayNum}-${list[0].id || list[0].title || ''}`;
+                    const emoji = dmbStampEmoji(seed);
+                    const rot = (dmbHash(`${ym}-${dayNum}`) % 9) - 4;
+                    stampHtml = `<span class="dmb-stamp" style="--dmb-rot:${rot}deg" aria-label="已写日记">${emoji}</span>`;
+                }
+                cells += `<div class="dmb-cell${valid ? '' : ' is-blank'}">` +
+                    `<div class="dmb-date-row">${dateTxt ? `<span class="dmb-date">${dateTxt}</span>` : ''}</div>` +
+                    `<div class="dmb-stamp-area">${stampHtml}</div></div>`;
+            }
+            weeksHtml += `<div class="dmb-week">${cells}</div>`;
+        }
+
+        let diaryCount = 0, wordCount = 0;
+        Object.keys(byDay).forEach(k => {
+            byDay[k].forEach(j => {
+                diaryCount++;
+                if (j && j.content) {
+                    const plain = (typeof odDiaryPlainText === 'function')
+                        ? odDiaryPlainText(j.content)
+                        : String(j.content).replace(/\{\{\s*(?:生气|黑线|困|感叹号|问号)\s*\}\}/g, '');
+                    wordCount += plain.replace(/\s+/g, '').length;
+                }
+            });
+        });
+        // 本月最长连续记录天数（按自然日连续，不把“总篇数/总天数”重复当成一项）
+        let maxStreak = 0, curStreak = 0;
+        for (let d = 1; d <= daysInMonth; d++) {
+            if (byDay[d] && byDay[d].length) {
+                curStreak++;
+                if (curStreak > maxStreak) maxStreak = curStreak;
+            } else {
+                curStreak = 0;
+            }
+        }
+
+        const notesEntriesHtml = monthEntries.map(({ journal: j, date: d }) => {
+            const raw = (j.content != null && String(j.content).trim()) ? String(j.content) : String(j.title || '');
+            const text = raw.replace(/\r\n/g, '\n').trim();
+            if (!text) return '';
+            const dateLabel = `${d.getMonth() + 1}/${d.getDate()}`;
+            const noteHtml = (typeof odRenderDiaryTextHTML === 'function') ? odRenderDiaryTextHTML(text) : esc(text);
+            return `
+                <div class="dmb-note-item">
+                    <div class="dmb-note-date">${dateLabel}</div>
+                    <div class="dmb-note-text">${noteHtml}</div>
+                </div>`;
+        }).join('');
+        const notesBodyHtml = notesEntriesHtml || '<div class="dmb-notes-empty">这个月还没有日记</div>';
+
+        return `
+        <div class="dmb-book dmb-cover-${esc(pal.pattern || 'plaid')}" data-ym="${esc(ym)}" data-od-pattern="${esc(pal.pattern || 'plaid')}" style="${esc(palStyle)}">
+            <div class="dmb-cover" aria-hidden="true"></div>
+            <div class="dmb-pages" aria-hidden="true"></div>
+            <div class="dmb-left-page" aria-hidden="true"></div>
+            <div class="dmb-seam" aria-hidden="true"></div>
+            <div class="dmb-right-page dmb-notes-page" aria-hidden="true">
+                <div class="dmb-mb-head dmb-notes-head">
+                    <div class="dmb-notes-title">Diary</div>
+                    <div class="dmb-mb-month"><span class="dmb-mb-word">日</span><span class="dmb-mb-slash">/</span><span class="dmb-mb-num">${notesDayLabel}</span></div>
+                </div>
+                <div class="dmb-notes-scroll">${notesBodyHtml}</div>
+                <span class="dmb-notes-cat" aria-hidden="true">
+                    <svg viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5.6 10.6 L4.3 4.3 L10.5 7.3 C12.2 6.6 14.1 6.2 16 6.2 C17.9 6.2 19.8 6.6 21.5 7.3 L27.7 4.3 L26.4 10.6 C27.8 12.6 28.5 15 28.5 17.5 C28.5 22.9 23 26.1 16 26.1 C9 26.1 3.5 22.9 3.5 17.5 C3.5 15 4.2 12.6 5.6 10.6 Z"/>
+                        <circle cx="11.8" cy="16.2" r="1" fill="currentColor" stroke="none"/>
+                        <circle cx="20.2" cy="16.2" r="1" fill="currentColor" stroke="none"/>
+                        <path d="M15.2 19.4 L16.8 19.4 L16 20.4 Z" fill="currentColor" stroke="none"/>
+                        <path d="M16 20.4 C15.4 21.5 14.3 21.7 13.7 21.2 M16 20.4 C16.6 21.5 17.7 21.7 18.3 21.2"/>
+                    </svg>
+                </span>
+            </div>
+            <div class="dmb-stats-leaf">
+                <div class="dmb-right-page dmb-stats-page">
+                    <div class="dmb-mb-head">
+                        <div class="dmb-mb-title">${esc(monthCn)}</div>
+                        <div class="dmb-mb-month"><span class="dmb-mb-word">month</span><span class="dmb-mb-slash">/</span><span class="dmb-mb-num">${dmbPad2(month)}</span></div>
+                    </div>
+                    <div class="dmb-cal" role="grid" aria-label="${year}年${month}月日记日历">
+                        <div class="dmb-cal-head">${DMB_WEEK_HEADS.map(t => `<div class="dmb-cal-hcell">${t}</div>`).join('')}</div>
+                        <div class="dmb-cal-body">${weeksHtml}</div>
+                    </div>
+                    <div class="dmb-summary">
+                        <div class="dmb-sum-left">
+                            <span class="dmb-sum-year">${year}</span>
+                            <span class="dmb-sum-month">${dmbPad2(month)}</span>
+                            <span class="dmb-sum-unit">月</span>
+                        </div>
+                        <div class="dmb-sum-right">
+                            <div class="dmb-sum-title">这个月他一共记录：</div>
+                            <div class="dmb-sum-stats">
+                                <span class="dmb-stat"><b>${diaryCount}</b><i>篇</i></span>
+                                <span class="dmb-stat"><b>${wordCount}</b><i>字</i></span>
+                                <span class="dmb-stat"><i class="dmb-stat-pre">最长连记</i><b>${maxStreak}</b><i>天</i></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="dmb-dots" aria-hidden="true"></div>
+                    <button type="button" class="dmb-next-hotspot" aria-label="下一页"></button>
+                </div>
+                <div class="dmb-page-back" aria-hidden="true"></div>
+            </div>
+        </div>`;
+    }
+
+    function initMonthBookPage() {
+        if (dmbBound) return;
+        const screen = document.getElementById('diary-month-book-screen');
+        if (!screen) return;
+        dmbBound = true;
+        const back = document.getElementById('dmb-back-btn');
+        if (back) back.addEventListener('click', () => {
+            window.__isBackNavigation = true;
+            if (typeof switchScreen === 'function') switchScreen('diary-screen');
+            setTimeout(() => { if (daCarousel && typeof daCarousel.recenter === 'function') daCarousel.recenter(); }, 60);
+        });
+        // 右下角翻页：盖章页（正面）绕书脊翻过去，露出下面 Notes 条目页（背面是纸页）
+        screen.addEventListener('click', (ev) => {
+            const hot = ev.target.closest && ev.target.closest('.dmb-next-hotspot');
+            if (!hot) return;
+            const book = hot.closest('.dmb-book');
+            if (!book || book.classList.contains('is-turning') || book.classList.contains('is-flipped')) return;
+            // 优先交给 WebGL2 物理翻页（paper-flipbook）；不可用/未准备好时走下面原来的 CSS 翻页兜底
+            if (window.DiaryPaperFlip && window.DiaryPaperFlip.turn(book, ev)) return;
+            const notesPage = book.querySelector('.dmb-notes-page');
+            book.classList.add('is-turning');
+            let finished = false;
+            const finish = () => {
+                if (finished) return;
+                finished = true;
+                book.classList.remove('is-turning');
+                book.classList.add('is-flipped');
+                if (notesPage) notesPage.setAttribute('aria-hidden', 'false');
+            };
+            const leaf = book.querySelector('.dmb-stats-leaf');
+            if (leaf) {
+                const onEnd = (e) => {
+                    if (e.target !== leaf || e.propertyName !== 'transform') return;
+                    leaf.removeEventListener('transitionend', onEnd);
+                    finish();
+                };
+                leaf.addEventListener('transitionend', onEnd);
+            }
+            setTimeout(finish, 1100);
+        });
+    }
+
+    function openMonthBook(charId, ym) {
+        const c = (db.characters || []).find(x => x.id === charId);
+        if (!c || !ym) return;
+        initMonthBookPage();
+        const screen = document.getElementById('diary-month-book-screen');
+        if (!screen) return;
+        const parts = String(ym).split('-');
+        const year = parseInt(parts[0], 10) || new Date().getFullYear();
+        const month = parseInt(parts[1], 10) || (new Date().getMonth() + 1);
+        const titleEl = document.getElementById('dmb-title');
+        if (titleEl) titleEl.textContent = `${String(year).slice(-2)}年${month}月`;
+        const stage = document.getElementById('dmb-stage');
+        if (stage) stage.innerHTML = buildMonthBookHTML(c, ym);
+        screen.dataset.charId = charId;
+        screen.dataset.ym = ym;
+        // 这个角色的「日记字体」也套到整本书页上（盖章页 + Notes 页；表情章保持 emoji）
+        if (stage) {
+            const bookEl = stage.querySelector('.dmb-book');
+            const jName = (typeof getJournalFontName === 'function') ? getJournalFontName(charId) : '';
+            const jFamily = (jName && typeof getPresetFontFamily === 'function') ? getPresetFontFamily(jName) : '';
+            if (bookEl) {
+                if (jFamily) {
+                    bookEl.classList.add('dmb-has-jfont');
+                    bookEl.style.setProperty('--dmb-jfont', jFamily);
+                } else {
+                    bookEl.classList.remove('dmb-has-jfont');
+                    bookEl.style.removeProperty('--dmb-jfont');
+                }
+            }
+            stage.__dmbFontPending = !!jName;
+        }
+        if (typeof switchScreen === 'function') switchScreen('diary-month-book-screen');
+        // 页面转场结束后把盖章页 / Notes 页画成贴图，用户点右下角直接走 WebGL2 物理翻页
+        if (window.DiaryPaperFlip && stage) {
+            if (screen._dmbPaperTimer) clearTimeout(screen._dmbPaperTimer);
+            const openToken = (stage.__dmbOpenToken = (stage.__dmbOpenToken || 0) + 1);
+            const fontReady = (typeof ensureJournalFontReady === 'function')
+                ? Promise.resolve(ensureJournalFontReady(charId)).catch(() => '')
+                : Promise.resolve('');
+            fontReady.then(() => {
+                if (openToken !== stage.__dmbOpenToken) return;
+                stage.__dmbFontPending = false;
+                if (!screen.classList.contains('active') || document.getElementById('dmb-stage') !== stage) return;
+                // 字体还没加载完就被点开翻页的话，贴图是按回退字体画的：停在本月盖章页时用新字体重画一次
+                const st = stage.__dpf;
+                const curBook = stage.querySelector('.dmb-book');
+                if (!curBook || !st || !st.ready || !st.builtBeforeFont || st.busy || st.dragging) return;
+                if (st.S.cur !== 0 || curBook.classList.contains('is-flipped') || curBook.classList.contains('is-glflipping') || curBook.classList.contains('is-turning')) return;
+                try { window.DiaryPaperFlip.prepare(stage); } catch (e) { console.warn(e); }
+            });
+            screen._dmbPaperTimer = setTimeout(() => {
+                screen._dmbPaperTimer = 0;
+                const run = () => {
+                    if (openToken !== stage.__dmbOpenToken) return;
+                    if (screen.classList.contains('active') && document.getElementById('dmb-stage') === stage) {
+                        try { window.DiaryPaperFlip.prepare(stage); } catch (e) { console.warn(e); }
+                    }
+                };
+                if (stage.__dmbFontPending) fontReady.then(run); else run();
+            }, 360);
+        }
+    }
+
     /* ---------- 主渲染 ---------- */
     function renderDiaryApp() {
         const mount = document.getElementById('diary-bookshelf');
@@ -210,21 +725,31 @@
 
         const char = resolveCurrentChar();
         updateCharBtn(char);
+        const diaActions = document.getElementById('diary-char-actions');
+        if (diaActions) diaActions.style.display = char ? 'flex' : 'none';
         mount.innerHTML = '';
+        daCarousel = null;
 
         if (!char) {
             mount.innerHTML = `
                 <div class="od-page">
-                    <div class="od-head">
-                        <h1 class="od-title">Our Diaries</h1>
-                        <p class="od-sub">把日子，一本一本留下来</p>
-                    </div>
                     <div class="od-empty-hint">还没有角色</div>
                 </div>`;
             return;
         }
 
-        mount.appendChild(buildBookshelf(char, char.roleDiaries || []));
+        // 右上角写日记 / 日记设置按当前切换到的角色生效
+        currentChatId = char.id;
+        currentChatType = 'private';
+
+        const journals = char.roleDiaries || [];
+        if (getShelfLayout() === 'carousel' && journals.length) {
+            const page = buildCarouselBookshelf(char, journals);
+            mount.appendChild(page);
+            initCarousel(page, char);
+        } else {
+            mount.appendChild(buildBookshelf(char, journals));
+        }
     }
 
     /* 书架交互（挂载点持久，只绑一次） */
@@ -240,6 +765,17 @@
             if (daSuppressBookClick) { daSuppressBookClick = false; return; }
             const book = e.target.closest('.od-book');
             if (book) {
+                // 居中翻阅：点旁边露出半边的书先把那本滑到正中，点正中大书才打开
+                const carItem = book.closest('.od-carousel-item');
+                if (carItem && daCarousel && daCarousel.carousel.contains(carItem)) {
+                    const idx = daCarousel.items.indexOf(carItem);
+                    if (idx >= 0 && idx !== daCarousel.activeIndex) {
+                        daCarousel.scrollToIndex(idx, true);
+                        return;
+                    }
+                    openMonthBook(currentDiaryCharId, book.dataset.ym);
+                    return;
+                }
                 openDiaryMonth(currentDiaryCharId, book.dataset.ym);
                 return;
             }
@@ -322,6 +858,7 @@
                 } else {
                     currentDiaryCharId = charId;
                     renderDiaryApp(); // 原地刷新书架，不跳页
+                    if (mode === 'bookstyle') renderBookStylePage();
                 }
                 closeCharMenu();
             });
@@ -338,6 +875,209 @@
         document.querySelectorAll('.journal-char-menu.open').forEach(m => m.classList.remove('open'));
     }
 
+    /* ---------- 全屏日记美化页：日记本样式（按角色列出每个月日记本，右边下拉切换样式） ---------- */
+    const DBS_STYLE_NAMES = ['橄榄格纹', '樱粉维希格', '雾蓝格纹', '奶油黄格纹', '蜜桃维希格', '薄荷维希格', '豹纹'];
+    let bookStyleBound = false;
+
+    function dbsStyleCount() {
+        const src = (typeof OD_PALETTES !== 'undefined' && Array.isArray(OD_PALETTES)) ? OD_PALETTES : null;
+        return src ? src.length : DBS_STYLE_NAMES.length;
+    }
+    function dbsStyleName(idx) {
+        const n = dbsStyleCount();
+        const i = ((parseInt(idx, 10) || 0) % n + n) % n;
+        return DBS_STYLE_NAMES[i] || ('样式' + (i + 1));
+    }
+    function dbsStyleColor(idx) {
+        const src = (typeof OD_PALETTES !== 'undefined' && Array.isArray(OD_PALETTES)) ? OD_PALETTES : null;
+        const n = dbsStyleCount();
+        const i = ((parseInt(idx, 10) || 0) % n + n) % n;
+        return (src && src[i] && src[i].cover) || '#b7b28a';
+    }
+    function dbsGroupsForChar(char) {
+        const byMonth = {};
+        (char.roleDiaries || []).forEach(j => {
+            if (!j) return;
+            const d = new Date(j.createdAt);
+            if (isNaN(d.getTime())) return;
+            const ym = `${d.getFullYear()}-${d.getMonth() + 1}`;
+            (byMonth[ym] = byMonth[ym] || []).push(j);
+        });
+        return Object.keys(byMonth).sort((a, b) => {
+            const [ay, am] = a.split('-').map(Number), [by2, bm] = b.split('-').map(Number);
+            return (by2 - ay) || (bm - am);
+        }).map(ym => ({ ym, count: byMonth[ym].length }));
+    }
+    function buildBookStylePageHTML(char) {
+        const groups = char ? dbsGroupsForChar(char) : [];
+        if (!groups.length) return '<div class="dbs-empty">还没有日记哦~</div>';
+        const optsHtml = (cur) => Array.from({ length: dbsStyleCount() }, (_, i) =>
+            `<option value="${i}"${i === cur ? ' selected' : ''}>${esc(dbsStyleName(i))}</option>`).join('');
+        // 按年份归组：年份只显示一次，点年份折叠/展开下面有写日记的月份
+        const years = [];
+        groups.forEach(g => {
+            const parts = String(g.ym).split('-');
+            const y = parts[0], m = parseInt(parts[1], 10);
+            let yg = years.find(x => x.year === y);
+            if (!yg) { yg = { year: y, months: [] }; years.push(yg); }
+            yg.months.push({ ym: g.ym, m });
+        });
+        const yearsHtml = years.map(({ year, months }, yIdx) => {
+            const isOpen = yIdx === 0; // 最近（最新）的年份默认展开，其余年份默认收起
+            const rows = months.map(({ ym, m }) => {
+                const cur = (typeof odCoverIdx === 'function') ? odCoverIdx(char, ym) : 0;
+                const idx = ((cur % dbsStyleCount()) + dbsStyleCount()) % dbsStyleCount();
+                return `
+                    <div class="dbs-row" data-ym="${esc(ym)}">
+                        <div class="dbs-month">${m}月</div>
+                        <label class="dbs-select-wrap" style="--dbs-dot:${dbsStyleColor(idx)}">
+                            <span class="dbs-dot" aria-hidden="true"></span>
+                            <select class="dbs-select" aria-label="${year}年${m}月的日记本样式">${optsHtml(idx)}</select>
+                            <svg class="dbs-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                        </label>
+                    </div>`;
+            }).join('');
+            return `
+                <div class="dbs-year${isOpen ? '' : ' is-collapsed'}" data-year="${esc(year)}">
+                    <button type="button" class="dbs-year-head" aria-expanded="${isOpen ? 'true' : 'false'}">
+                        <span class="dbs-year-label">${esc(year)}年</span>
+                        <svg class="dbs-year-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div class="dbs-year-body">${rows}</div>
+                </div>`;
+        }).join('');
+        return `<div class="dbs-years">${yearsHtml}</div>`;
+    }
+    function renderBookStylePage() {
+        const char = resolveCurrentChar();
+        const screen = document.getElementById('diary-book-style-screen');
+        const mount = document.getElementById('dbs-content');
+        updateDbsCharBtn(char);
+        if (screen) screen.dataset.charId = char ? char.id : '';
+        if (mount) mount.innerHTML = buildBookStylePageHTML(char);
+    }
+    function initBookStylePage() {
+        if (bookStyleBound) return;
+        const screen = document.getElementById('diary-book-style-screen');
+        if (!screen) return;
+        bookStyleBound = true;
+        const back = document.getElementById('dbs-back-btn');
+        if (back) back.addEventListener('click', () => {
+            if (typeof switchScreen === 'function') switchScreen('diary-beautify-screen');
+            syncDiaryBeautifyUI();
+        });
+        const charBtn = document.getElementById('dbs-char-btn');
+        if (charBtn) charBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const menu = document.getElementById('dbs-char-menu');
+            if (menu && menu.classList.contains('open')) closeCharMenu();
+            else openCharMenu('dbs-char-menu', 'diary-book-style-screen', 'bookstyle');
+        });
+        const mount = document.getElementById('dbs-content');
+        if (mount) {
+            mount.addEventListener('click', (e) => {
+                const head = e.target.closest('.dbs-year-head');
+                if (!head) return;
+                const yearBox = head.closest('.dbs-year');
+                if (!yearBox) return;
+                const collapsed = yearBox.classList.toggle('is-collapsed');
+                head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            });
+            mount.addEventListener('change', (e) => {
+                const sel = e.target.closest('.dbs-select');
+                if (!sel) return;
+                const row = sel.closest('.dbs-row');
+                if (!row) return;
+                const char = (db.characters || []).find(c => c.id === screen.dataset.charId);
+                const ym = row.dataset.ym;
+                const idx = parseInt(sel.value, 10);
+                if (!char || !ym || isNaN(idx)) return;
+                char.diaryCovers = char.diaryCovers || {};
+                char.diaryCovers[ym] = idx;
+                const wrap = row.querySelector('.dbs-select-wrap');
+                if (wrap) wrap.style.setProperty('--dbs-dot', dbsStyleColor(idx));
+                try { if (typeof saveData === 'function') saveData(); } catch (e2) {}
+            });
+        }
+    }
+    function openBookStylePage() {
+        initBookStylePage();
+        renderBookStylePage();
+        if (typeof switchScreen === 'function') switchScreen('diary-book-style-screen');
+    }
+
+    /* ---------- 全屏日记美化页 ---------- */
+    let beautifyBound = false;
+    let beautifyDraft = null; // 本页未保存的修改：{ shelfLayout: 'timeline' | 'carousel' }
+
+    async function commitDiaryBeautifyDraft() {
+        const draft = beautifyDraft || { shelfLayout: getShelfLayout() };
+        const settings = diaryBeautifySettings();
+        settings.shelfLayout = normalizeShelfLayout(draft.shelfLayout);
+        beautifyDraft = { shelfLayout: settings.shelfLayout };
+        syncDiaryBeautifyUI();
+        try {
+            let savedNow = false;
+            if (typeof persistGlobalKeysNow === 'function') savedNow = await persistGlobalKeysNow(['diaryBeautify']);
+            if (!savedNow && typeof saveData === 'function') saveData();
+        } catch (e) {
+            try { if (typeof saveData === 'function') saveData(); } catch (e2) {}
+        }
+    }
+
+    function initDiaryBeautifyPage() {
+        if (beautifyBound) return;
+        const screen = document.getElementById('diary-beautify-screen');
+        if (!screen) return;
+        beautifyBound = true;
+
+        screen.querySelectorAll('.db-layout-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!beautifyDraft) beautifyDraft = { shelfLayout: getShelfLayout() };
+                const layout = normalizeShelfLayout(btn.dataset.layout);
+                if (beautifyDraft.shelfLayout === layout) return;
+                beautifyDraft.shelfLayout = layout;
+                syncDiaryBeautifyUI();
+            });
+        });
+
+        const saveBtn = document.getElementById('diary-beautify-save-btn');
+        if (saveBtn) saveBtn.addEventListener('click', commitDiaryBeautifyDraft);
+
+        const styleEntry = document.getElementById('db-book-style-entry');
+        if (styleEntry) styleEntry.addEventListener('click', openBookStylePage);
+
+        const back = document.getElementById('diary-beautify-back-btn');
+        if (back) {
+            back.addEventListener('click', () => {
+                beautifyDraft = null; // 未点保存直接返回：丢弃本页草稿
+                if (typeof switchScreen === 'function') switchScreen('diary-screen');
+                setTimeout(() => { bindShelf(); renderDiaryApp(); }, 40);
+            });
+        }
+    }
+
+    function syncDiaryBeautifyUI() {
+        const layout = normalizeShelfLayout((beautifyDraft && beautifyDraft.shelfLayout) || getShelfLayout());
+        const screen = document.getElementById('diary-beautify-screen');
+        if (!screen) return;
+        const sw = screen.querySelector('.db-layout-switch');
+        if (sw) sw.dataset.value = layout;
+        screen.querySelectorAll('.db-layout-btn').forEach(btn => {
+            const on = btn.dataset.layout === layout;
+            btn.classList.toggle('is-active', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    }
+
+    // 顶栏调色盘：日记 App 美化入口 → 全屏日记美化设置页
+    function openDiaryBeautify() {
+        initDiaryBeautifyPage();
+        beautifyDraft = { shelfLayout: getShelfLayout() };
+        syncDiaryBeautifyUI();
+        if (typeof switchScreen === 'function') switchScreen('diary-beautify-screen');
+    }
+
     (function bindSwitchBtns() {
         // 日记 App 主页：胶囊按钮显示当前角色，下拉切换
         const mainBtn = document.getElementById('diary-char-btn');
@@ -347,6 +1087,15 @@
                 const menu = document.getElementById('diary-char-menu');
                 if (menu && menu.classList.contains('open')) closeCharMenu();
                 else openCharMenu('diary-char-menu', 'diary-screen', 'app');
+            });
+        }
+        // 日记 App 主页：调色盘按钮 → 日记美化
+        const beautifyBtn = document.getElementById('diary-beautify-btn');
+        if (beautifyBtn) {
+            beautifyBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeCharMenu();
+                openDiaryBeautify();
             });
         }
         // 回忆日记页（从聊天功能集进入时）：原地切换角色
@@ -386,9 +1135,26 @@
         }
     });
 
+    window.addEventListener('resize', () => {
+        if (daCarousel && daCarousel.carousel && daCarousel.carousel.isConnected) daCarousel.recenter();
+    });
+
     window.DiaryApp = {
         open: openDiaryMonth,
+        openMonthBook: openMonthBook,
+        openBeautify: openDiaryBeautify,
+        openBookStyle: openBookStylePage,
         render: renderDiaryApp,
         renderGrid: renderDiaryApp
+    };
+    window.DiaryBeautify = {
+        open: openDiaryBeautify,
+        getLayout: getShelfLayout,
+        getDraftLayout: () => normalizeShelfLayout(beautifyDraft ? beautifyDraft.shelfLayout : getShelfLayout()),
+        setLayout: (layout) => {
+            beautifyDraft = { shelfLayout: normalizeShelfLayout(layout) };
+            syncDiaryBeautifyUI();
+        },
+        save: commitDiaryBeautifyDraft
     };
 })();

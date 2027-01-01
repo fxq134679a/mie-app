@@ -1025,105 +1025,142 @@
             .join('\n');
     }
 
-    /* ===== 信件装饰标记（zk10/zk11：按角色配置，AI 写信时偶尔使用） ===== */
+    /* ===== 信件装饰：只保留「划掉心事」（~~文字~~） ===== */
     const INK_STRIKE_RE = /~~([^~\n]{1,120}?)(~~|$)/g;
-    const TYPO_FIX_RE = /\[\[([^[\]\n|]{1,6}?)\|([^[\]\n|]{1,6}?)(\]\]|$)/g;
-    const TEAR_RE = /\(\(([^()\n]{1,60}?)\)\)/g;
-    /* esc() 会把 < > 转成实体，渲染层匹配转义后的形式 */
-    const STAIN_RE_RAW = /<<(胶带|咖啡渍|折痕)>>/g;
-    const STAIN_HTML_RE = /&lt;&lt;(胶带|咖啡渍|折痕)&gt;&gt;/g;
-    const PHOTO_HTML_RE = /&lt;&lt;照片[:：]([^&<>\n]{1,40}?)&gt;&gt;/g;
-    const PHOTO_RE = /<<照片[:：]([^<>\n]{1,40}?)>>/g;
+    /* 旧版信件里可能残留已下线的装饰标记，渲染时转纯文字或去掉，避免露出原始符号 */
+    const LEGACY_TYPO_RE = /\[\[([^[\]\n|]{1,6}?)\|([^[\]\n|]{1,6}?)\]\]/g;
+    const LEGACY_TEAR_RE = /\(\(([^()\n]{1,60}?)\)\)/g;
+    const LEGACY_STAIN_RE = /<<(?:胶带|咖啡渍|折痕)>>/g;
+    const LEGACY_PHOTO_RE = /<<照片[:：]([^<>\n]{1,40}?)>>/g;
     const DECOR_EFFECTS = [
-        ['strike', '划掉心事'],
-        ['typo', '涂改错字'],
-        ['tear', '泪痕晕染'],
-        ['tape', '和纸胶带'],
-        ['coffee', '咖啡渍'],
-        ['fold', '折痕'],
-        ['photo', '随信照片']
+        ['strike', '划掉心事']
     ];
 
-    function stripDecorMarkers(text) {
+    function cleanLegacyDecor(text) {
         return String(text || '')
-            .replace(INK_STRIKE_RE, '$1')
-            .replace(TYPO_FIX_RE, '$1$2')
-            .replace(TEAR_RE, '$1')
-            .replace(STAIN_RE_RAW, '')
-            .replace(PHOTO_RE, '[随信照片]');
+            .replace(/^[ \t]*<<(?:胶带|咖啡渍|折痕)>>[ \t]*(?:\r?\n|$)/gm, '')
+            .replace(/^[ \t]*<<照片[:：][^<>\n]{1,40}?>>[ \t]*(?:\r?\n|$)/gm, '')
+            .replace(LEGACY_TYPO_RE, '$2')
+            .replace(LEGACY_TEAR_RE, '$1')
+            .replace(LEGACY_STAIN_RE, '')
+            .replace(LEGACY_PHOTO_RE, '');
     }
 
-    /* 随机生成马克笔涂改痕迹（zk11c：5 种笔迹样式随机挑选，参照用户提供的涂抹笔刷图） */
+    function stripDecorMarkers(text) {
+        return cleanLegacyDecor(String(text || '').replace(INK_STRIKE_RE, '$1')).replace(/~~/g, '');
+    }
+
+    /* 生成黑笔划掉痕迹：8 种手写笔触随机抽取，多行时每行独立一套笔迹，避免整块糊黑 */
+    const INK_ROW_H = 32;
+    const INK_ROWS = 8;
+    const INK_STYLE_COUNT = 8;
     function makeInkScribble() {
-        const W = 220, H = 30;
+        const W = 220, H = INK_ROW_H * INK_ROWS;
         const r = (a, b) => a + Math.random() * (b - a);
-        const strokes = [];
-        /* 主墨横线：y 均布 + 抖动，起止点/粗细/透明度带随机，dash = 干笔飞白 */
-        const bar = (i, n, opt) => {
-            const o = Object.assign({ jit: 1.8, x0: [0, 14], end: [0, 24], w: [3.4, 5], sag: 2.4, dash: 0.3, op: [0.86, 1] }, opt);
-            const y = 4.5 + (n > 1 ? (i / (n - 1)) * (H - 10) : (H - 10) / 2) + r(-o.jit, o.jit);
-            const x0 = r(o.x0[0], o.x0[1]);
-            const x1 = Math.min(W - 1, Math.max(x0 + 30, W - r(o.end[0], o.end[1])));
-            const dash = Math.random() < o.dash
-                ? ` stroke-dasharray="${r(34, 70).toFixed(1)} ${r(1.5, 3.5).toFixed(1)} ${r(18, 46).toFixed(1)} ${r(1, 2.6).toFixed(1)}"`
-                : '';
-            strokes.push(`<path d="M${x0.toFixed(1)} ${y.toFixed(1)} q${(W * 0.3).toFixed(0)} ${r(-o.sag, o.sag).toFixed(1)} ${(x1 - x0).toFixed(1)} ${r(-1, 1).toFixed(1)}" stroke-width="${r(o.w[0], o.w[1]).toFixed(1)}" opacity="${r(o.op[0], o.op[1]).toFixed(2)}"${dash}/>`);
-        };
-        /* 两端甩出的细笔锋 */
-        const flicks = (n, lenMax) => {
-            for (let i = 0; i < n; i++) {
-                const atStart = Math.random() < 0.5;
-                const y = r(4, H - 5);
-                const x = atStart ? r(0, 6) : r(W - 8, W - 2);
-                const len = r(10, lenMax) * (atStart ? 1 : -1);
-                strokes.push(`<path d="M${x.toFixed(1)} ${y.toFixed(1)} q${(len / 2).toFixed(1)} ${r(-2, 2).toFixed(1)} ${len.toFixed(1)} ${r(-1.4, 1.4).toFixed(1)}" stroke-width="${r(1.6, 2.6).toFixed(1)}" opacity="${r(0.7, 0.95).toFixed(2)}"/>`);
+        const baseStyle = Math.floor(Math.random() * INK_STYLE_COUNT);
+        const segs = [];
+        const put = (d, w, op, extra = '') => segs.push(`<path d="${d}" stroke-width="${w.toFixed(1)}" opacity="${op.toFixed(2)}"${extra}/>`);
+        for (let row = 0; row < INK_ROWS; row++) {
+            const oy = row * INK_ROW_H;
+            const style = (baseStyle + row) % INK_STYLE_COUNT;
+            /* 一道带轻微起伏、收笔和飞白的横划 */
+            const line = (cy, x0, x1, w, op, opt = {}) => {
+                const sag = opt.sag !== undefined ? opt.sag : r(-2.4, 2.4);
+                const mid = (x0 + x1) / 2 + r(-10, 10);
+                const y0 = cy + r(-1.5, 1.5);
+                const y1 = cy + r(-1.5, 1.5);
+                let dash = '';
+                if (opt.dash) {
+                    const parts = [r(16, 46).toFixed(1), r(1.6, 3.4).toFixed(1)];
+                    if (Math.random() < .5) parts.push(r(10, 30).toFixed(1), r(1.2, 2.4).toFixed(1));
+                    dash = ` stroke-dasharray="${parts.join(' ')}"`;
+                }
+                put(`M${x0.toFixed(1)} ${(oy + y0).toFixed(1)} Q${mid.toFixed(1)} ${(oy + cy + sag).toFixed(1)} ${x1.toFixed(1)} ${(oy + y1).toFixed(1)}`, w, op, dash);
+                if (opt.flick) {
+                    const dir = opt.dir || 1;
+                    const sx = dir > 0 ? x1 : x0;
+                    const sy = dir > 0 ? y1 : y0;
+                    const len = r(9, 24) * dir;
+                    put(`M${sx.toFixed(1)} ${(oy + sy).toFixed(1)} q${(len * .55).toFixed(1)} ${r(-3, 3).toFixed(1)} ${len.toFixed(1)} ${r(-2, 2).toFixed(1)}`, r(1.3, 2.1), op * .82);
+                }
+            };
+            if (style === 0) { // 来回横涂：4 道粗横划叠压，笔画之间留细缝
+                const n = 4;
+                for (let i = 0; i < n; i++) {
+                    const cy = 5.5 + i * (21 / (n - 1)) + r(-.7, .7);
+                    line(cy, r(1, 10), W - r(1, 16), r(4.5, 5.5), r(.9, .99), { sag: r(-1.5, 1.5), flick: i === 0 || i === n - 1, dir: Math.random() < .5 ? 1 : -1 });
+                }
+            } else if (style === 1) { // 斜向快划：斜着一排粗线，带点角度
+                for (let i = 0; i < 4; i++) {
+                    const cy = 6 + i * 5.6 + r(-.8, .8);
+                    const a = r(4, 22), b = W - r(4, 20), slope = r(-4, 4);
+                    put(`M${a.toFixed(1)} ${(oy + cy + slope).toFixed(1)} Q${((a + b) / 2).toFixed(1)} ${(oy + cy + r(-2, 2)).toFixed(1)} ${b.toFixed(1)} ${(oy + cy - slope).toFixed(1)}`, r(4.8, 6), r(.88, .98), Math.random() < .4 ? ` stroke-dasharray="${r(30, 50).toFixed(1)} ${r(1.8, 3).toFixed(1)}"` : '');
+                }
+            } else if (style === 2) { // 交叉涂：两个方向的斜线叠成格
+                for (let i = 0; i < 3; i++) {
+                    const y = 7 + i * 6.5 + r(-.6, .6);
+                    put(`M${r(2, 14).toFixed(1)} ${(oy + y).toFixed(1)} L${(W - r(2, 16)).toFixed(1)} ${(oy + y + r(6, 10)).toFixed(1)}`, r(4.4, 5.5), r(.86, .96));
+                    put(`M${r(2, 14).toFixed(1)} ${(oy + y + r(4, 8)).toFixed(1)} L${(W - r(2, 16)).toFixed(1)} ${(oy + y - r(2, 5)).toFixed(1)}`, r(4, 5), r(.82, .94));
+                }
+            } else if (style === 3) { // 干笔飞白：横向粗划但有断续露白
+                for (let i = 0; i < 5; i++) {
+                    line(5 + i * 5.4 + r(-.7, .7), r(1, 14), W - r(2, 18), r(4.2, 5.4), r(.76, .93), { dash: true, sag: r(-1.2, 1.2) });
+                }
+            } else if (style === 4) { // 蜡笔来回涂：很密的上下折返笔触，间距略不齐
+                const startX = r(2, 7), endX = W - r(2, 8);
+                const half = 50 + Math.floor(Math.random() * 12);
+                const stepW = (endX - startX) / half;
+                let d = `M${startX.toFixed(1)} ${(oy + r(4.5, 7.5)).toFixed(1)}`;
+                for (let i = 1; i <= half; i++) {
+                    const x = i === half ? endX : Math.max(startX + 2, Math.min(W - 2, startX + i * stepW + r(-1.8, 1.8)));
+                    const y = i % 2 === 1 ? r(23, 26.5) : r(4.5, 7.5);
+                    d += ` L${x.toFixed(1)} ${(oy + y).toFixed(1)}`;
+                }
+                put(d, r(4.1, 5.2), r(.86, .96));
+            } else if (style === 5) { // 长锋收笔：两三道很粗的横划，两头带甩锋
+                const n = 2 + Math.floor(Math.random() * 2);
+                for (let i = 0; i < n; i++) {
+                    const cy = 8 + i * (14 / Math.max(1, n - 1)) + r(-1, 1);
+                    line(cy, r(0, 6), W - r(0, 8), r(5, 6.3), r(.9, 1), { sag: r(-2.4, 2.4), flick: true, dir: i % 2 === 0 ? -1 : 1 });
+                }
+            } else if (style === 6) { // 碎笔乱涂：短划错落、起止不齐
+                for (let i = 0; i < 7; i++) {
+                    const cy = r(5, 25);
+                    const x0 = r(2, 58), x1 = r(110, W - 4);
+                    line(cy, x0, x1, r(4.2, 5.6), r(.85, .97), { sag: r(-1.8, 1.8), flick: Math.random() < .35, dir: Math.random() < .5 ? 1 : -1 });
+                }
+            } else { // 画圈涂掉：大小圈错落叠涂，来回绕圈盖住文字
+                const loops = 14 + Math.floor(Math.random() * 4);
+                for (let i = 0; i < loops; i++) {
+                    const rx = r(8, 15), ry = r(6, 9.5);
+                    const span = W - rx * 2 - 8;
+                    const cx = Math.max(rx + 3, Math.min(W - rx - 3, rx + 4 + (loops > 1 ? i * span / (loops - 1) : span / 2) + r(-5, 5)));
+                    const cy = 16 + r(-2.5, 2.5);
+                    const rot = r(-24, 24);
+                    const d = `M${(cx - rx).toFixed(1)} ${(oy + cy).toFixed(1)} a${rx.toFixed(1)} ${ry.toFixed(1)} 0 1 0 ${(rx * 2).toFixed(1)} 0 a${rx.toFixed(1)} ${ry.toFixed(1)} 0 1 0 ${(-rx * 2).toFixed(1)} 0`;
+                    put(d, r(3.9, 5), r(.88, .97), ` transform="rotate(${rot.toFixed(1)} ${cx.toFixed(1)} ${(oy + cy).toFixed(1)})"`);
+                }
+                const fills = 11 + Math.floor(Math.random() * 4);
+                for (let i = 0; i < fills; i++) {
+                    const rx = r(5, 10.5), ry = r(4.5, 8.5);
+                    const cx = r(rx + 4, W - rx - 4), cy = r(7, 25);
+                    const rot = r(-32, 32);
+                    const d = `M${(cx - rx).toFixed(1)} ${(oy + cy).toFixed(1)} a${rx.toFixed(1)} ${ry.toFixed(1)} 0 1 0 ${(rx * 2).toFixed(1)} 0 a${rx.toFixed(1)} ${ry.toFixed(1)} 0 1 0 ${(-rx * 2).toFixed(1)} 0`;
+                    put(d, r(3.7, 4.7), r(.85, .96), ` transform="rotate(${rot.toFixed(1)} ${cx.toFixed(1)} ${(oy + cy).toFixed(1)})"`);
+                }
             }
-        };
-        /* 样式随机抽：0 浓涂块 1 张狂乱涂 2 疏朗横线 3 斜切乱涂 4 来回涂 */
-        const style = Math.floor(Math.random() * 5);
-        let skew = '';
-        if (style === 0) { // 整块浓涂：道少而粗，几乎无缝
-            for (let i = 0; i < 5; i++) bar(i, 5, { jit: .9, x0: [0, 6], end: [0, 10], w: [4.6, 6], sag: 1.4, dash: .1, op: [.94, 1] });
-            flicks(2, 22);
-        } else if (style === 1) { // 张狂乱涂：道多、出边刺毛
-            for (let i = 0; i < 9; i++) bar(i, 9, { jit: 2.2, x0: [0, 12], end: [0, 34], w: [3, 4.6], sag: 2.8, dash: .2, op: [.85, 1] });
-            flicks(6, 40);
-        } else if (style === 2) { // 疏朗横线：道间留白清晰可见
-            for (let i = 0; i < 6; i++) bar(i, 6, { jit: .7, x0: [2, 12], end: [4, 18], w: [3.4, 4.4], sag: 1.6, dash: .22, op: [.8, .95] });
-            flicks(3, 26);
-        } else if (style === 3) { // 斜切乱涂：整体带斜势
-            skew = ' transform="skewX(-7)"';
-            for (let i = 0; i < 8; i++) bar(i, 8, { jit: 1.6, x0: [0, 14], end: [0, 28], w: [3.2, 4.8], sag: 2.2, dash: .26, op: [.85, 1] });
-            flicks(4, 32);
-        } else { // 来回涂：长短不一收笔毛边
-            for (let i = 0; i < 6 + Math.floor(Math.random() * 3); i++) bar(i, 8, { jit: 1.8, x0: [0, 16], end: [0, 26], w: [3.4, 5], sag: 2.4, dash: .3, op: [.86, 1] });
-            flicks(3 + Math.floor(Math.random() * 3), 34);
         }
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><g fill="none" stroke="#2a2c28" stroke-linecap="round"${skew}>${strokes.join('')}</g></svg>`;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><g fill="none" stroke="#282a26" stroke-linecap="round" stroke-linejoin="round">${segs.join('')}</g></svg>`;
         return 'data:image/svg+xml,' + encodeURIComponent(svg).replace(/'/g, '%27');
     }
 
-    /* 信纸正文渲染：转义后把装饰标记变成可交互的墨迹/痕迹效果 */
-    function decorateLetterHtml(text, photos) {
-        let html = esc(String(text || ''));
+    /* 信纸正文渲染：转义后把「划掉心事」标记变成可交互的墨迹效果 */
+    function decorateLetterHtml(text) {
+        let html = esc(cleanLegacyDecor(text));
         html = html.replace(INK_STRIKE_RE, (m, inner) =>
             `<span class="mb-ink-strike" style="--ink-scribble:url('${makeInkScribble()}')" data-ink="${inner}" role="button" tabindex="0" aria-label="被划掉的话，点按查看">${inner}</span>`);
-        html = html.replace(TYPO_FIX_RE, (m, wrong, right) =>
-            `<span class="mb-typo"><span class="mb-typo-wrong" aria-label="涂掉的错字">${wrong}</span><span class="mb-typo-fix">${right}</span></span>`);
-        html = html.replace(TEAR_RE, (m, inner) =>
-            `<span class="mb-tear">${inner}</span>`);
-        html = html.replace(STAIN_HTML_RE, (m, kind) => {
-            const cls = { '胶带': 'mb-tape', '咖啡渍': 'mb-coffee', '折痕': 'mb-fold' }[kind] || 'mb-tape';
-            return `<span class="${cls}" aria-label="${kind}"></span>`;
-        });
-        html = html.replace(PHOTO_HTML_RE, (m, desc) => {
-            const raw = photos && photos[desc];
-            const src = raw ? (String(raw).startsWith('data:') ? raw : 'data:image/png;base64,' + raw) : '';
-            const style = src ? ` style="background-image:url('${src}')"` : '';
-            return `<span class="mb-photo"><span class="mb-photo-img${src ? ' has-photo' : ''}"${style}></span><span class="mb-photo-cap">${desc}</span></span>`;
-        });
         /* 分页切在标记中间时残留的孤立符号，兜底清掉（正文不丢） */
-        html = html.replace(/~~|\[\[|\]\]|\(\(|\)\)|&lt;&lt;|&gt;&gt;/g, '');
+        html = html.replace(/~~/g, '');
         return html;
     }
 
@@ -1150,32 +1187,14 @@
         const journals = recentJournals(role);
         if (journals) lines.push('', '下面这些是你们之间重要的共同回忆总结（非常珍贵，写信时请自然地融入这些经历和情绪，让信更有分量）：', journals);
 
-        /* 信件装饰：按角色勾选开启，AI 视内容与心情偶尔使用 */
+        /* 信件装饰：只保留「划掉心事」，按角色勾选开启，AI 视内容与心情偶尔使用 */
         const decor = (role.raw && role.raw.letterDecor) || {};
         const decorLines = [];
         if (decor.strike !== false) {
             decorLines.push('- 口是心非：当你有想说又咽回去的话，把那句原话写在两个波浪号之间，格式：~~想说又没说出口的话~~。它会被墨笔划掉，点击可以看见。只在情绪有言外之意时偶尔用，一封信最多 2 处，也可以一整封都不用。');
         }
-        if (decor.typo !== false) {
-            decorLines.push('- 手写的真实感：偶尔可以让信里出现写错的字，用 [[写错的字|改正后的字]] 表示，错字会被涂掉、旁边写上正确的字。一封信最多 1 处，也可以不用。');
-        }
-        if (decor.tear !== false) {
-            decorLines.push('- 泪痕晕染：情绪最浓的地方，可以把被泪水晕开的一小段字写在双圆括号里，格式：((被泪水晕开的几个字))。一封信最多 1 处，也可以不用。');
-        }
-        if (decor.tape !== false) {
-            decorLines.push('- 和纸胶带：可以在信里单独一行写 <<胶带>>，那里会贴上一条和纸胶带。一封信最多 2 处，也可以不用。');
-        }
-        if (decor.coffee !== false) {
-            decorLines.push('- 咖啡渍：可以在信里单独一行写 <<咖啡渍>>，那里会留一个淡淡的咖啡杯印。一封信最多 1 处，也可以不用。');
-        }
-        if (decor.fold !== false) {
-            decorLines.push('- 折痕：可以在信里单独一行写 <<折痕>>，那里会有一道把信纸折过的痕迹。一封信最多 1 处，也可以不用。');
-        }
-        if (decor.photo !== false) {
-            decorLines.push('- 随信照片：如果想随信附一张照片，写 <<照片:画面描述>>（描述是简短的中文画面，例如 <<照片:黄昏的海边，一个人走在沙滩上>>）。一封信最多 1 张，只有真的想分享某个画面时才用，也可以不用。');
-        }
         if (decorLines.length) {
-            lines.push('', '信纸装饰（可选，根据信的内容和心情决定用不用，不是每封信都要用，每次最多用其中两三种）：', ...decorLines, '除了以上格式，不要使用任何其他 markdown 或符号语法。');
+            lines.push('', '信纸装饰（可选，根据信的内容和心情决定用不用，不是每封信都要用）：', ...decorLines, '除了以上格式，不要使用任何其他 markdown 或符号语法。');
         }
         return lines.filter(Boolean).join('\n');
     }
@@ -1431,7 +1450,6 @@
             try { window.MailboxRole.syncDeliveries(toVal); } catch (e) { }
         }
         persist();
-        generateLetterPhotos(letter);
         closeModal('mb-write-modal');
         view.editing = null;
         const targetFolder = letter.to === 'self' ? 'received' : 'sent';
@@ -1451,32 +1469,7 @@
         toast(sentToast);
     }
 
-    /* ===== 随信照片：信里有 <<照片:描述>> 时用绘图工坊冲洗 ===== */
-    async function generateLetterPhotos(letter) {
-        if (!letter || !letter.content || typeof window.executeImageGeneration !== 'function') return;
-        const descs = [...new Set([...String(letter.content).matchAll(PHOTO_RE)].map((m) => m[1]))];
-        if (!descs.length) return;
-        const settings = db.workshopSettings;
-        const preset = settings && (settings.apiPresets || []).find((p) => p.id === settings.activeApiPresetId);
-        if (!settings || !preset || !preset.url || !preset.key) {
-            toast('想随信附照片的话，先去绘图工坊配好 API');
-            return;
-        }
-        if (!letter.photos) letter.photos = {};
-        for (const desc of descs) {
-            if (letter.photos[desc]) continue;
-            try {
-                const gen = Object.assign({}, settings, { positivePrompt: desc, characterPrompt: '', aspectRatio: settings.aspectRatio || '3:4' });
-                const { imageData } = await window.executeImageGeneration(gen, desc);
-                if (imageData) {
-                    letter.photos[desc] = imageData;
-                    persist();
-                }
-            } catch (e) { /* 冲洗失败保留占位，不打断 */ }
-        }
-    }
-
-    /* ===== 测试信：含全部装饰效果并逐条标注 ===== */
+    /* ===== 测试信：只含「划掉心事」 ===== */
     function insertTestLetter() {
         const letter = {
             id: 'mb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -1496,44 +1489,21 @@
             passwordHash: null,
             isUnlocked: true,
             content: [
-                '这是一封装饰效果测试信，每种效果前都标了名字，测完在最近删除里清掉就好。',
+                '这是一封装饰效果测试信，测完在最近删除里清掉就好。',
                 '',
-                '【效果一 · 划掉心事】下面这句被墨笔划掉了，点一下可以看见，再点一下收回：',
+                '【划掉心事】下面这句被墨笔划掉了，点一下可以看见，再点一下收回：',
                 '~~其实那天我紧张得手心都是汗，连你说话都没听全~~',
-                '',
-                '【效果二 · 涂改错字】错字被涂掉、旁边写了正确的字：',
-                '你借我的书，我已经看了 [[一变|一遍]]，还是舍不得还你。',
-                '',
-                '【效果三 · 泪痕晕染】被泪水晕开的一小段字：',
-                '读到这里的时候 ((眼泪把这几个字晕开了)) ，你别笑我。',
-                '',
-                '【效果四 · 和纸胶带】下面这条横着的就是胶带：',
-                '<<胶带>>',
-                '胶带下面压着我最喜欢的一句话。',
-                '',
-                '【效果五 · 咖啡渍】旁边有个淡淡的杯印：',
-                '<<咖啡渍>>',
-                '喝咖啡的时候信放得太近，留了个印子，别介意。',
-                '',
-                '【效果六 · 折痕】下面有道对角的折痕：',
-                '<<折痕>>',
-                '信纸折了两次才塞进信封。',
-                '',
-                '【效果七 · 随信照片】下面的拍立得是随信附的照片（要提前在绘图工坊配好 API，没配的话会显示「冲洗中」占位）：',
-                '<<照片:黄昏的海边，一个人走在沙滩上>>',
                 '',
                 '【彩蛋 · 火漆封印】这封信的信封背面，火漆是按角色专属颜色上的——回到信箱列表看看每个信封背面，不同角色的火漆颜色不一样。',
                 '',
                 '——信箱测试员'
-            ].join('\n'),
-            photos: {}
+            ].join('\n')
         };
         letters().unshift(letter);
         persist();
         refresh(false);
         revealLetter(letter.id);
         toast('测试信已放进收件箱');
-        generateLetterPhotos(letter);
     }
 
     /* ===== 阅读 ===== */
@@ -1556,7 +1526,6 @@
             locked: !isUnlocked(letter),
             hasPassword: hasPassword(letter),
             unlockAt: letter.unlockAt,
-            photos: letter.photos || {},
             canUnlock: hasPassword(letter) || !letter.unlockAt || new Date(letter.unlockAt).getTime() <= Date.now(),
             lockText: letter.unlockAt ? fmt(letter.unlockAt) + ' 解封。' + timeLeft(letter.unlockAt) + (hasPassword(letter) ? ' 也可以输入密码提前打开。' : '') : '输入密码后可以拆开这封信。',
             canEdit: letter.from === 'self',
@@ -1914,9 +1883,13 @@
         }
         function fillPage(element, pageIndex) {
             const page = pages[pageIndex];
-            element.querySelector('.reader-page-content').innerHTML = decorateLetterHtml(page.text, model && model.photos);
-            element.querySelector('.reader-page-heading strong').textContent = page.kind === 'reply' ? '回信' : model.sender + ' → ' + model.recipient;
-            element.querySelector('.reader-page-heading small').textContent = page.kind === 'reply' ? model.replyDate : (model.date + (model.roleStatus ? ' · ' + model.roleStatus : ''));
+            element.querySelector('.reader-page-content').innerHTML = decorateLetterHtml(page.text);
+            const heading = element.querySelector('.reader-page-heading');
+            const isReply = page.kind === 'reply';
+            heading.style.display = isReply ? '' : 'none';
+            heading.querySelector('strong').textContent = isReply ? '回信' : '';
+            heading.querySelector('small').textContent = '';
+            element.querySelector('.reader-page-date').textContent = isReply ? model.replyDate : (model.date + (model.roleStatus ? ' · ' + model.roleStatus : ''));
             element.querySelector('.reader-page-index').textContent = `${pageIndex + 1} / ${pages.length}`;
         }
         const mix = (a, b, t) => a + (b - a) * t;
@@ -2335,7 +2308,7 @@
             root.setAttribute('role', 'dialog');
             root.setAttribute('aria-modal', 'true');
             root.setAttribute('aria-label', '阅读信件');
-            root.innerHTML = `<button class="reader-close" aria-label="返回信箱">${icon('close')}</button><div class="reader-stage"><div class="reader-envelope-stage"><div class="reader-envelope-shell"><p class="reader-lock-notice" role="status" aria-live="polite" aria-atomic="true"></p><div class="reader-envelope-swipe-actions"><button class="reader-swipe-action reader-delete" aria-label="删除这封信" title="删除" hidden>${icon('remove')}</button><button class="reader-swipe-action reader-reply" aria-label="回应这封信" title="回应" hidden>${icon('reply')}</button></div><div class="reader-envelope-track"><button class="reader-envelope" aria-label="点击拆开信封" aria-description="左滑露出回应，右滑露出删除；点击信封拆信。"><span class="reader-envelope-model"><span class="reader-envelope-face reader-envelope-front"></span><span class="reader-envelope-face reader-envelope-back"><span class="reader-envelope-flap"></span><span class="reader-envelope-slip"></span><span class="reader-envelope-pocket"></span><span class="reader-envelope-details"></span></span></span></button><button type="button" class="reader-password-entry" aria-controls="readerPasswordForm" aria-expanded="false" hidden>${icon('lock')}<span>输入密码</span></button><form id="readerPasswordForm" class="reader-password-form" autocomplete="off" hidden><input class="reader-lock-password" type="password" name="letter-password" autocomplete="off" placeholder="输入密码" aria-label="解封密码"><button type="submit" class="reader-unlock" aria-label="用密码解封">${icon('next')}</button></form><button class="reader-icon reader-edit" aria-label="编辑这封信" title="编辑" hidden>${icon('edit')}</button><button class="reader-icon reader-flip" aria-label="翻转信封" title="翻转信封">${icon('flip')}</button></div></div></div><div class="reader-paper-stage" inert><div class="reader-paper-stack"><article class="reader-page reader-page-base"><header class="reader-page-header"><button class="reader-icon reader-return" aria-label="收起信纸，返回信封">${icon('back')}</button><div class="reader-page-heading"><strong></strong><small></small></div></header><div class="reader-page-content"></div><footer class="reader-page-footer"><button class="reader-icon reader-prev" aria-label="上一张信纸">${icon('back')}</button><span class="reader-page-index" role="status" aria-live="polite"></span><button class="reader-icon reader-next" aria-label="下一张信纸">${icon('next')}</button></footer></article><div class="reader-turn-shadow"></div></div></div></div>`;
+            root.innerHTML = `<button class="reader-close" aria-label="返回信箱">${icon('close')}</button><div class="reader-stage"><div class="reader-envelope-stage"><div class="reader-envelope-shell"><p class="reader-lock-notice" role="status" aria-live="polite" aria-atomic="true"></p><div class="reader-envelope-swipe-actions"><button class="reader-swipe-action reader-delete" aria-label="删除这封信" title="删除" hidden>${icon('remove')}</button><button class="reader-swipe-action reader-reply" aria-label="回应这封信" title="回应" hidden>${icon('reply')}</button></div><div class="reader-envelope-track"><button class="reader-envelope" aria-label="点击拆开信封" aria-description="左滑露出回应，右滑露出删除；点击信封拆信。"><span class="reader-envelope-model"><span class="reader-envelope-face reader-envelope-front"></span><span class="reader-envelope-face reader-envelope-back"><span class="reader-envelope-flap"></span><span class="reader-envelope-slip"></span><span class="reader-envelope-pocket"></span><span class="reader-envelope-details"></span></span></span></button><button type="button" class="reader-password-entry" aria-controls="readerPasswordForm" aria-expanded="false" hidden>${icon('lock')}<span>输入密码</span></button><form id="readerPasswordForm" class="reader-password-form" autocomplete="off" hidden><input class="reader-lock-password" type="password" name="letter-password" autocomplete="off" placeholder="输入密码" aria-label="解封密码"><button type="submit" class="reader-unlock" aria-label="用密码解封">${icon('next')}</button></form><button class="reader-icon reader-edit" aria-label="编辑这封信" title="编辑" hidden>${icon('edit')}</button><button class="reader-icon reader-flip" aria-label="翻转信封" title="翻转信封">${icon('flip')}</button></div></div></div><div class="reader-paper-stage" inert><div class="reader-paper-stack"><article class="reader-page reader-page-base"><header class="reader-page-header"><button class="reader-icon reader-return" aria-label="收起信纸，返回信封">${icon('back')}</button><div class="reader-page-heading"><strong></strong><small></small></div></header><div class="reader-page-content"></div><footer class="reader-page-footer"><button class="reader-icon reader-prev" aria-label="上一张信纸">${icon('back')}</button><div class="reader-page-footer-mid"><span class="reader-page-date"></span><span class="reader-page-index" role="status" aria-live="polite"></span></div><button class="reader-icon reader-next" aria-label="下一张信纸">${icon('next')}</button></footer></article><div class="reader-turn-shadow"></div></div></div></div>`;
             screenEl().appendChild(root);
             base = q('.reader-page-base');
             content = base.querySelector('.reader-page-content');
@@ -2908,7 +2881,7 @@
             if (!input) return;
             const char = (db.characters || []).find((c) => String(c.id) === String(input.dataset.role));
             if (!char) return;
-            if (!char.letterDecor) char.letterDecor = { strike: true, typo: true };
+            if (!char.letterDecor) char.letterDecor = { strike: true };
             char.letterDecor[input.dataset.decor] = input.checked;
             const row = input.closest('.mb-decor-row');
             if (row) {

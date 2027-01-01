@@ -473,13 +473,24 @@ body.a-mode #a-app .a-title[data-glass-ready][data-glass-tone="dark"] h1 {
     /* 平移用 transform 移动整层：不会被自身盒子裁剪，上下左右随便移都不截断 */
     transform: translate(var(--frame-dx, 0px), var(--frame-dy, 0px)) scale(var(--frame-scale, 1));
 }
+/* 养崽小螃蟹在聊天里插话：头像直接用小螃蟹当前形象，不套角色头像框/圆角/底色 */
+#a-app .a-avatar.pn-chat-av {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: 0;
+    background-color: transparent;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .08));
+}
 #a-app .a-body {
     min-width: 0;
     max-width: calc(100% - 96px);
 }
-#a-app .a-row:not(.has-av) .a-body {
-    max-width: 100%;
-}
+/* 头像隐藏时也不能让长消息从左铺到右：无气泡/有气泡统一沿用上面的宽度上限，
+   长消息像正常聊天一样在页面两侧留出距离，短消息仍按内容贴左/贴右对齐 */
 /* 图片 / 表情包消息 */
 #a-app .a-imgs img {
     display: block;
@@ -580,9 +591,9 @@ body.a-mode #a-app .a-title[data-glass-ready][data-glass-tone="dark"] h1 {
 #a-app .a-sys {
     font-size: calc(12px * var(--app-font-scale, 1));
     color: var(--a-dim);
-    background: rgba(128, 128, 128, 0.07);
-    padding: 4px 12px;
-    border-radius: 12px;
+    background: none;
+    padding: 0;
+    border-radius: 0;
     white-space: pre-wrap;
     word-break: break-word;
 }
@@ -756,17 +767,37 @@ body.a-kb-up #a-app .a-foot {
     display: none;
     width: fit-content;
     margin: 0 auto 7px;
-    padding: 7px 14px;
-    border-radius: 999px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
     font-size: calc(13px * var(--app-font-scale, 1));
+    line-height: 1.2;
     color: var(--a-dim);
-    background: var(--a-glass);
-    -webkit-backdrop-filter: blur(20px) saturate(1.7);
-    backdrop-filter: blur(20px) saturate(1.7);
-    box-shadow: 0 2px 14px rgba(0, 0, 0, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
 }
 #a-app .a-typing.on {
     display: block;
+}
+#a-app .a-typing-dots {
+    display: inline-flex;
+    align-items: baseline;
+    margin-left: 1px;
+}
+#a-app .a-typing-dots i {
+    display: inline-block;
+    font-style: normal;
+    line-height: 1;
+    font-weight: 700;
+    animation: aTypingDotBounce 1.1s ease-in-out infinite;
+}
+#a-app .a-typing-dots i:nth-child(2) { animation-delay: 0.15s; }
+#a-app .a-typing-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes aTypingDotBounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+    30% { transform: translateY(-3px); opacity: 1; }
 }
 #a-app .a-composer {
     max-width: 720px;
@@ -780,16 +811,11 @@ body.a-kb-up #a-app .a-foot {
     padding: 12px 14px 10px;
 }
 body.a-mode.a-look-glass #a-app .a-typing {
-    background: var(--lg-tint-m, rgba(255, 255, 255, 0.14));
-    -webkit-backdrop-filter: var(--lg-filter-m, blur(16px) saturate(180%) brightness(1.06));
-    backdrop-filter: var(--lg-filter-m, blur(16px) saturate(180%) brightness(1.06));
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     border: none;
-    box-shadow: var(--lg-edge-m,
-        inset 1.5px 1.5px 1px -1px rgba(255, 255, 255, 0.95),
-        inset -1.5px -1.5px 1px -1px rgba(255, 255, 255, 0.55),
-        inset 0 0 0 0.5px rgba(255, 255, 255, 0.30),
-        0 0 0 0.5px rgba(0, 0, 0, 0.06),
-        0 6px 24px rgba(0, 0, 0, 0.08));
+    box-shadow: none;
     color: var(--lg-ink-dim-m, rgba(60, 60, 67, 0.70));
 }
 body.a-mode.a-look-glass #a-app .a-composer {
@@ -831,7 +857,6 @@ body.a-mode.a-look-glass #a-chats .a-crow {
 @media (prefers-reduced-transparency: reduce) {
     body.a-mode.a-look-glass #a-app .a-iconbtn,
     body.a-mode.a-look-glass #a-app .a-title,
-    body.a-mode.a-look-glass #a-app .a-typing,
     body.a-mode.a-look-glass #a-app .a-composer,
     body.a-mode.a-look-glass #a-chats .a-crow {
         background: var(--a-glass) !important;
@@ -1971,12 +1996,16 @@ body.a-mode.aw-look #a-app #a-log {
 #a-apiset .ap-back {
     width: 38px;
     height: 38px;
+    border: 0;
+    padding: 0;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     color: #2b2a27;
     background: transparent;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
 }
 #a-splashset .ap-back svg,
 #a-apiset .ap-back svg { width: 20px; height: 20px; }
@@ -5964,3 +5993,797 @@ body.a-mode #a-app.a-scrolling .a-header {
 body.a-mode.a-look-glass #a-app.a-scrolling .a-header {
     background: linear-gradient(to bottom, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.28) 62%, rgba(255, 255, 255, 0) 100%);
 }
+
+/* ==================== Claude 角色设置：固定页面，禁止左右滑动 ==================== */
+/* 液态玻璃卡片画布比内容区更宽，会把 .content 撑出 20px 横向滚动；锁掉横向滚动与横向手势 */
+body.a-mode #chat-settings-screen,
+body.a-mode #chat-settings-screen .content {
+    overflow-x: hidden !important;
+    overflow-x: clip !important;
+    overscroll-behavior-x: none !important;
+    touch-action: pan-y !important;
+}
+
+/* ==================== Claude 模式：底栏表情入口 + 表情包/颜文字面板 ==================== */
+/* 平时隐藏；点 + 展开功能面板时出现在语音按钮右侧，复用同一个 .a-ctl 圆钮风格 */
+#a-app .a-ctl#a-sticker { display: none; }
+#a-app .a-ctl#a-sticker.on { display: flex; }
+#a-app .a-ctl#a-sticker.active { color: var(--a-text); }
+#a-app .a-composer[data-glass-ready][data-glass-tone="dark"] .a-ctl#a-sticker.active { color: rgba(255, 255, 255, .92); }
+
+/* 表情/颜文字面板：放在输入栏外面（底部输入条上方的独立浮卡），
+   形状与排列沿用 PHONE 的双耳浮卡，只把白卡/灰耳材质换成 Claude 液态玻璃 */
+#a-sticker-slot {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 2;
+}
+#a-sticker-slot:empty { display: none; }
+/* 表情浮卡和底栏连成一体：浮卡底部直角贴着输入栏顶部，输入栏打开时同样直角衔接并复用同款磨砂玻璃，中间无空隙无色差 */
+body.a-mode #a-sticker-slot:not(:empty) + .a-composer,
+body.a-mode #a-sticker-slot:not(:empty) + .a-composer[data-glass-ready] {
+    margin-top: 0;
+    background: rgba(255, 255, 255, 0.84) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+    backdrop-filter: blur(24px) saturate(180%) !important;
+    border: 0.85px solid rgba(0, 0, 0, 0.13) !important;
+    border-top: none !important;
+    border-radius: 0 0 24px 24px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(255, 255, 255, 0.55) !important;
+}
+/* 浮卡 + 输入栏作为一整块玻璃共用外轮廓落影，中间衔接处不出横向阴影线 */
+body.a-mode .a-foot:has(#a-sticker-slot:not(:empty)) {
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.10));
+}
+body.a-mode #a-sticker-slot:not(:empty) + .a-composer > canvas[data-glass-canvas] {
+    display: none !important;
+}
+body.a-mode #a-sticker-slot:not(:empty) + .a-composer[data-glass-ready]::after {
+    display: none !important;
+}
+body.a-mode #a-sticker-slot #chat-expansion-panel.visible {
+    height: min(376px, 42vh) !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+body.a-mode #a-sticker-slot #chat-expansion-panel::before { display: none !important; }
+body.a-mode #a-sticker-slot #chat-expansion-panel.sticker-float #panel-sticker-area {
+    background: transparent !important;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+/* + 里的功能网格在表情面板打开时彻底折叠隐藏 */
+body.a-mode #a-app #chat-expansion-panel.a-sticker-open #panel-function-area { display: none !important; }
+/* 双耳索引：保持 PHONE 的贴卡圆角耳形与排列，材质换成 frosted 液态玻璃 */
+#a-sticker-slot #panel-sticker-area .stk-deck {
+    padding: 0;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+#a-sticker-slot #panel-sticker-area .stk-ears {
+    height: 34px;
+    flex-shrink: 0;
+    align-items: flex-end;
+    gap: 4px;
+    padding: 0 0 0 15px;
+    box-sizing: border-box;
+}
+#a-sticker-slot #panel-sticker-area .stk-ear {
+    width: 96px;
+    min-width: 0;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 16px 16px 0 0;
+    background: rgba(255, 255, 255, 0.58);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    color: #6f6b66;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    font-weight: 500;
+    gap: 5px;
+}
+#a-sticker-slot #panel-sticker-area .stk-ear svg { width: 16px; height: 16px; }
+#a-sticker-slot #panel-sticker-area .stk-ear.active {
+    height: 36px;
+    top: 2px;
+    background:
+        radial-gradient(120% 100% at 30% 0%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 70%),
+        rgba(255, 255, 255, 0.86);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    backdrop-filter: blur(22px) saturate(170%);
+    color: #1b1b1d;
+    font-weight: 700;
+    box-shadow: 0 -3px 8px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+#a-sticker-slot #panel-sticker-area .stk-card {
+    flex: 1;
+    min-height: 0;
+    margin-top: -4px;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background:
+        radial-gradient(130% 130% at 18% 0%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0) 58%),
+        rgba(255, 255, 255, 0.84);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 0.85px solid rgba(0, 0, 0, 0.13);
+    border-bottom: none;
+    border-radius: 22px 22px 0 0;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+}
+#a-sticker-slot #panel-sticker-area .sticker-nav-row {
+    padding: 10px 12px 2px;
+    background: transparent;
+}
+#a-sticker-slot #panel-sticker-area #sticker-grid-container {
+    padding: 8px 14px 16px;
+}
+/* PHONE 表情面板的细部样式原本挂在 #chat-room-screen 下，A 模式里挂到 #a-app 下 */
+#a-app .stk-card #sticker-category-bar {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    padding: 2px 0 4px;
+    border-bottom: none;
+    background: transparent;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+#a-app .stk-card #sticker-category-bar::-webkit-scrollbar { display: none; }
+#a-app .stk-card .sticker-category-item {
+    position: static;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    padding: 0 13px;
+    margin: 0;
+    border: none;
+    outline: none;
+    border-radius: 999px;
+    background: #f5f5f7;
+    color: #6b6b70;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 500;
+    line-height: 1;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#a-app .stk-card .sticker-category-item::after {
+    display: none !important;
+    content: none !important;
+}
+#a-app .stk-card .sticker-category-item.active {
+    background: #1b1b1d;
+    color: #fff;
+    font-weight: 700;
+}
+#a-app .stk-card .sticker-category-item.is-fav { padding: 0 10px; }
+#a-app .stk-card .sticker-category-item.is-fav svg {
+    width: 15px;
+    height: 15px;
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+}
+#a-app .stk-card .sticker-category-item.is-fav.active svg {
+    fill: #fff;
+    stroke: #fff;
+}
+#a-app #sticker-grid-container {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 8px;
+    padding: 8px 14px 16px;
+    align-content: start;
+    -webkit-overflow-scrolling: touch;
+}
+#a-app #sticker-grid-container.is-empty { display: block; }
+#a-app #sticker-grid-container .sticker-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-width: 0;
+    cursor: pointer;
+}
+#a-app #sticker-grid-container .sticker-item img {
+    width: 82px;
+    height: 82px;
+    max-width: 100%;
+    object-fit: contain;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    display: block;
+    transition: transform .12s ease;
+    -webkit-user-drag: none;
+}
+#a-app #sticker-grid-container .sticker-item:active img { transform: scale(.92); }
+#a-app #sticker-grid-container .sticker-item-name {
+    font-size: calc(11px * var(--app-font-scale, 1));
+    margin-top: 3px;
+    color: #8a8a8e;
+    width: 100%;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#a-app #sticker-grid-container.is-jjwxc {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px 3px;
+    padding: 8px 12px 14px;
+}
+#a-app #sticker-grid-container.is-jjwxc .sticker-item img {
+    width: 36px;
+    height: 36px;
+    max-width: 100%;
+    border-radius: 0;
+}
+#a-app #sticker-grid-container.is-jjwxc .sticker-item-name { display: none; }
+#a-app #sticker-grid-container.kao { display: block; padding: 0; }
+#a-app #sticker-grid-container .kaomoji-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    padding: 8px 12px 16px;
+    align-content: start;
+}
+#a-app #sticker-grid-container .kaomoji-item {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    height: auto;
+    padding: 6px 4px;
+    border-radius: 14px;
+    background: #f6f6f7;
+    border: 1px solid #efeff1;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    line-height: 1.2;
+    color: #1b1b1d;
+    font-family: -apple-system, "PingFang SC", sans-serif;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 1;
+    cursor: pointer;
+    transition: background .15s ease, transform .12s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+#a-app #sticker-grid-container .kaomoji-item:active {
+    background: #1b1b1d;
+    color: #fff;
+    transform: scale(.96);
+}
+
+/* ==================== Claude 开屏语：新设置页 / 语录库 ==================== */
+#a-splashset .ss-lib-card {
+    padding: 0;
+    overflow: hidden;
+}
+#a-splashset .ss-lib-row {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    cursor: pointer;
+    border-radius: 18px;
+    -webkit-tap-highlight-color: transparent;
+}
+#a-splashset .ss-lib-row:active { background: #fbf9f4; }
+#a-splashset .ss-lib-ico {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    background: #fbeee7;
+    color: #c96442;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}
+#a-splashset .ss-lib-ico svg { width: 21px; height: 21px; }
+#a-splashset .ss-lib-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+#a-splashset .ss-lib-title {
+    font-size: calc(14.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #2b2a27;
+    line-height: 1.35;
+}
+#a-splashset .ss-lib-sub {
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    color: #a09b90;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#a-splashset .ss-lib-arrow {
+    color: #c8c3b8;
+    display: flex;
+    align-items: center;
+    flex: none;
+}
+#a-splashset .ss-lib-arrow svg { width: 18px; height: 18px; }
+#a-splashset .ss-seg {
+    display: flex;
+    gap: 2px;
+    background: #f5f2ea;
+    border-radius: 999px;
+    padding: 3px;
+}
+#a-splashset .ss-seg button {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    color: #8a867c;
+    padding: 8px 4px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+#a-splashset .ss-seg button.on {
+    background: #ffffff;
+    color: #c96442;
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgba(60, 50, 35, 0.08);
+}
+
+/* 全屏语录库 */
+#a-splashlib {
+    position: fixed;
+    inset: 0;
+    z-index: 1560;
+    background: #f7f5ee;
+    opacity: 0;
+    transition: opacity .28s ease;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+    color: #2b2a27;
+}
+#a-splashlib.in { opacity: 1; }
+#a-splashlib .ap-page {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    box-sizing: border-box;
+}
+#a-splashlib .sl-head {
+    flex: none;
+    display: grid;
+    grid-template-columns: 48px 1fr 92px;
+    align-items: center;
+    gap: 4px;
+    padding: calc(12px + env(safe-area-inset-top)) 12px 8px;
+}
+#a-splashlib .sl-back {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #2b2a27;
+    cursor: pointer;
+    justify-self: start;
+}
+#a-splashlib .sl-back svg { width: 20px; height: 20px; }
+#a-splashlib .ap-title {
+    text-align: center;
+    font-size: calc(16.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #2b2a27;
+}
+#a-splashlib .sl-head-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+}
+#a-splashlib .sl-hbtn {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #2b2a27;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    font: inherit;
+    flex: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#a-splashlib .sl-hbtn svg { width: 20px; height: 20px; }
+#a-splashlib .sl-hbtn:active { background: #eeeae0; }
+#a-splashlib .sl-hbtn.is-text {
+    width: auto;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: #fbeee7;
+    color: #c96442;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+}
+#a-splashlib .sl-tabs {
+    flex: none;
+    display: flex;
+    gap: 6px;
+    padding: 2px 16px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+#a-splashlib .sl-tabs::-webkit-scrollbar { display: none; }
+#a-splashlib .sl-tab {
+    flex: none;
+    border: 0;
+    background: #efebe1;
+    color: #8a867c;
+    font: inherit;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    padding: 7px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .18s ease, color .18s ease;
+}
+#a-splashlib .sl-tab.on {
+    background: #c96442;
+    color: #ffffff;
+    font-weight: 600;
+}
+#a-splashlib .sl-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 2px 16px calc(98px + env(safe-area-inset-bottom));
+}
+#a-splashlib .sl-empty {
+    padding: 46px 0;
+    text-align: center;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #a9a49a;
+}
+#a-splashlib .sl-row {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 13px 14px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    box-shadow: 0 2px 10px rgba(60, 50, 35, 0.05);
+}
+#a-splashlib .sl-row-text {
+    flex: 1;
+    min-width: 0;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
+    line-height: 1.65;
+    color: #2b2a27;
+    word-break: break-word;
+    white-space: pre-line;
+}
+#a-splashlib .sl-row-acts {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: -3px -4px -3px 0;
+}
+#a-splashlib .sl-iact {
+    width: 31px;
+    height: 31px;
+    border: 0;
+    border-radius: 50%;
+    background: #f5f2ea;
+    color: #6b675e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#a-splashlib .sl-iact svg { width: 15px; height: 15px; }
+#a-splashlib .sl-iact.danger { color: #b3492e; background: #fbeee9; }
+#a-splashlib .sl-fab {
+    position: absolute;
+    right: 18px;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    width: 52px;
+    height: 52px;
+    border: 0;
+    border-radius: 50%;
+    background: #c96442;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    z-index: 5;
+    box-shadow: 0 6px 18px rgba(201, 100, 66, 0.35);
+    transition: transform .15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+#a-splashlib .sl-fab svg { width: 24px; height: 24px; }
+#a-splashlib .sl-fab:active { transform: scale(0.94); }
+#a-splashlib .sl-modal-host {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 20;
+}
+#a-splashlib .sl-modal {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    box-sizing: border-box;
+    background: rgba(35, 31, 25, 0.34);
+    opacity: 0;
+    transition: opacity .18s ease;
+    pointer-events: auto;
+}
+#a-splashlib .sl-modal.show { opacity: 1; }
+#a-splashlib .sl-modal-clean { background: transparent; }
+#a-splashlib .sl-sheet {
+    width: 100%;
+    max-width: 342px;
+    max-height: 84vh;
+    box-sizing: border-box;
+    background: #fffdf9;
+    border-radius: 22px;
+    padding: 18px 16px 14px;
+    box-shadow: 0 18px 50px rgba(40, 32, 20, 0.2);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transform: translateY(8px) scale(0.98);
+    transition: transform .18s ease;
+}
+#a-splashlib .sl-modal.show .sl-sheet { transform: none; }
+#a-splashlib .sl-sheet-title {
+    flex: none;
+    text-align: center;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #2b2a27;
+    letter-spacing: 0.02em;
+}
+#a-splashlib .sl-confirm .sl-sheet { max-width: 300px; padding: 20px 16px 12px; }
+#a-splashlib .sl-confirm .sl-sheet-title { padding: 2px 0 2px; }
+#a-splashlib .sl-input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #e8e4da;
+    background: #faf9f5;
+    border-radius: 14px;
+    padding: 11px 12px;
+    font: inherit;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    line-height: 1.6;
+    color: #2b2a27;
+    resize: none;
+    min-height: 96px;
+}
+#a-splashlib .sl-input:focus { outline: none; border-color: #c96442; }
+#a-splashlib .sl-sheet-btns {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+#a-splashlib .ap-btn {
+    border: 0;
+    background: #c96442;
+    color: #ffffff;
+    font: inherit;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    padding: 9px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+#a-splashlib .ap-btn.ghost {
+    background: transparent;
+    color: #8a867c;
+    font-weight: 500;
+}
+#a-splashlib .ap-btn.danger { background: #b3492e; }
+#a-splashlib .sl-gen-sheet { max-height: 82vh; gap: 10px; }
+#a-splashlib .sl-gen-base {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f7f5ee;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #2b2a27;
+}
+#a-splashlib .sl-gen-pill {
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: #c96442;
+    background: #fbeee7;
+    padding: 3px 8px;
+    border-radius: 999px;
+}
+#a-splashlib .sl-hol-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    color: #8a867c;
+    gap: 8px;
+}
+#a-splashlib .sl-hol-tools { display: flex; gap: 12px; flex: none; }
+#a-splashlib .sl-hol-tools button {
+    border: 0;
+    background: transparent;
+    color: #c96442;
+    font: inherit;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    cursor: pointer;
+    padding: 2px 0;
+}
+#a-splashlib .sl-hol-scroll {
+    flex: 1;
+    min-height: 0;
+    max-height: 46vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 2px;
+}
+#a-splashlib .sl-hol-group { margin-bottom: 12px; }
+#a-splashlib .sl-hol-group:last-child { margin-bottom: 2px; }
+#a-splashlib .sl-hol-gtitle {
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    color: #a9a49a;
+    letter-spacing: 0.08em;
+    margin: 2px 0 7px;
+}
+#a-splashlib .sl-hol-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+}
+#a-splashlib .sl-hol-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 7px 6px;
+    border-radius: 10px;
+    background: #f8f6f0;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: #4a4740;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#a-splashlib .sl-hol-item input { display: none; }
+#a-splashlib .sl-hol-item i {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    border-radius: 4px;
+    border: 1.5px solid #d6d0c3;
+    background: #ffffff;
+    position: relative;
+    box-sizing: border-box;
+    transition: background .15s ease, border-color .15s ease;
+}
+#a-splashlib .sl-hol-item input:checked + i {
+    background: #c96442;
+    border-color: #c96442;
+}
+#a-splashlib .sl-hol-item input:checked + i::after {
+    content: '';
+    position: absolute;
+    left: 3.5px;
+    top: 0.5px;
+    width: 4px;
+    height: 8px;
+    border: solid #ffffff;
+    border-width: 0 1.8px 1.8px 0;
+    transform: rotate(45deg);
+}
+#a-splashlib .sl-hol-item span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#a-splashlib .sl-hol-item input:checked ~ span {
+    color: #c96442;
+    font-weight: 600;
+}
+#a-splashlib .sl-loading-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 24px;
+    border-radius: 18px;
+    background: rgba(255, 253, 249, 0.97);
+    box-shadow: 0 12px 35px rgba(40, 32, 20, 0.18);
+    font-size: calc(13.5px * var(--app-font-scale, 1));
+    color: #4a4740;
+}
+#a-splashlib .sl-spinner {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    border-radius: 50%;
+    border: 2px solid #e8e4da;
+    border-top-color: #c96442;
+    animation: slspin .8s linear infinite;
+}
+@keyframes slspin { to { transform: rotate(360deg); } }

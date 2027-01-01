@@ -122,12 +122,86 @@
     const slideStatus=slide?slide.querySelector('.alw-slide-status'):null;
     const slideBed=slide?slide.querySelector('.alw-slide-bed'):null;
     const slideLens=slide?slide.querySelector('.alw-slide-lens'):null;
+    const slideGlassCanvas=slide?slide.querySelector('.alw-slide-glass'):null;
     const slidePhoto=root.querySelector('.alw-photo');
     const thumbSpring={x:0,v:0},collapseSpring={x:0,v:0};
     /* 膜鼓包：拇指按住/行进时把轨道向外顶出一点（BULGE .043·h，宽 1.35·半径，欠阻尼会晃一下） */
-    const slideState={max:0,width:0,height:96,target:0,dragging:false,pointerId:null,startX:0,startPos:0,confirmed:false,success:false,entered:false,raf:0,last:0,touched:false,membrane:{x:0,v:0},rect:null,photo:null,lensSrc:''};
+    const slideState={max:0,width:0,height:96,target:0,dragging:false,pointerId:null,startX:0,startPos:0,confirmed:false,success:false,entered:false,raf:0,last:0,touched:false,membrane:{x:0,v:0},rect:null,photo:null,lensSrc:'',sampleCanvas:null,rimKey:'',glass:null,glassInit:false};
     const slideSmooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)};
-    function slideMeasure(){if(!slide)return;const w=slide.clientWidth,h=slide.clientHeight;slideState.width=w||0;slideState.height=h||96;slideState.max=Math.max(0,w-(h||96));const r=slide.getBoundingClientRect();slideState.rect={x:r.left,y:r.top};if(slidePhoto){const p=slidePhoto.getBoundingClientRect();slideState.photo={x:p.left,y:p.top,w:p.width,h:p.height};const src=slidePhoto.currentSrc||slidePhoto.src;if(slideLens&&src&&src!==slideState.lensSrc){slideLens.style.backgroundImage='url("'+src+'")';slideState.lensSrc=src}}}
+    /* 圆片边缘反光：照官方 Slide to Confirm 的 mirror 思路，从圆片周围的背景图取色并考虑与圆内底色的差异，
+       生成一圈柔和、随背景变化的 conic-gradient（不再写死白色光圈） */
+    function slideSampleRim(){
+      if(!slide||!slideState.rect)return;
+      const src=backdrop||(slidePhoto&&slidePhoto.naturalWidth?slidePhoto:null);
+      if(!src)return;
+      const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
+      if(!sw||!sh)return;
+      const rr=root.getBoundingClientRect();
+      if(!rr.width||!rr.height)return;
+      const key=[sw,sh,Math.round(rr.width),Math.round(rr.height),Math.round(slideState.rect.x),Math.round(slideState.rect.y),Math.round(slideState.width),Math.round(slideState.height)].join('|');
+      if(slideState.rimKey===key)return;
+      const CW=160,CH=Math.max(2,Math.round(CW*sh/sw));
+      const sc=slideState.sampleCanvas||(slideState.sampleCanvas=make(CW,CH));
+      if(sc.width!==CW||sc.height!==CH){sc.width=CW;sc.height=CH}
+      const ctx2=sc.getContext('2d',{willReadFrequently:true});
+      let px;try{ctx2.clearRect(0,0,CW,CH);ctx2.drawImage(src,0,0,CW,CH);px=ctx2.getImageData(0,0,CW,CH).data}catch(_){return}
+      const sample=(x,y,r)=>{
+        const u=Math.round((x-rr.left)/rr.width*CW),v=Math.round((y-rr.top)/rr.height*CH);
+        let a=0,b=0,c=0,n=0;
+        for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+          const xx=Math.min(CW-1,Math.max(0,u+dx)),yy=Math.min(CH-1,Math.max(0,v+dy)),k=(yy*CW+xx)*4;
+          a+=px[k];b+=px[k+1];c+=px[k+2];n++;
+        }
+        return [a/n/255,b/n/255,c/n/255];
+      };
+      const ss=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)};
+      const d=(slideState.height||96)-8,r=d/2;
+      const tx=clamp(thumbSpring.x,0,slideState.max||0);
+      const cx=slideState.rect.x+4+tx+r,cy=slideState.rect.y+4+r;
+      const reach=clamp(d*.55,24,96);
+      const patch=Math.max(2,Math.round(CW/rr.width*reach*.35));
+      const N=24,glowStops=[],lineStops=[],wt=[.25,.35,.4],ts=[.4,.7,1];
+      for(let i=0;i<N;i++){
+        const ang=i/N*Math.PI*2,dx=Math.sin(ang),dy=-Math.cos(ang);
+        let seen=[0,0,0];
+        for(let j=0;j<3;j++){
+          const q=sample(cx+dx*(r+reach*ts[j]),cy+dy*(r+reach*ts[j]),patch),w=wt[j];
+          seen[0]+=q[0]*w;seen[1]+=q[1]*w;seen[2]+=q[2]*w;
+        }
+        const under=sample(cx+dx*r*.72,cy+dy*r*.72,Math.max(2,Math.round(patch*.7)));
+        const smax=Math.max(seen[0],seen[1],seen[2],1e-4),sat=ss(.08,.5,smax)*.6;
+        const bounce=[0,1,2].map(k=>clamp(1+(seen[k]/smax-1)*sat,0,1));
+        const right=Math.max(dx,0),left=Math.max(-dx,0),down=Math.max(dy,0),up=Math.max(-dy,0);
+        const fall=Math.exp(-Math.pow(dy*r/30,2));
+        const studio=right*right*fall*.9+left*left*.55+down*down*.22+up*up*.24;
+        const lightAmt=.07+studio*.27;
+        const diff=[(seen[0]-under[0])*1.8,(seen[1]-under[1])*1.8,(seen[2]-under[2])*1.8];
+        const denom=Math.max(Math.abs(diff[0]),Math.abs(diff[1]),Math.abs(diff[2]),1e-4);
+        const mirrorAmt=Math.min(1,denom);
+        const base=[0,1,2].map(k=>{
+          let v=1;
+          v+=(bounce[k]-v)*Math.min(1,down*.55);
+          v+=(bounce[k]*.92-v)*Math.min(1,left*.8);
+          return v;
+        });
+        const mcol=[0,1,2].map(k=>clamp(under[k]+diff[k]/denom,0,1));
+        const mlum=Math.max(mcol[0],mcol[1],mcol[2]);
+        /* 只把比底色更亮的周围颜色映进边光，避免高反差边界处出现脏黑边 */
+        const mw=mirrorAmt*ss(.24,.58,mlum);
+        const glowCol=[0,1,2].map(k=>clamp(base[k]+(mcol[k]-base[k])*mw,0,1));
+        const glowAlpha=Math.min(.68,lightAmt*.52+mw*.58);
+        const lBase=[0,1,2].map(k=>clamp(1+(bounce[k]-1)*Math.min(1,left*.26+down*.16+up*.06),0,1));
+        const lcol=[0,1,2].map(k=>clamp(lBase[k]+(mcol[k]-lBase[k])*mw,0,1));
+        const lineAlpha=clamp(.16+studio*.34+mw*.78,.16,.95);
+        const deg=Math.round(i*360/N)+'deg';
+        glowStops.push('rgba('+glowCol.map(k=>Math.round(k*255)).join(',')+','+glowAlpha.toFixed(3)+') '+deg);
+        lineStops.push('rgba('+lcol.map(k=>Math.round(k*255)).join(',')+','+lineAlpha.toFixed(3)+') '+deg);
+      }
+      slide.style.setProperty('--alw-glow','conic-gradient(from 0deg,'+glowStops.join(',')+')');
+      slide.style.setProperty('--alw-line','conic-gradient(from 0deg,'+lineStops.join(',')+')');
+      slideState.rimKey=key;
+    }
+    function slideMeasure(){if(!slide)return;const w=slide.clientWidth,h=slide.clientHeight;slideState.width=w||0;slideState.height=h||96;slideState.max=Math.max(0,w-(h||96));const r=slide.getBoundingClientRect();slideState.rect={x:r.left,y:r.top};if(slidePhoto){const p=slidePhoto.getBoundingClientRect();slideState.photo={x:p.left,y:p.top,w:p.width,h:p.height};const src=slidePhoto.currentSrc||slidePhoto.src;if(slideLens&&src&&src!==slideState.lensSrc){slideLens.style.backgroundImage='url("'+src+'")';slideState.lensSrc=src}}slideSampleRim()}
     function slideApply(){
       if(!slide)return;
       const max=slideState.max||1,x=clamp(thumbSpring.x,0,slideState.max),p=clamp(x/max,0,1),c=clamp(collapseSpring.x,0,1);
@@ -165,6 +239,80 @@
         slideBed.style.clipPath='path("M'+x0.toFixed(1)+' '+(8-g(x0)).toFixed(2)+top+'A'+r+' '+r+' 0 0 1 '+x1.toFixed(1)+' '+(8+d+g(x1)).toFixed(2)+bot+'A'+r+' '+r+' 0 0 1 '+x0.toFixed(1)+' '+(8-g(x0)).toFixed(2)+'Z")';
       }
       slide.setAttribute('aria-valuenow',String(Math.round(p*100)));
+      const G=slideState.glass;
+      if(G&&G.view){G.view.dirty=true;if(G.engine&&G.engine.wake)G.engine.wake()}
+    }
+    /* ── 官网 LiquidGlass WebGL 引擎：完全按 liquidglass.onemorethink.dev Slide to Confirm 的 hybrid face + mirror 参数渲染 ── */
+    const slideLerp=(a,b,n)=>a+(b-a)*n;
+    const SLIDE_GLASS_LIGHT={gamma:1.4,lift:128/255,gain:.55,curve:.06,saturation:1.2,shine:.198,sheen:.099,hairline:.38,hairlineCap:.3};
+    const SLIDE_GLASS_DARK={gamma:.8,lift:30/255,gain:.83,curve:.405,saturation:1.3,shine:.275,sheen:.0825,hairline:.46,hairlineCap:0};
+    function slideGlassFace(surface,w,h,dark){
+      const s=dark?SLIDE_GLASS_DARK:SLIDE_GLASS_LIGHT;
+      const c=Math.max(1,Math.min(w,h));
+      const l=clamp((c-64)/96,0,1);
+      const u={y:7,sigma:2.2,alpha:.012},d={y:8,sigma:12,alpha:.06};
+      const out={gamma:s.gamma,lift:s.lift,gain:s.gain,curve:s.curve,saturation:s.saturation,
+        shine:s.shine*(surface==='hybrid'?1.5:1),sheen:s.sheen,
+        hairline:surface==='hybrid'&&dark?0:s.hairline,hairlineCap:surface==='hybrid'&&dark?0:s.hairlineCap,
+        dark:!!dark,bezel:Math.min(20,c*.25),pull:1,
+        shadow:{y:slideLerp(u.y,d.y,l),sigma:slideLerp(u.sigma,d.sigma,l),alpha:slideLerp(u.alpha,d.alpha,l)}};
+      if(surface==='hybrid'&&dark){out.gain=.62;out.curve=.34;out.kitLight=.6}
+      return out;
+    }
+    function initSlideGlass(){
+      if(!slide||!slideGlassCanvas||slideState.glassInit)return;
+      slideState.glassInit=true;
+      const G={engine:null,view:null,drawn:false,ready:false,failed:false,press:{x:0,v:0},surface:[.22,.34,.55],surfaceReady:false};
+      slideState.glass=G;
+      const fail=err=>{G.failed=true;slide.classList.remove('glass-webgl');slide.dataset.glassRenderer='fallback';try{slide.dataset.glassError=String(err&&err.message||err)}catch(_){}};
+      import('./vendor/liquid-glass-engine.js?v=1').then(mod=>{
+        if(stopped||!slide||!slideGlassCanvas)return;
+        let engine=null;try{engine=mod&&mod.x?mod.x():null}catch(err){fail(err);return}
+        if(!engine||!engine.add){fail('engine unavailable');return}
+        let ctx=null;try{ctx=slideGlassCanvas.getContext('2d')}catch(err){fail(err);return}
+        if(!ctx){fail('canvas 2d unavailable');return}
+        G.engine=engine;
+        const A=88,C=.9,j=4,y=Math.round(A*.75+12)+16,b=Math.round(A*.3+6),padX=Math.round(A*1.1+8);
+        let drawnOnce=false;
+        const view={
+          canvas:slideGlassCanvas,ctx,dirty:true,visible:true,
+          step:()=>{if(!drawnOnce){view.dirty=true;return true}return false},
+          lens:()=>{
+            const hr=slide.getBoundingClientRect();
+            const O=Math.max(1,slideState.width||slide.clientWidth||256),k=slideState.height||96;
+            if(!G.surfaceReady&&backdrop){try{const cv=make(1,1),sx=cv.getContext('2d');sx.drawImage(backdrop,0,0,1,1);const d=sx.getImageData(0,0,1,1).data;G.surface=[d[0]/255,d[1]/255,d[2]/255];G.surfaceReady=true}catch(_){}}
+            const viewLeft=hr.left-y,viewTop=hr.top-b;
+            const paintBg=c2=>{
+              const rr=root.getBoundingClientRect(),src=backdrop||photo;
+              if(src&&rr.width>0){try{c2.drawImage(src,rr.left-viewLeft,rr.top-viewTop,rr.width,rr.height);return}catch(_){}}
+              c2.fillStyle='#8fb3df';c2.fillRect(0,0,O+padX*2,k+b+padX);
+            };
+            const press=clamp(G.press.x,0,1);
+            const u=Math.min(1-press,.9999);
+            const face=slideGlassFace('hybrid',A,A,true);
+            face.share=u;face.frost=10;
+            const thumbX=clamp(thumbSpring.x,0,slideState.max||0);
+            const ne=j+thumbX+A/2;
+            return {
+              left:-y,top:-b,width:O+padX*2,height:k+b+padX,unit:A/80,
+              cx:y+ne,cy:b+k/2,hx:A/2,hy:A/2,radius:999,bodyX:0,
+              bevel:slideLerp(80*.42,62*C,press),
+              shadow:.12*slideLerp(.55,1,press),
+              shadowSoftness:34*C*slideLerp(.6,1,press),
+              shadowOffset:22*C*slideLerp(.5,1,press),
+              strength:1,face,color:[1,1,1],surface:G.surface,edgeClear:0,
+              refraction:{paint:c2=>{paintBg(c2)},refract:37*C,magnify:.12*press,dispersion:.12,blurCenter:.35,blurEdge:2.2,frost:0,part:true},
+              cursorLight:false,pointerLight:false,
+              reflection:{height:A,paint:c2=>{paintBg(c2)}},
+              screenX:hr.left+ne,screenY:hr.top+k/2
+            };
+          },
+          drawn:()=>{drawnOnce=true;G.drawn=true;if(!G.ready){G.ready=true;slide.classList.add('glass-webgl');slide.dataset.glassRenderer='webgl2'}},
+          lost:()=>{fail('context lost')}
+        };
+        G.view=view;
+        try{engine.add(view);slide.dataset.glassRenderer='loading'}catch(err){fail(err);return}
+      }).catch(err=>fail(err));
     }
     function slideSpringStep(s,target,omega,zeta,dt){const f=1+2*dt*zeta*omega,hoo=dt*omega*omega,hhoo=dt*hoo,det=f+hhoo;const x=(f*s.x+dt*s.v+hhoo*target)/det,v=(s.v+hoo*(target-s.x))/det;s.x=x;s.v=v}
     function slideFrame(now){
@@ -175,6 +323,7 @@
       if(slideState.confirmed)slideSpringStep(collapseSpring,1,13.4,1,dt);
       const mGoal=(slideState.dragging||(slideState.confirmed&&!slideState.success))?1:0;
       slideSpringStep(slideState.membrane,mGoal,24,.32,dt);
+      if(slideState.glass)slideSpringStep(slideState.glass.press,slideState.dragging?1:0,16,.6,dt);
       if(thumbSpring.x<0){thumbSpring.x=0;thumbSpring.v=0}
       if(thumbSpring.x>slideState.max){thumbSpring.x=slideState.max;thumbSpring.v=0}
       if(collapseSpring.x<0){collapseSpring.x=0;collapseSpring.v=0}
@@ -182,10 +331,13 @@
       slideApply();
       const thumbDone=Math.abs(thumbSpring.x-slideState.target)<.4&&Math.abs(thumbSpring.v)<4;
       const memDone=Math.abs(slideState.membrane.x-mGoal)<.02&&Math.abs(slideState.membrane.v)<3;
+      const pressGoal=slideState.dragging?1:0;
+      const pressDone=!slideState.glass||(Math.abs(slideState.glass.press.x-pressGoal)<.01&&Math.abs(slideState.glass.press.v)<.05);
       const drawn=!slideState.confirmed||collapseSpring.x>.994;
-      if(!slideState.dragging&&thumbDone&&drawn&&memDone){
+      if(!slideState.dragging&&thumbDone&&drawn&&memDone&&pressDone){
         thumbSpring.x=slideState.target;thumbSpring.v=0;
         if(slideState.confirmed){collapseSpring.x=1;collapseSpring.v=0}
+        if(slideState.glass){slideState.glass.press.x=pressGoal;slideState.glass.press.v=0}
         slideApply();slideState.raf=0;slideState.last=0;
         if(!slideState.confirmed)slide.classList.remove('traveling','holding');
         if(slideState.confirmed&&!slideState.success&&slideState.target>=slideState.max)slideSuccess();
@@ -258,6 +410,7 @@
         if(slideState.target>=slideState.max*SLIDE_THRESHOLD)slideConfirm();else{slideState.target=0;slideKick()}
       });
       slideMeasure();slideApply();
+      initSlideGlass();
       /* 静置时每 4.2s 轻推一下拇指，告诉用户可以拖（与组件一致） */
       if(!reduce)setInterval(()=>{
         if(slideState.touched||slideState.entered||slideState.confirmed||slideState.dragging||document.hidden)return;
@@ -292,7 +445,8 @@
           for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=Math.min(NY-1,Math.floor(y/H*NY))*NX+Math.min(NX-1,Math.floor(x/W*NX)),gx=gradientX[k],gy=gradientY[k];if(Math.abs(gx)+Math.abs(gy)<.003)continue;const sx=clamp(Math.round(x+gx*14*RIPPLE_P),0,W-1),sy=clamp(Math.round(y+gy*14*RIPPLE_P),0,H-1),si=(sy*W+sx)*4,di=(y*W+x)*4,light=(-gx*.42-gy*.78)*77*RIPPLE_LIGHT;for(let ch=0;ch<3;ch++)dst[di+ch]=clamp(src[si+ch]+light,0,255)}
           for(const q of rain){const age=clock-q.born,cx=q.x*W,cy=q.y*H,r=age*RW_EXPAND*W,band=Math.max(8,RW_WIDTH*W*1.15),fade=1-clamp(age-(RW_LIFE-1),0,1);for(let y=Math.max(0,Math.floor(cy-r-band));y<Math.min(H,cy+r+band);y++)for(let x=Math.max(0,Math.floor(cx-r-band));x<Math.min(W,cx+r+band);x++){const dx=x-cx,dy=y-cy,dist=Math.hypot(dx,dy);if(dist<1||Math.abs(dist-r)>band)continue;const phase=(dist-r)/W+.002*Math.sin(Math.atan2(dy,dx)*2),env=Math.exp(-Math.pow(phase/RW_WIDTH,2))*Math.exp(-age*RW_DECAY)*Math.min(1,age/.3)*fade,wave=Math.sin(phase*RW_FREQ)*env*q.power,px=rippleOn?1.6:7*RIPPLE_P,sx=clamp(Math.round(x+dx/dist*wave*px),0,W-1),sy=clamp(Math.round(y+dy/dist*wave*px),0,H-1),si=(sy*W+sx)*4,di=(y*W+x)*4,light=(-.447*dx-.894*dy)/dist*wave*RW_LIGHT_PX*RIPPLE_LIGHT;for(let ch=0;ch<3;ch++)dst[di+ch]=clamp(dst[di+ch]+src[si+ch]-src[di+ch]+light,0,255)}}ctx.putImageData(raw,0,0)
         };if(root.dataset.renderer!=='fallback')root.dataset.renderer='canvas';
-      }raf=requestAnimationFrame(frame)
+      }raf=requestAnimationFrame(frame);
+      if(slideState.glass&&slideState.glass.view){slideState.glass.view.dirty=true;if(slideState.glass.engine&&slideState.glass.engine.wake)slideState.glass.engine.wake()}
     }
     function frame(now){try{if(stopped||!root.isConnected)return;if(root.classList.contains('mist-ripple')){reveal();previous=now;raf=requestAnimationFrame(frame);return}if(entered||!nativeActive||document.hidden){previous=now;raf=requestAnimationFrame(frame);return}if(now-previous<32){raf=requestAnimationFrame(frame);return}const dt=previous?Math.min(.06,(now-previous)/1000):.033;previous=now;clock+=dt;updateRain(clock);updateWater();let clearedPixels=0;for(let i=0;i<amount.length;i++){const a=remaining(i,now);mi.data[i*4+3]=Math.round(a*255);if(a>.2)clearedPixels++;if(a<.0001)amount[i]=0}mc.putImageData(mi,0,0);root.dataset.clearedPixels=String(clearedPixels);if(render)render();root.dataset.frame=String((Number(root.dataset.frame)||0)+1);reveal();raf=requestAnimationFrame(frame)}catch(error){root.dataset.frameError=String(error&&error.message||error);stopped=true}}
     window.mistSplashEnvironment=config=>{
@@ -309,7 +463,7 @@
     const tryStart=()=>{
       attempts++;
       const run=()=>{
-        try{paintText();updateWater();setup()}
+        try{paintText();updateWater();setup();slideMeasure();slideApply()}
         catch(error){
           console.error('Mist splash failed',error);
           root.dataset.startError=String(error&&error.message||error);

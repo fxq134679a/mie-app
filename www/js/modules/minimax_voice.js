@@ -718,6 +718,45 @@
         return lastAudio;
     }
 
+    /* ===== 群聊「自动生成语音」：只合成并写入缓存，不打断当前正在播的语音 =====
+       缓存 key 和普通 speak() 一致（voiceId + '|' + 原文），点气泡上的小喇叭直接命中缓存播放。 */
+    async function synthAutoVoiceBlob(text, voiceId) {
+        var cfg = load();
+        if (!cfg.apiKey) throw new Error('请先在设置中配置 API Key');
+        var vid = cleanVoiceId(voiceId);
+        if (!vid) throw new Error('未设置音色ID');
+        var spoken = stripMarkers(String(text || ''));
+        if (!spoken) throw new Error('没有可朗读的内容');
+        var cached = await getCachedAudio(spoken, vid);
+        if (cached && cached.size) return cached;
+        var model = cfg.voiceModel || MM_DEFAULT_MODEL;
+        var synth = await minimaxT2A(cfg, {
+            model: model,
+            text: spoken,
+            stream: false,
+            voice_setting: { voice_id: vid, speed: 1.0, vol: 1.0, pitch: 0 },
+            audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 }
+        });
+        var hex = synth.audioHex;
+        var bytes = new Uint8Array(hex.length / 2);
+        for (var i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
+        var blob = new Blob([bytes], { type: 'audio/mpeg' });
+        putCachedAudio(spoken, vid, blob);
+        return blob;
+    }
+    async function prepareAutoVoice(text, voiceId) {
+        var blob = await synthAutoVoiceBlob(text, voiceId);
+        return !!(blob && blob.size);
+    }
+    async function playAutoVoice(text, voiceId) {
+        var vid = cleanVoiceId(voiceId);
+        if (!vid) throw new Error('未设置音色ID');
+        if (_currentAudio) { _currentAudio.pause(); _currentAudio = null; }
+        var blob = await synthAutoVoiceBlob(text, vid);
+        if (!blob || !blob.size) throw new Error('语音生成失败');
+        return playBlob(blob);
+    }
+
     /* 场景音/动作音的标记绝不能进 TTS，MiniMax 会把「水声」当正文一字一顿念出来。
        speakSequence 分段时已经剥过，这里兜住直接调 speak 的调用方（通话、备忘录回放）。 */
     async function speak(text, characterId) {
@@ -2127,5 +2166,5 @@
         };
     }
 
-    window.MinimaxVoice = { speak, speakSequence, playSfx, needsSequence, planVoice, bedForStore, stripMarkers, ambEnabled, stop, stopBedSoft: stopBed, playBedStored: startBed, resolveVoiceId, resolveEngine, resolveElVoiceId, load, save, getCachedAudio, putCachedAudio, purgeVoiceCache, persistToMessage, genVoiceStale, listSfx, addSfx, delSfx, setCaptureHook, setPlaybackHook, saveVoiceSettingsFromUI, saveElevenLabsFromUI, synthBytes, unlockStreamAudio, canStreamVoice, createStreamPlayer, pcmChunksToWavBlob };
+    window.MinimaxVoice = { speak, speakSequence, prepareAutoVoice, playAutoVoice, playSfx, needsSequence, planVoice, bedForStore, stripMarkers, ambEnabled, stop, stopBedSoft: stopBed, playBedStored: startBed, resolveVoiceId, resolveEngine, resolveElVoiceId, load, save, getCachedAudio, putCachedAudio, purgeVoiceCache, persistToMessage, genVoiceStale, listSfx, addSfx, delSfx, setCaptureHook, setPlaybackHook, saveVoiceSettingsFromUI, saveElevenLabsFromUI, synthBytes, unlockStreamAudio, canStreamVoice, createStreamPlayer, pcmChunksToWavBlob };
 })();

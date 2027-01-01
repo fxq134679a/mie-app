@@ -23,6 +23,10 @@ const init = async () => {
     if (window.JjwxcStickers && typeof window.JjwxcStickers.ensureInstalled === 'function') {
         try { if (await window.JjwxcStickers.ensureInstalled()) await saveData(); } catch (e) { console.warn('[JjwxcStickers] 默认表情包安装失败', e); }
     }
+    // 默认「比比兔」分组：首次升级安装一次；单个表情或整个分组删掉后不会再自动补回
+    if (window.BibiStickers && typeof window.BibiStickers.ensureInstalled === 'function') {
+        try { if (await window.BibiStickers.ensureInstalled()) await saveData(); } catch (e) { console.warn('[BibiStickers] 默认表情包安装失败', e); }
+    }
     try { window.__mieBootStage = 'init: 数据已加载，迁移归档/记忆骨架'; } catch (e) { }
     if (typeof ensureAllChatArchives === 'function') {
         const archivesMigrated = ensureAllChatArchives();

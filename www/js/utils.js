@@ -1232,6 +1232,22 @@ function processTemplate(html, char) {
 }
 
 // 解析混合内容 (文本+HTML)
+/* 方括号消息拆分：找到与 start 处 '[' 配对的 ']'。
+   支持引用消息里再把被引用原文写成 [某某的消息：...] 的情况，避免在内部 ']' 处被截断。
+   配不上时退回原来的“下一个 ']'”，不影响旧的异常输出兼容。 */
+function findMixedContentBracketEnd(text, start) {
+    let depth = 0;
+    for (let i = start; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '[') depth++;
+        else if (ch === ']') {
+            depth--;
+            if (depth === 0) return i;
+        }
+    }
+    return text.indexOf(']', start);
+}
+
 function getMixedContent(responseData) {
     const results = [];
     let i = 0;
@@ -1304,7 +1320,7 @@ function getMixedContent(responseData) {
         }
         
         if (responseData[i] === '[') {
-            const endBracket = responseData.indexOf(']', i);
+            const endBracket = findMixedContentBracketEnd(responseData, i);
             if (endBracket !== -1) {
                 const text = responseData.substring(i, endBracket + 1);
                 results.push({ type: 'text', content: text });
@@ -2076,10 +2092,13 @@ function openGlassNameModal(opts) {
         document.getElementById('gnm-close').addEventListener('click', close);
         document.getElementById('gnm-cancel').addEventListener('click', close);
         document.getElementById('gnm-ok').addEventListener('click', submit);
-        modal._open = (title, hint, placeholder, cb) => {
+        modal._open = (title, hint, placeholder, cb, hideHint) => {
             onOk = cb;
             document.getElementById('gnm-title').textContent = title;
-            document.getElementById('gnm-hint').textContent = hint;
+            const hintEl = document.getElementById('gnm-hint');
+            const hintText = hideHint ? '' : String(hint === undefined || hint === null ? '' : hint);
+            hintEl.textContent = hintText;
+            hintEl.style.display = hintText ? '' : 'none';
             const input = document.getElementById('gnm-input');
             input.value = '';
             input.placeholder = placeholder;
@@ -2092,7 +2111,8 @@ function openGlassNameModal(opts) {
         o.title || '保存为预设',
         o.hint || '起个名字，同名会覆盖',
         o.placeholder || '名称',
-        typeof o.onConfirm === 'function' ? o.onConfirm : null
+        typeof o.onConfirm === 'function' ? o.onConfirm : null,
+        o.hideHint === true
     );
 }
 window.openGlassNameModal = openGlassNameModal;
