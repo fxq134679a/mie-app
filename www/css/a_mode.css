@@ -1854,6 +1854,18 @@ body.a-petx-off #pet { display: none !important; }
 body:not(.a-mode) #pet { display: none !important; }
 #pet:not(.px-global) { display: none; }
 body.a-chat-on #pet:not(.px-global) { display: block; }
+/* 长按选中态：被操作的气泡轻微压暗并放大，突出当前对象（菜单关闭即恢复） */
+#a-app .a-bubble.ctx-selected,
+#a-app .a-gu.ctx-selected,
+#a-app .a-nb-me.ctx-selected,
+#a-app .a-touch.ctx-selected,
+#a-app .a-imgs.ctx-selected,
+#a-app .a-voice.ctx-selected {
+    filter: brightness(0.8) saturate(1.15);
+    transform: scale(1.02);
+    transition: filter 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 /* 输入框上方的小螃蟹开着时，桌宠默认位置往上让一点，别挡住跑道 */
 body.a-crab-on #pet { bottom: 204px; }
 

@@ -32,26 +32,45 @@
   var CSS =
     '.ag-host{position:relative;isolation:isolate}\n' +
     '.ag-host>canvas[data-glass-canvas]{position:absolute;z-index:-1;max-width:none;pointer-events:none}\n' +
-    /* 滚动中：左右两颗按钮的玻璃画布先藏起来，用一层原生模糊蒙版顶替，停手后再交回玻璃引擎 */
+    /* 滚动中：五块玻璃的画布先藏起来，改用浏览器自带的实时背景模糊（顶栏三颗 + 输入条）。
+       原生 backdrop-filter 跟着页面逐帧更新，不会卡着旧文字，也不会像冻结画布那样出现鬼影；
+       停手 180ms 后再交回液态玻璃引擎重画折射与高光。 */
     '.ag-host.ag-scroll-mask>canvas[data-glass-canvas]{opacity:0 !important}\n' +
-    'body.a-mode #a-app .a-header button.a-iconbtn.ag-scroll-mask[data-glass-ready]{' +
-      'background:rgba(255,255,255,.30) !important;' +
-      '-webkit-backdrop-filter:blur(16px) saturate(170%) brightness(1.04) !important;' +
-      'backdrop-filter:blur(16px) saturate(170%) brightness(1.04) !important;' +
-      'box-shadow:inset 0 0 0 .5px rgba(255,255,255,.45),0 4px 14px rgba(0,0,0,.08) !important;' +
+    'body.a-mode #a-app .a-header .a-iconbtn.ag-scroll-mask[data-glass-ready],' +
+    'body.a-mode #a-app .a-header .a-title.ag-scroll-mask[data-glass-ready]{' +
+      'background:radial-gradient(130% 130% at 20% 0%,rgba(255,255,255,.24) 0%,rgba(255,255,255,0) 58%),rgba(255,255,255,.08) !important;' +
+      '-webkit-backdrop-filter:blur(12px) saturate(180%) brightness(1.03) !important;' +
+      'backdrop-filter:blur(12px) saturate(180%) brightness(1.03) !important;' +
+      'border-color:transparent !important;' +
+      'box-shadow:inset 1.5px 1.5px 1px -1px rgba(255,255,255,.9),inset -1.5px -1.5px 1px -1px rgba(255,255,255,.5),inset 0 0 0 .5px rgba(255,255,255,.28),0 0 0 .5px rgba(0,0,0,.05),0 5px 18px rgba(0,0,0,.07) !important;' +
       'transition:none !important}\n' +
-    'body.a-mode #a-app .a-header button.a-iconbtn.ag-scroll-mask[data-glass-ready][data-glass-tone="dark"]{' +
-      'background:rgba(34,36,42,.26) !important}\n' +
-    /* 滚动中：底栏输入条也先换成原生磨砂蒙版（实时模糊，不会卡着旧一帧的聊天文字），停手后再交回玻璃引擎 */
+    'body.a-mode #a-app .a-header .a-iconbtn.ag-scroll-mask[data-glass-ready][data-glass-tone="dark"],' +
+    'body.a-mode #a-app .a-header .a-title.ag-scroll-mask[data-glass-ready][data-glass-tone="dark"]{' +
+      'background:radial-gradient(130% 130% at 20% 0%,rgba(255,255,255,.14) 0%,rgba(255,255,255,0) 58%),rgba(34,36,42,.28) !important;' +
+      '-webkit-backdrop-filter:blur(12px) saturate(160%) brightness(.96) !important;' +
+      'backdrop-filter:blur(12px) saturate(160%) brightness(.96) !important}\n' +
     'body.a-mode #a-app .a-composer.ag-scroll-mask[data-glass-ready]{' +
-      'background:rgba(255,255,255,.30) !important;' +
-      '-webkit-backdrop-filter:blur(16px) saturate(180%) brightness(1.04) !important;' +
-      'backdrop-filter:blur(16px) saturate(180%) brightness(1.04) !important;' +
+      'background:radial-gradient(130% 130% at 20% 0%,rgba(255,255,255,.22) 0%,rgba(255,255,255,0) 58%),rgba(255,255,255,.08) !important;' +
+      '-webkit-backdrop-filter:blur(14px) saturate(180%) brightness(1.03) !important;' +
+      'backdrop-filter:blur(14px) saturate(180%) brightness(1.03) !important;' +
       'border:none !important;' +
       'box-shadow:var(--lg-edge-b, inset 1.5px 1.5px 1px -1px rgba(255,255,255,.95), inset -1.5px -1.5px 1px -1px rgba(255,255,255,.55), inset 0 0 0 .5px rgba(255,255,255,.30), 0 0 0 .5px rgba(0,0,0,.06), 0 6px 24px rgba(0,0,0,.08)) !important;' +
       'transition:none !important}\n' +
     'body.a-mode #a-app .a-composer.ag-scroll-mask[data-glass-ready][data-glass-tone="dark"]{' +
-      'background:rgba(34,36,42,.26) !important}\n';
+      'background:radial-gradient(130% 130% at 20% 0%,rgba(255,255,255,.14) 0%,rgba(255,255,255,0) 58%),rgba(34,36,42,.28) !important;' +
+      '-webkit-backdrop-filter:blur(14px) saturate(160%) brightness(.96) !important;' +
+      'backdrop-filter:blur(14px) saturate(160%) brightness(.96) !important}\n' +
+    /* 底栏发送键 / 星芒键浮在已经实时模糊的输入条上：滚动中只用轻量玻璃片，
+       不再叠第二层 backdrop-filter（iOS 上嵌套 backdrop 容易发白），图标和位置保持原样 */
+    'body.a-mode #a-app button.a-send.ag-scroll-mask[data-glass-ready],' +
+    'body.a-mode #a-app button.a-reply-trigger.ag-scroll-mask[data-glass-ready]{' +
+      'background:radial-gradient(130% 130% at 30% 20%,rgba(255,255,255,.30) 0%,rgba(255,255,255,0) 62%),rgba(255,255,255,.06) !important;' +
+      '-webkit-backdrop-filter:none !important;backdrop-filter:none !important;' +
+      'box-shadow:inset 0 0 0 .5px rgba(255,255,255,.36),0 3px 10px rgba(0,0,0,.08) !important;' +
+      'transition:none !important}\n' +
+    'body.a-mode #a-app button.a-send.ag-scroll-mask[data-glass-ready][data-glass-tone="dark"],' +
+    'body.a-mode #a-app button.a-reply-trigger.ag-scroll-mask[data-glass-ready][data-glass-tone="dark"]{' +
+      'background:radial-gradient(130% 130% at 30% 20%,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 62%),rgba(34,36,42,.24) !important}\n';
   if (!document.getElementById('ag-style')) {
     var st = document.createElement('style');
     st.id = 'ag-style';
@@ -175,9 +194,10 @@
     return sh;
   }
 
-  /* ── 滚动节奏（20270101 按用户方案重做）：滚动时顶部三颗玻璃全部不重画——
-     角色名胶囊保持进入页面/上次停手时的玻璃画面不动；左右两个按钮藏起玻璃画布，
-     由一层很轻的原生模糊蒙版顶替。停手 180ms 后再统一补一帧快照、交回玻璃引擎。 ── */
+  /* ── 滚动节奏（20270102 再改）：滚动中五块玻璃都不跑 WebGL 引擎重绘，
+     画布统一藏起来，全部交给浏览器自带的实时背景模糊/玻璃片跟着页面动；
+     这样不会卡着旧一帧的文字，也不会把按钮冻成一块白。停手 180ms 后再
+     统一补一帧快照、交回液态玻璃引擎重画真正的折射与高光。 ── */
   var freezeTimer = 0, freezeUntil = 0;
   function unfreezeAll() {
     freezeTimer = 0;
@@ -196,12 +216,13 @@
   }
   function freezeAll(ms) {
     freezeUntil = Math.max(freezeUntil, performance.now() + ms);
+    if (freezeTimer) return;
     for (var i = 0; i < aViews.length; i++) {
       var v = aViews[i];
       if (v.glassMask && !v.__ioFrozen) v.el.classList.add('ag-scroll-mask');
       v.frozen = true;
     }
-    if (!freezeTimer) freezeTimer = setTimeout(unfreezeAll, ms);
+    freezeTimer = setTimeout(unfreezeAll, ms);
   }
   var freezeBound = false;
   function bindFreeze() {
@@ -328,7 +349,9 @@
       box = { l: -cfg.pad, t: -cfg.padTop, w: w + cfg.pad * 2, h: h + cfg.padTop + cfg.padBottom };
       if (view) {
         view.glassTop = !!(host.closest && host.closest('.a-header'));
-        view.glassMask = (view.glassTop && host.classList && host.classList.contains('a-iconbtn')) || !!(host.classList && host.classList.contains('a-composer'));
+        /* 滚动中所有玻璃（含角色名胶囊、发送键、星芒键）都换成实时轻量玻璃：
+           胶囊以前保持旧画布不动，页面一滑就会透出卡住的旧文字，现在也一起切。 */
+        view.glassMask = true;
         view.bandBottom = hostTop + box.t + box.h;
       }
       var cs = getComputedStyle(host);

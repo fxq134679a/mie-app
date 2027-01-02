@@ -5745,8 +5745,8 @@ function removeContextMenu(keepBar) {
     if (menu) menu.remove();
     // 一并收走长按弹出的胶囊表情栏（keepBar=true 时不收，供 createContextMenu 初始化用）
     if (!keepBar && typeof csCloseReactionBar === 'function') csCloseReactionBar();
-    // 解除气泡选中态（B: message-wrapper / C: c-bub）
-    document.querySelectorAll('.message-wrapper.ctx-selected, .c-bub.ctx-selected').forEach(el => el.classList.remove('ctx-selected'));
+    // 解除气泡选中态（B: message-wrapper / C: c-bub / A: a-bubble·a-gu 等）
+    document.querySelectorAll('.message-wrapper.ctx-selected, .c-bub.ctx-selected, .a-bubble.ctx-selected, .a-gu.ctx-selected, .a-nb-me.ctx-selected, .a-touch.ctx-selected, .a-imgs.ctx-selected, .a-voice.ctx-selected').forEach(el => el.classList.remove('ctx-selected'));
 }
 
 /* 当前跑的是不是 A（Claude）界面：优先问 AMode（它认 ?mode= 链接参数），

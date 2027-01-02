@@ -780,7 +780,7 @@
 .ks-del-row { margin: 26px 4px 0; text-align: center; font-size: calc(10.5px * var(--app-font-scale, 1)); letter-spacing: 2px; color: #a6a6a8; }
 .ks-del-row span { cursor: pointer; padding: 8px 14px; display: inline-block; }
 /* 2026-12-27 收藏详情改整页收藏卡：铺满整页，标题日期在上，对话卡按内容高度，少留白 */
-#keepsake-screen .ks-open { background: #f7f5f2; }
+#keepsake-screen .ks-open.on { background: #f7f5f2; }
 #keepsake-screen .ks-gapTop { display: none; height: 0; }
 #keepsake-screen .ks-sheet {
     min-height: 100%;
@@ -811,7 +811,7 @@
 }
 #keepsake-screen .ks-del-row { margin-top: auto; padding-top: 30px; }
 /* 2026-12-27 收藏详情配色改「纯白极简」：纯白底 + 浅灰对话卡 */
-#keepsake-screen .ks-open { background: #ffffff; }
+#keepsake-screen .ks-open.on { background: #ffffff; }
 #keepsake-screen .ks-sheet { background: #ffffff; }
 #keepsake-screen .ks-card { background: #f4f5f7; border: .5px solid rgba(0, 0, 0, .04); box-shadow: 0 2px 12px rgba(0, 0, 0, .035), inset 0 1px 0 #ffffff; }
 #keepsake-screen .ks-row.ta .ks-bub { border: .5px solid rgba(0, 0, 0, .04); box-shadow: 0 2px 6px rgba(0, 0, 0, .05); }

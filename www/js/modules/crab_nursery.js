@@ -100,6 +100,7 @@
         talk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a7.5 7.5 0 0 1-11 6.6L4 20l1.4-4.4A7.5 7.5 0 1 1 20 12z"/><path d="M9 11h6M9 14h3.5"/></svg>',
         discipline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3L12 3z"/><path d="M12 9v4M12 16.2v.2"/></svg>'
     };
+    var ACT_ICON_FEED_MEAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M8 19.5h8"/><path d="M9 4.5c-.8 1.2.8 2 0 3.2M13 4.5c-.8 1.2.8 2 0 3.2M17 4.5c-.8 1.2.8 2 0 3.2"/></svg>';
     var FX_SVG = {
         heart: '<svg viewBox="0 0 24 24"><path d="M12 20.2C12 20.2 3.8 15.2 3.8 8.9 3.8 5.5 7.8 3.6 12 7.2c4.2-3.6 8.2-1.7 8.2 1.7 0 6.3-8.2 11.3-8.2 11.3z" fill="#F27E9B"/><path d="M7.7 8.4c.8-1.4 2.1-1.6 3.4-.7" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".75"/></svg>',
         star: '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4L2.8 9.3l6.4-.8z" fill="#F5BF58" stroke="#E9A93B" stroke-width=".8" stroke-linejoin="round"/><circle cx="10" cy="10.4" r="1" fill="#fff" opacity=".7"/></svg>',
@@ -839,7 +840,7 @@
         } else if (currentPet.pending && currentPet.pending.cry) {
             cls += ' pn-alert-cry';
             var c = currentPet.pending.cry;
-            var label = c.type === 'hungry' ? '喂奶' : c.type === 'diaper' ? '换尿布' : c.type === 'hold' ? '抱抱它' : '哄哄它';
+            var label = c.type === 'hungry' ? CORE.actionLabel('feed', CORE.stageIdx(currentPet)) : c.type === 'diaper' ? '换尿布' : c.type === 'hold' ? '抱抱它' : '哄哄它';
             var kind = c.type === 'hungry' ? 'feed' : c.type === 'diaper' ? 'diaper' : c.type === 'hold' ? 'hold' : 'soothe';
             html = '<div class="pn-alert-tag">夜里</div><div class="pn-alert-title">它哭了</div><div class="pn-alert-text">' + esc(c.text) + '</div><div class="pn-alert-actions"><button class="pn-btn" data-pn-act="cry" data-kind="' + kind + '">' + label + '</button></div>';
         } else if (currentPet.pending && currentPet.pending.burp && Date.now() <= currentPet.pending.burp.expiresAt) {
@@ -878,12 +879,14 @@
             return;
         }
         actions.style.display = '';
+        var stage = CORE.stageIdx(currentPet);
         var list = CORE.availableActions(currentPet);
         var html = '';
         list.forEach(function (k) {
-            var meta = CORE.ACTION_META[k];
+            var meta = CORE.actionMeta(k, stage) || CORE.ACTION_META[k];
             if (!meta) return;
-            html += '<button class="pn-chip" data-kind="' + k + '"><span class="pn-chip-ic">' + (ACT_ICON[k] || '') + '</span><span class="pn-chip-label">' + esc(meta.label) + '</span></button>';
+            var ic = (k === 'feed' && stage > 0) ? ACT_ICON_FEED_MEAL : (ACT_ICON[k] || '');
+            html += '<button class="pn-chip" data-kind="' + k + '"><span class="pn-chip-ic">' + ic + '</span><span class="pn-chip-label">' + esc(meta.label) + '</span></button>';
         });
         // 保留横向滚动位置
         var prevScroll = actions.scrollLeft;

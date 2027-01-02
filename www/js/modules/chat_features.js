@@ -1365,15 +1365,126 @@ async function respondToTransfer(action) {
     currentTransferMessageId = null;
 }
 
+let selectedGiftName = '';
+
+function closeGiftDropdown() {
+    const select = document.getElementById('gift-select');
+    const trigger = document.getElementById('gift-select-trigger');
+    if (select) select.classList.remove('open');
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+}
+
+function renderGiftPreview(item) {
+    const box = document.getElementById('gift-preview');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!item) {
+        box.hidden = true;
+        return;
+    }
+    box.hidden = false;
+    const media = document.createElement('div');
+    media.className = 'gift-preview-media';
+    if (item.image) {
+        const img = document.createElement('img');
+        img.src = item.image;
+        img.alt = '';
+        media.appendChild(img);
+    } else if (window.ShopWarehouse && typeof ShopWarehouse.iconSvg === 'function') {
+        media.innerHTML = ShopWarehouse.iconSvg(item.type);
+    }
+    const info = document.createElement('div');
+    info.className = 'gift-preview-info';
+    const name = document.createElement('div');
+    name.className = 'gift-preview-name';
+    name.textContent = item.name;
+    const meta = document.createElement('div');
+    meta.className = 'gift-preview-meta';
+    meta.textContent = `${item.price ? '¥' + item.price + ' · ' : ''}库存 ×${item.qty}`;
+    info.appendChild(name);
+    info.appendChild(meta);
+    box.appendChild(media);
+    box.appendChild(info);
+}
+
+function renderGiftPicker() {
+    const trigger = document.getElementById('gift-select-trigger');
+    const label = document.getElementById('gift-select-label');
+    const menu = document.getElementById('gift-select-menu');
+    const btn = document.getElementById('gift-send-btn');
+    if (!trigger || !label || !menu) return;
+    selectedGiftName = '';
+    label.textContent = '选择礼物';
+    trigger.disabled = false;
+    closeGiftDropdown();
+    renderGiftPreview(null);
+    if (btn) btn.disabled = true;
+    menu.innerHTML = '';
+
+    const inv = (window.ShopWarehouse && typeof ShopWarehouse.getInventory === 'function')
+        ? ShopWarehouse.getInventory()
+        : [];
+    let need = 1;
+    if (currentChatType === 'group' && typeof currentGroupAction !== 'undefined' && currentGroupAction && Array.isArray(currentGroupAction.recipients)) {
+        need = Math.max(1, currentGroupAction.recipients.length);
+    }
+    const renderInv = need > 1 ? inv.filter((item) => item.qty >= need) : inv;
+    if (!renderInv.length) {
+        trigger.disabled = true;
+        label.textContent = inv.length ? `没有够分给 ${need} 人的礼物` : '仓库里还没有礼物';
+        return;
+    }
+
+    renderInv.forEach((item) => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'gift-select-option';
+        option.setAttribute('role', 'option');
+        option.dataset.giftName = item.name;
+        const name = document.createElement('span');
+        name.className = 'gift-select-option-name';
+        name.textContent = item.name;
+        const qty = document.createElement('span');
+        qty.className = 'gift-select-option-qty';
+        qty.textContent = `×${item.qty}`;
+        option.appendChild(name);
+        option.appendChild(qty);
+        option.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectedGiftName = item.name;
+            label.textContent = item.name;
+            menu.querySelectorAll('.gift-select-option').forEach((o) => o.classList.toggle('on', o === option));
+            closeGiftDropdown();
+            renderGiftPreview(item);
+            if (btn) btn.disabled = false;
+        });
+        menu.appendChild(option);
+    });
+}
+window.renderGiftPicker = renderGiftPicker;
+
 function setupGiftSystem() {
     const giftBtn = document.getElementById('gift-btn');
     const sendGiftForm = document.getElementById('send-gift-form');
     const sendGiftModal = document.getElementById('send-gift-modal');
-    const giftDescriptionInput = document.getElementById('gift-description-input');
+    const selectTrigger = document.getElementById('gift-select-trigger');
+
+    selectTrigger?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const select = document.getElementById('gift-select');
+        if (!select || selectTrigger.disabled) return;
+        const open = select.classList.toggle('open');
+        selectTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+        if (e.target.closest && e.target.closest('#gift-select')) return;
+        closeGiftDropdown();
+    });
 
     giftBtn.addEventListener('click', () => {
         if (currentChatType === 'private') {
             sendGiftForm.reset();
+            renderGiftPicker();
             sendGiftModal.classList.add('visible');
         } else if (currentChatType === 'group') {
             if (typeof currentGroupAction !== 'undefined') {
@@ -1387,12 +1498,27 @@ function setupGiftSystem() {
     });
     sendGiftForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        sendMyGift(giftDescriptionInput.value.trim());
+        sendMyGift(selectedGiftName.trim());
     });
 }
 
 function sendMyGift(description) {
     if (!description) return;
+    let need = 1;
+    if (currentChatType === 'group' && typeof currentGroupAction !== 'undefined' && currentGroupAction && Array.isArray(currentGroupAction.recipients)) {
+        need = Math.max(1, currentGroupAction.recipients.length);
+    }
+    if (window.ShopWarehouse && typeof ShopWarehouse.consume === 'function') {
+        const ok = ShopWarehouse.consume(description, need);
+        if (!ok) {
+            showToast('仓库里库存不够了');
+            renderGiftPicker();
+            return;
+        }
+    } else {
+        showToast('仓库暂时打不开');
+        return;
+    }
     document.getElementById('send-gift-modal').classList.remove('visible');
     setTimeout(() => {
         const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);

@@ -95,10 +95,20 @@
     let daCarouselLastCharId = null;
     let daCarouselLastYm = null;
 
-    /* 日记美化设置：db.diaryBeautify.shelfLayout = 'timeline' | 'carousel' */
+    /* 日记设置（原日记美化 + 原日记设置）：db.diaryBeautify.shelfLayout = 'timeline' | 'carousel'，noteFontScale = 0.8~1.4 */
+    function normalizeNoteFontScale(scale) {
+        const n = parseFloat(scale);
+        if (!isFinite(n)) return 1;
+        return Math.max(0.8, Math.min(1.4, Math.round(n * 100) / 100));
+    }
+    function normalizeDiaryPageStyle(style) {
+        return style === 'binder' ? 'binder' : 'notebook';
+    }
     function diaryBeautifySettings() {
         if (!db.diaryBeautify || typeof db.diaryBeautify !== 'object') db.diaryBeautify = {};
         if (db.diaryBeautify.shelfLayout !== 'carousel') db.diaryBeautify.shelfLayout = 'timeline';
+        db.diaryBeautify.noteFontScale = normalizeNoteFontScale(db.diaryBeautify.noteFontScale);
+        db.diaryBeautify.pageStyle = normalizeDiaryPageStyle(db.diaryBeautify.pageStyle);
         return db.diaryBeautify;
     }
     function normalizeShelfLayout(layout) {
@@ -106,6 +116,12 @@
     }
     function getShelfLayout() {
         return diaryBeautifySettings().shelfLayout;
+    }
+    function getNoteFontScale() {
+        return diaryBeautifySettings().noteFontScale;
+    }
+    function getDiaryPageStyle() {
+        return diaryBeautifySettings().pageStyle;
     }
 
     function sortedChars() {
@@ -466,13 +482,28 @@
         const month = Math.max(1, Math.min(12, parseInt(parts[1], 10) || (new Date().getMonth() + 1)));
         const monthCn = DMB_MONTH_CN[month - 1];
         const pal = dmbBookPalette(char, ym);
+        const pageStyle = getDiaryPageStyle();
+        const binderLayerHtml = pageStyle === 'binder' ? `
+            <div class="dmb-binder-layer" aria-hidden="true">
+                <div class="dmb-binder-strap"></div>
+                <span class="dmb-binder-ring" style="--ring-y:13.88%"></span>
+                <span class="dmb-binder-ring" style="--ring-y:28.29%"></span>
+                <span class="dmb-binder-ring" style="--ring-y:42.70%"></span>
+                <span class="dmb-binder-ring" style="--ring-y:57.10%"></span>
+                <span class="dmb-binder-ring" style="--ring-y:71.51%"></span>
+                <span class="dmb-binder-ring" style="--ring-y:85.92%"></span>
+                <div class="dmb-binder-bar"></div>
+            </div>` : '';
+        const pageStackHtml = pageStyle === 'binder' ? `
+            <div class="dmb-binder-thickness" aria-hidden="true"></div>` : '';
         const palStyle = [
             `--dmb-cover:${pal.base || pal.cover || '#5e3416'}`,
             `--dmb-accent:${pal.spine || '#4a3b2e'}`,
             `--dmb-ribbon:${pal.ribbon || '#d2ad6d'}`,
             `--od-light:${pal.light || 'rgba(255,255,255,.45)'}`,
             `--od-line:${pal.line || 'rgba(70,55,35,.24)'}`,
-            `--od-gingham:${pal.gingham || 'rgba(90,60,60,.22)'}`
+            `--od-gingham:${pal.gingham || 'rgba(90,60,60,.22)'}`,
+            `--dmb-note-scale:${getNoteFontScale()}`
         ].join(';');
 
         // 当月每篇日记按本地日期归到具体某天（与书架按 createdAt 分月保持一致）
@@ -558,28 +589,14 @@
         const notesBodyHtml = notesEntriesHtml || '<div class="dmb-notes-empty">这个月还没有日记</div>';
 
         return `
-        <div class="dmb-book dmb-cover-${esc(pal.pattern || 'plaid')}" data-ym="${esc(ym)}" data-od-pattern="${esc(pal.pattern || 'plaid')}" style="${esc(palStyle)}">
+        <div class="dmb-book dmb-cover-${esc(pal.pattern || 'plaid')} dmb-page-${esc(pageStyle)}" data-ym="${esc(ym)}" data-od-pattern="${esc(pal.pattern || 'plaid')}" data-page-style="${esc(pageStyle)}" style="${esc(palStyle)}">
             <div class="dmb-cover" aria-hidden="true"></div>
             <div class="dmb-pages" aria-hidden="true"></div>
             <div class="dmb-left-page" aria-hidden="true"></div>
             <div class="dmb-seam" aria-hidden="true"></div>
-            <div class="dmb-right-page dmb-notes-page" aria-hidden="true">
-                <div class="dmb-mb-head dmb-notes-head">
-                    <div class="dmb-notes-title">Diary</div>
-                    <div class="dmb-mb-month"><span class="dmb-mb-word">日</span><span class="dmb-mb-slash">/</span><span class="dmb-mb-num">${notesDayLabel}</span></div>
-                </div>
-                <div class="dmb-notes-scroll">${notesBodyHtml}</div>
-                <span class="dmb-notes-cat" aria-hidden="true">
-                    <svg viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M5.6 10.6 L4.3 4.3 L10.5 7.3 C12.2 6.6 14.1 6.2 16 6.2 C17.9 6.2 19.8 6.6 21.5 7.3 L27.7 4.3 L26.4 10.6 C27.8 12.6 28.5 15 28.5 17.5 C28.5 22.9 23 26.1 16 26.1 C9 26.1 3.5 22.9 3.5 17.5 C3.5 15 4.2 12.6 5.6 10.6 Z"/>
-                        <circle cx="11.8" cy="16.2" r="1" fill="currentColor" stroke="none"/>
-                        <circle cx="20.2" cy="16.2" r="1" fill="currentColor" stroke="none"/>
-                        <path d="M15.2 19.4 L16.8 19.4 L16 20.4 Z" fill="currentColor" stroke="none"/>
-                        <path d="M16 20.4 C15.4 21.5 14.3 21.7 13.7 21.2 M16 20.4 C16.6 21.5 17.7 21.7 18.3 21.2"/>
-                    </svg>
-                </span>
-            </div>
-            <div class="dmb-stats-leaf">
+            ${pageStackHtml}
+            ${binderLayerHtml}
+            <div class="dmb-leaf dmb-stats-leaf" data-leaf="0" style="z-index:100">
                 <div class="dmb-right-page dmb-stats-page">
                     <div class="dmb-mb-head">
                         <div class="dmb-mb-title">${esc(monthCn)}</div>
@@ -609,7 +626,161 @@
                 </div>
                 <div class="dmb-page-back" aria-hidden="true"></div>
             </div>
+            <div class="dmb-leaf dmb-notes-leaf" data-leaf="1" style="z-index:99">
+                <div class="dmb-right-page dmb-notes-page" aria-hidden="true">
+                    <div class="dmb-mb-head dmb-notes-head">
+                        <div class="dmb-notes-title">Diary</div>
+                        <div class="dmb-mb-month"><span class="dmb-mb-word">日</span><span class="dmb-mb-slash">/</span><span class="dmb-mb-num">${notesDayLabel}</span></div>
+                    </div>
+                    <div class="dmb-notes-scroll">${notesBodyHtml}</div>
+                    <span class="dmb-notes-cat" aria-hidden="true">
+                        <svg viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5.6 10.6 L4.3 4.3 L10.5 7.3 C12.2 6.6 14.1 6.2 16 6.2 C17.9 6.2 19.8 6.6 21.5 7.3 L27.7 4.3 L26.4 10.6 C27.8 12.6 28.5 15 28.5 17.5 C28.5 22.9 23 26.1 16 26.1 C9 26.1 3.5 22.9 3.5 17.5 C3.5 15 4.2 12.6 5.6 10.6 Z"/>
+                            <circle cx="11.8" cy="16.2" r="1" fill="currentColor" stroke="none"/>
+                            <circle cx="20.2" cy="16.2" r="1" fill="currentColor" stroke="none"/>
+                            <path d="M15.2 19.4 L16.8 19.4 L16 20.4 Z" fill="currentColor" stroke="none"/>
+                            <path d="M16 20.4 C15.4 21.5 14.3 21.7 13.7 21.2 M16 20.4 C16.6 21.5 17.7 21.7 18.3 21.2"/>
+                        </svg>
+                    </span>
+                    <button type="button" class="dmb-next-hotspot" aria-label="下一页"></button>
+                </div>
+                <div class="dmb-page-back" aria-hidden="true"></div>
+            </div>
         </div>`;
+    }
+
+    // 把当月日记按版面高度真正分成一页页：单篇写满就续到下一页，一篇结束后另一篇从新页开始
+    function dmbPaginateBook(stage, char, ym) {
+        const book = stage && stage.querySelector('.dmb-book');
+        if (!book || !char) return;
+        const firstLeaf = book.querySelector('.dmb-notes-leaf');
+        const firstPage = firstLeaf && firstLeaf.querySelector('.dmb-notes-page');
+        const scroll = firstPage && firstPage.querySelector('.dmb-notes-scroll');
+        const head = firstPage && firstPage.querySelector('.dmb-notes-head');
+        const cat = firstPage && firstPage.querySelector('.dmb-notes-cat');
+        if (!scroll) return;
+        scroll.innerHTML = '';
+        const H = scroll.clientHeight;
+        if (!(H > 0)) return;
+
+        const parts = String(ym || '').split('-');
+        const year = parseInt(parts[0], 10) || new Date().getFullYear();
+        const month = Math.max(1, Math.min(12, parseInt(parts[1], 10) || (new Date().getMonth() + 1)));
+        const entries = [];
+        (char.roleDiaries || []).forEach(j => {
+            if (!j) return;
+            let d = new Date(j.createdAt);
+            if (isNaN(d.getTime()) && j.day) d = new Date(`${j.day}T12:00:00`);
+            if (isNaN(d.getTime())) return;
+            if (d.getFullYear() === year && d.getMonth() + 1 === month) entries.push({ journal: j, date: d });
+        });
+        entries.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+        const renderHtml = (text) => (typeof odRenderDiaryTextHTML === 'function') ? odRenderDiaryTextHTML(text) : esc(text);
+        const meas = document.createElement('div');
+        const fits = (text, dateLabel, first) => {
+            const dateHtml = (first && dateLabel) ? `<div class="dmb-note-date">${esc(dateLabel)}</div>` : '';
+            meas.className = 'dmb-note-item' + (first ? '' : ' is-cont');
+            meas.innerHTML = dateHtml + `<div class="dmb-note-text">${renderHtml(text)}</div>`;
+            if (meas.parentNode !== scroll) { scroll.innerHTML = ''; scroll.appendChild(meas); }
+            return meas.getBoundingClientRect().height <= H + 0.5;
+        };
+
+        const pages = [];
+        entries.forEach(({ journal: j, date: d }) => {
+            const raw = (j.content != null && String(j.content).trim()) ? String(j.content) : String(j.title || '');
+            const text = raw.replace(/\r\n/g, '\n').trim();
+            if (!text) return;
+            const dateLabel = `${d.getMonth() + 1}/${d.getDate()}`;
+            const units = (typeof odDiarySplitUnits === 'function') ? odDiarySplitUnits(text) : Array.from(text);
+            let start = 0, first = true;
+            while (start < units.length) {
+                const rest = units.length - start;
+                const slice = (k) => units.slice(start, start + k).join('');
+                if (fits(slice(rest), dateLabel, first)) {
+                    pages.push({ dateLabel, first, html: renderHtml(slice(rest)) });
+                    break;
+                }
+                let lo = 1, hi = rest - 1, best = 1;
+                while (lo <= hi) {
+                    const mid = (lo + hi) >> 1;
+                    if (fits(slice(mid), dateLabel, first)) { best = mid; lo = mid + 1; } else hi = mid - 1;
+                }
+                let k = best;
+                if (k < rest) {
+                    const isWord = ch => /[A-Za-z0-9]/.test(ch || '');
+                    if (isWord(units[start + k - 1]) && isWord(units[start + k])) {
+                        let j2 = k;
+                        while (j2 > 1 && isWord(units[start + j2 - 1])) j2--;
+                        if (j2 > 0 && j2 >= k - 30 && fits(slice(j2), dateLabel, first)) k = j2;
+                    }
+                }
+                pages.push({ dateLabel, first, html: renderHtml(slice(k)) });
+                start += k;
+                first = false;
+            }
+        });
+
+        const headHtml = head ? head.outerHTML : `<div class="dmb-mb-head dmb-notes-head"><div class="dmb-notes-title">Diary</div><div class="dmb-mb-month"><span class="dmb-mb-word">日</span><span class="dmb-mb-slash">/</span><span class="dmb-mb-num">--</span></div></div>`;
+        const catHtml = cat ? cat.outerHTML : '';
+        const finalPages = pages.length ? pages : [null];
+        const buildLeaf = (pg, idx) => {
+            const leaf = document.createElement('div');
+            leaf.className = 'dmb-leaf dmb-notes-leaf';
+            leaf.dataset.leaf = String(idx + 1);
+            const bodyHtml = pg
+                ? `<div class="dmb-note-item${pg.first ? '' : ' is-cont'}">${pg.first ? `<div class="dmb-note-date">${esc(pg.dateLabel)}</div>` : ''}<div class="dmb-note-text">${pg.html}</div></div>`
+                : '<div class="dmb-notes-empty">这个月还没有日记</div>';
+            const isLast = idx === finalPages.length - 1;
+            leaf.innerHTML = `
+                <div class="dmb-right-page dmb-notes-page" aria-hidden="true">
+                    ${headHtml}
+                    <div class="dmb-notes-scroll">${bodyHtml}</div>
+                    ${catHtml}
+                    ${isLast ? '' : '<button type="button" class="dmb-next-hotspot" aria-label="下一页"></button>'}
+                </div>
+                <div class="dmb-page-back" aria-hidden="true"></div>`;
+            return leaf;
+        };
+        Array.prototype.slice.call(book.querySelectorAll('.dmb-notes-leaf')).forEach(el => el.remove());
+        const frag = document.createDocumentFragment();
+        finalPages.forEach((pg, idx) => frag.appendChild(buildLeaf(pg, idx)));
+        book.appendChild(frag);
+        if (window.DiaryPaperFlip && typeof window.DiaryPaperFlip.setSpread === 'function') {
+            window.DiaryPaperFlip.setSpread(book, 0);
+        } else {
+            book.classList.remove('is-flipped', 'is-last-page');
+            book.dataset.cur = '0';
+            Array.prototype.slice.call(book.querySelectorAll('.dmb-leaf')).forEach((lf, i) => {
+                lf.classList.toggle('is-left', false);
+                lf.classList.toggle('is-current', i === 0);
+                lf.style.zIndex = i === 0 ? '100' : String(100 - i);
+            });
+        }
+        if (stage.__dpf) stage.__dpf.ready = false;   // 纸页数量变了，交给 prepare 重新生成整本贴图
+    }
+
+    function dmbCssTurn(book, cur) {
+        const leaves = Array.prototype.slice.call(book.querySelectorAll('.dmb-leaf'));
+        if (!book || cur >= leaves.length - 1) return;
+        const leaf = leaves[cur];
+        if (!leaf || book.classList.contains('is-turning')) return;
+        book.classList.add('is-turning');
+        leaf.classList.add('is-left');
+        let finished = false;
+        const finish = () => {
+            if (finished) return;
+            finished = true;
+            book.classList.remove('is-turning');
+            if (window.DiaryPaperFlip && typeof window.DiaryPaperFlip.setSpread === 'function') window.DiaryPaperFlip.setSpread(book, cur + 1);
+        };
+        const onEnd = (e) => {
+            if (e.target !== leaf || e.propertyName !== 'transform') return;
+            leaf.removeEventListener('transitionend', onEnd);
+            finish();
+        };
+        leaf.addEventListener('transitionend', onEnd);
+        setTimeout(finish, 1100);
     }
 
     function initMonthBookPage() {
@@ -623,34 +794,21 @@
             if (typeof switchScreen === 'function') switchScreen('diary-screen');
             setTimeout(() => { if (daCarousel && typeof daCarousel.recenter === 'function') daCarousel.recenter(); }, 60);
         });
-        // 右下角翻页：盖章页（正面）绕书脊翻过去，露出下面 Notes 条目页（背面是纸页）
+        // 翻页：盖章页右下角热区翻到第一页 Diary；之后点击 Diary 纸页（或右下角/拖拽）继续翻下一页
         screen.addEventListener('click', (ev) => {
             const hot = ev.target.closest && ev.target.closest('.dmb-next-hotspot');
-            if (!hot) return;
-            const book = hot.closest('.dmb-book');
-            if (!book || book.classList.contains('is-turning') || book.classList.contains('is-flipped')) return;
+            const notesPage = !hot && ev.target.closest && ev.target.closest('.dmb-notes-page');
+            if (!hot && !notesPage) return;
+            const book = (hot || notesPage).closest('.dmb-book');
+            if (!book || book.classList.contains('is-turning') || book.classList.contains('is-glflipping')) return;
+            const cur = (window.DiaryPaperFlip && typeof window.DiaryPaperFlip.getSpread === 'function')
+                ? window.DiaryPaperFlip.getSpread(book)
+                : (parseInt(book.dataset.cur, 10) || 0);
+            const leaves = book.querySelectorAll('.dmb-leaf');
+            if (cur >= leaves.length - 1) return;
             // 优先交给 WebGL2 物理翻页（paper-flipbook）；不可用/未准备好时走下面原来的 CSS 翻页兜底
             if (window.DiaryPaperFlip && window.DiaryPaperFlip.turn(book, ev)) return;
-            const notesPage = book.querySelector('.dmb-notes-page');
-            book.classList.add('is-turning');
-            let finished = false;
-            const finish = () => {
-                if (finished) return;
-                finished = true;
-                book.classList.remove('is-turning');
-                book.classList.add('is-flipped');
-                if (notesPage) notesPage.setAttribute('aria-hidden', 'false');
-            };
-            const leaf = book.querySelector('.dmb-stats-leaf');
-            if (leaf) {
-                const onEnd = (e) => {
-                    if (e.target !== leaf || e.propertyName !== 'transform') return;
-                    leaf.removeEventListener('transitionend', onEnd);
-                    finish();
-                };
-                leaf.addEventListener('transitionend', onEnd);
-            }
-            setTimeout(finish, 1100);
+            dmbCssTurn(book, cur);
         });
     }
 
@@ -670,6 +828,7 @@
         screen.dataset.charId = charId;
         screen.dataset.ym = ym;
         // 这个角色的「日记字体」也套到整本书页上（盖章页 + Notes 页；表情章保持 emoji）
+        let hadJFont = false;
         if (stage) {
             const bookEl = stage.querySelector('.dmb-book');
             const jName = (typeof getJournalFontName === 'function') ? getJournalFontName(charId) : '';
@@ -684,8 +843,13 @@
                 }
             }
             stage.__dmbFontPending = !!jName;
+            hadJFont = !!jName;
         }
         if (typeof switchScreen === 'function') switchScreen('diary-month-book-screen');
+        // 按纸页实际可用高度把当月日记分页（每篇从新一页开始，写满自动续下一页）
+        if (stage) {
+            try { dmbPaginateBook(stage, c, ym); } catch (e) { console.warn('[diary paginate]', e); }
+        }
         // 页面转场结束后把盖章页 / Notes 页画成贴图，用户点右下角直接走 WebGL2 物理翻页
         if (window.DiaryPaperFlip && stage) {
             if (screen._dmbPaperTimer) clearTimeout(screen._dmbPaperTimer);
@@ -693,21 +857,29 @@
             const fontReady = (typeof ensureJournalFontReady === 'function')
                 ? Promise.resolve(ensureJournalFontReady(charId)).catch(() => '')
                 : Promise.resolve('');
+            let fontReprepared = false;
             fontReady.then(() => {
                 if (openToken !== stage.__dmbOpenToken) return;
                 stage.__dmbFontPending = false;
                 if (!screen.classList.contains('active') || document.getElementById('dmb-stage') !== stage) return;
-                // 字体还没加载完就被点开翻页的话，贴图是按回退字体画的：停在本月盖章页时用新字体重画一次
                 const st = stage.__dpf;
                 const curBook = stage.querySelector('.dmb-book');
-                if (!curBook || !st || !st.ready || !st.builtBeforeFont || st.busy || st.dragging) return;
-                if (st.S.cur !== 0 || curBook.classList.contains('is-flipped') || curBook.classList.contains('is-glflipping') || curBook.classList.contains('is-turning')) return;
-                try { window.DiaryPaperFlip.prepare(stage); } catch (e) { console.warn(e); }
+                if (!curBook) return;
+                const cur = (typeof window.DiaryPaperFlip.getSpread === 'function') ? window.DiaryPaperFlip.getSpread(curBook) : 0;
+                if (cur !== 0 || curBook.classList.contains('is-glflipping') || curBook.classList.contains('is-turning')) return;
+                if (st && (st.busy || st.dragging)) return;
+                // 角色日记字体加载完后按真实字体重排分页；已经用回退字体生成过贴图的话重画一次
+                if (hadJFont) {
+                    try { dmbPaginateBook(stage, c, ym); } catch (e) { console.warn('[diary paginate]', e); }
+                }
+                if (st && st.ready && st.builtBeforeFont) {
+                    try { window.DiaryPaperFlip.prepare(stage); fontReprepared = true; } catch (e) { console.warn(e); }
+                }
             });
             screen._dmbPaperTimer = setTimeout(() => {
                 screen._dmbPaperTimer = 0;
                 const run = () => {
-                    if (openToken !== stage.__dmbOpenToken) return;
+                    if (openToken !== stage.__dmbOpenToken || fontReprepared) return;
                     if (screen.classList.contains('active') && document.getElementById('dmb-stage') === stage) {
                         try { window.DiaryPaperFlip.prepare(stage); } catch (e) { console.warn(e); }
                     }
@@ -1006,16 +1178,101 @@
         if (typeof switchScreen === 'function') switchScreen('diary-book-style-screen');
     }
 
-    /* ---------- 全屏日记美化页 ---------- */
+    /* ---------- 全屏日记设置页（原日记美化 + 原日记设置） ---------- */
     let beautifyBound = false;
-    let beautifyDraft = null; // 本页未保存的修改：{ shelfLayout: 'timeline' | 'carousel' }
+    let beautifyDraft = null; // 当前显示中的设置：{ shelfLayout: 'timeline' | 'carousel', noteFontScale: number }
+    let dbAutoCharId = null;
 
-    async function commitDiaryBeautifyDraft() {
-        const draft = beautifyDraft || { shelfLayout: getShelfLayout() };
-        const settings = diaryBeautifySettings();
-        settings.shelfLayout = normalizeShelfLayout(draft.shelfLayout);
-        beautifyDraft = { shelfLayout: settings.shelfLayout };
-        syncDiaryBeautifyUI();
+    function dbAutoCurrentChar() {
+        const id = dbAutoCharId || currentDiaryCharId || currentChatId;
+        return (db.characters || []).find(c => c.id === id) || resolveCurrentChar();
+    }
+    function dbAutoState(char) {
+        const c = char || dbAutoCurrentChar();
+        if (!c) return null;
+        if (!c.autoJournal || typeof c.autoJournal !== 'object') {
+            c.autoJournal = { enabled: false, mode: 'daily', days: [] };
+        }
+        if (!c.autoJournal.mode) c.autoJournal.mode = 'daily';
+        if (!Array.isArray(c.autoJournal.days)) c.autoJournal.days = [];
+        return c.autoJournal;
+    }
+    function dbAutoRender() {
+        const c = dbAutoCurrentChar();
+        if (!c) return;
+        const s = dbAutoState(c);
+        const sw = document.getElementById('db-auto-switch');
+        const emojiSw = document.getElementById('db-auto-emoji-switch');
+        const freqArea = document.getElementById('db-auto-freq-area');
+        const daysGrid = document.getElementById('db-days-grid');
+        if (sw) sw.checked = !!s.enabled;
+        if (emojiSw) emojiSw.checked = !!c.diaryEmojiEnabled;
+        if (freqArea) freqArea.style.display = s.enabled ? 'block' : 'none';
+        document.querySelectorAll('#diary-beautify-screen .db-freq-pill').forEach(p => {
+            p.classList.toggle('on', p.dataset.mode === s.mode);
+        });
+        if (daysGrid) {
+            daysGrid.style.display = s.mode === 'custom' ? 'grid' : 'none';
+            daysGrid.querySelectorAll('.od-day-chip').forEach(ch => {
+                ch.classList.toggle('on', (s.days || []).includes(+ch.dataset.day));
+            });
+        }
+    }
+    function initDbAutoControls() {
+        const daysGrid = document.getElementById('db-days-grid');
+        if (daysGrid && !daysGrid.childElementCount) {
+            for (let d = 1; d <= 31; d++) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'od-day-chip';
+                b.textContent = d;
+                b.dataset.day = d;
+                daysGrid.appendChild(b);
+            }
+        }
+        const sw = document.getElementById('db-auto-switch');
+        if (sw) sw.addEventListener('change', async () => {
+            const s = dbAutoState();
+            if (!s) return;
+            s.enabled = sw.checked;
+            dbAutoRender();
+            try { if (typeof saveData === 'function') await saveData(); } catch (e) {}
+        });
+        const emojiSw = document.getElementById('db-auto-emoji-switch');
+        if (emojiSw) emojiSw.addEventListener('change', async () => {
+            const c = dbAutoCurrentChar();
+            if (!c) return;
+            c.diaryEmojiEnabled = emojiSw.checked;
+            try { if (typeof saveData === 'function') await saveData(); } catch (e) {}
+        });
+        document.querySelectorAll('#diary-beautify-screen .db-freq-pill').forEach(p => p.addEventListener('click', async () => {
+            const s = dbAutoState();
+            if (!s) return;
+            s.mode = p.dataset.mode;
+            if (s.mode === 'custom' && !(s.days || []).length) s.days = [1];
+            dbAutoRender();
+            try { if (typeof saveData === 'function') await saveData(); } catch (e) {}
+        }));
+        if (daysGrid) daysGrid.addEventListener('click', async (e) => {
+            const chip = e.target.closest('.od-day-chip');
+            if (!chip) return;
+            const s = dbAutoState();
+            if (!s) return;
+            s.days = s.days || [];
+            const d = +chip.dataset.day;
+            const i = s.days.indexOf(d);
+            if (i >= 0) {
+                if (s.days.length > 1) s.days.splice(i, 1);
+            } else {
+                s.days.push(d);
+            }
+            s.days.sort((a, b) => a - b);
+            dbAutoRender();
+            try { if (typeof saveData === 'function') await saveData(); } catch (e) {}
+        });
+    }
+
+    async function persistDiaryBeautify() {
         try {
             let savedNow = false;
             if (typeof persistGlobalKeysNow === 'function') savedNow = await persistGlobalKeysNow(['diaryBeautify']);
@@ -1025,24 +1282,72 @@
         }
     }
 
+    async function applyDiaryBeautifyLayout(layout) {
+        const next = normalizeShelfLayout(layout);
+        const settings = diaryBeautifySettings();
+        const prev = settings.shelfLayout;
+        settings.shelfLayout = next; // 点选即生效，不再需要右上角保存
+        beautifyDraft = Object.assign({ shelfLayout: next, noteFontScale: getNoteFontScale(), pageStyle: getDiaryPageStyle() }, beautifyDraft || {}, { shelfLayout: next });
+        syncDiaryBeautifyUI();
+        if (prev !== next) await persistDiaryBeautify();
+    }
+
+    async function applyDiaryBeautifyPageStyle(style) {
+        const next = normalizeDiaryPageStyle(style);
+        const settings = diaryBeautifySettings();
+        const prev = settings.pageStyle;
+        settings.pageStyle = next;
+        beautifyDraft = Object.assign({ shelfLayout: getShelfLayout(), noteFontScale: getNoteFontScale(), pageStyle: next }, beautifyDraft || {}, { pageStyle: next });
+        syncDiaryBeautifyUI();
+        if (prev !== next) await persistDiaryBeautify();
+    }
+
+    async function applyDiaryBeautifyFontScale(scale, persist) {
+        const next = normalizeNoteFontScale(scale);
+        const settings = diaryBeautifySettings();
+        const prev = settings.noteFontScale;
+        settings.noteFontScale = next;
+        beautifyDraft = Object.assign({ shelfLayout: getShelfLayout(), noteFontScale: next, pageStyle: getDiaryPageStyle() }, beautifyDraft || {}, { noteFontScale: next });
+        syncDiaryBeautifyUI();
+        if (persist && prev !== next) await persistDiaryBeautify();
+    }
+
+    async function commitDiaryBeautifyDraft() {
+        const draft = beautifyDraft || { shelfLayout: getShelfLayout(), noteFontScale: getNoteFontScale(), pageStyle: getDiaryPageStyle() };
+        const settings = diaryBeautifySettings();
+        settings.shelfLayout = normalizeShelfLayout(draft.shelfLayout);
+        settings.noteFontScale = normalizeNoteFontScale(draft.noteFontScale);
+        settings.pageStyle = normalizeDiaryPageStyle(draft.pageStyle);
+        syncDiaryBeautifyUI();
+        await persistDiaryBeautify();
+    }
+
     function initDiaryBeautifyPage() {
         if (beautifyBound) return;
         const screen = document.getElementById('diary-beautify-screen');
         if (!screen) return;
         beautifyBound = true;
 
-        screen.querySelectorAll('.db-layout-btn').forEach(btn => {
+        screen.querySelectorAll('#db-layout-options .db-layout-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                if (!beautifyDraft) beautifyDraft = { shelfLayout: getShelfLayout() };
-                const layout = normalizeShelfLayout(btn.dataset.layout);
-                if (beautifyDraft.shelfLayout === layout) return;
-                beautifyDraft.shelfLayout = layout;
-                syncDiaryBeautifyUI();
+                applyDiaryBeautifyLayout(btn.dataset.layout);
             });
         });
-
-        const saveBtn = document.getElementById('diary-beautify-save-btn');
-        if (saveBtn) saveBtn.addEventListener('click', commitDiaryBeautifyDraft);
+        screen.querySelectorAll('#db-page-style-options .db-page-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                applyDiaryBeautifyPageStyle(btn.dataset.pageStyle);
+            });
+        });
+        const fontSlider = document.getElementById('db-note-font-slider');
+        if (fontSlider) {
+            fontSlider.addEventListener('input', () => {
+                applyDiaryBeautifyFontScale(parseInt(fontSlider.value, 10) / 100, false);
+            });
+            fontSlider.addEventListener('change', () => {
+                applyDiaryBeautifyFontScale(parseInt(fontSlider.value, 10) / 100, true);
+            });
+        }
+        initDbAutoControls();
 
         const styleEntry = document.getElementById('db-book-style-entry');
         if (styleEntry) styleEntry.addEventListener('click', openBookStylePage);
@@ -1050,7 +1355,7 @@
         const back = document.getElementById('diary-beautify-back-btn');
         if (back) {
             back.addEventListener('click', () => {
-                beautifyDraft = null; // 未点保存直接返回：丢弃本页草稿
+                beautifyDraft = null;
                 if (typeof switchScreen === 'function') switchScreen('diary-screen');
                 setTimeout(() => { bindShelf(); renderDiaryApp(); }, 40);
             });
@@ -1059,22 +1364,44 @@
 
     function syncDiaryBeautifyUI() {
         const layout = normalizeShelfLayout((beautifyDraft && beautifyDraft.shelfLayout) || getShelfLayout());
+        const scale = normalizeNoteFontScale((beautifyDraft && beautifyDraft.noteFontScale != null) ? beautifyDraft.noteFontScale : getNoteFontScale());
+        const pageStyle = normalizeDiaryPageStyle((beautifyDraft && beautifyDraft.pageStyle) || getDiaryPageStyle());
         const screen = document.getElementById('diary-beautify-screen');
         if (!screen) return;
-        const sw = screen.querySelector('.db-layout-switch');
+        const sw = screen.querySelector('#db-layout-options');
         if (sw) sw.dataset.value = layout;
-        screen.querySelectorAll('.db-layout-btn').forEach(btn => {
+        screen.querySelectorAll('#db-layout-options .db-layout-btn').forEach(btn => {
             const on = btn.dataset.layout === layout;
             btn.classList.toggle('is-active', on);
             btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
+        const psw = screen.querySelector('#db-page-style-options');
+        if (psw) psw.dataset.value = pageStyle;
+        screen.querySelectorAll('#db-page-style-options .db-page-btn').forEach(btn => {
+            const on = btn.dataset.pageStyle === pageStyle;
+            btn.classList.toggle('is-active', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        const fontRow = document.getElementById('db-note-font-row');
+        if (fontRow) fontRow.style.display = layout === 'carousel' ? 'flex' : 'none';
+        const fontSlider = document.getElementById('db-note-font-slider');
+        if (fontSlider) {
+            const pct = Math.round(scale * 100);
+            fontSlider.value = pct;
+            const fill = Math.max(0, Math.min(100, ((pct - 80) / 60) * 100));
+            fontSlider.style.setProperty('--db-font-fill', fill + '%');
+        }
+        if (dbAutoCharId) dbAutoRender();
     }
 
-    // 顶栏调色盘：日记 App 美化入口 → 全屏日记美化设置页
+    // 顶栏调色盘：日记 App 设置入口 → 全屏日记设置页
     function openDiaryBeautify() {
         initDiaryBeautifyPage();
-        beautifyDraft = { shelfLayout: getShelfLayout() };
+        const cur = resolveCurrentChar();
+        dbAutoCharId = cur ? cur.id : null;
+        beautifyDraft = { shelfLayout: getShelfLayout(), noteFontScale: getNoteFontScale(), pageStyle: getDiaryPageStyle() };
         syncDiaryBeautifyUI();
+        dbAutoRender();
         if (typeof switchScreen === 'function') switchScreen('diary-beautify-screen');
     }
 
@@ -1151,10 +1478,16 @@
         open: openDiaryBeautify,
         getLayout: getShelfLayout,
         getDraftLayout: () => normalizeShelfLayout(beautifyDraft ? beautifyDraft.shelfLayout : getShelfLayout()),
+        getFontScale: getNoteFontScale,
+        getDraftFontScale: () => normalizeNoteFontScale((beautifyDraft && beautifyDraft.noteFontScale != null) ? beautifyDraft.noteFontScale : getNoteFontScale()),
+        getPageStyle: getDiaryPageStyle,
+        getDraftPageStyle: () => normalizeDiaryPageStyle((beautifyDraft && beautifyDraft.pageStyle != null) ? beautifyDraft.pageStyle : getDiaryPageStyle()),
         setLayout: (layout) => {
-            beautifyDraft = { shelfLayout: normalizeShelfLayout(layout) };
+            beautifyDraft = Object.assign({ shelfLayout: getShelfLayout(), noteFontScale: getNoteFontScale(), pageStyle: getDiaryPageStyle() }, beautifyDraft || {}, { shelfLayout: normalizeShelfLayout(layout) });
             syncDiaryBeautifyUI();
         },
+        setFontScale: (scale) => applyDiaryBeautifyFontScale(scale, false),
+        setPageStyle: (style) => applyDiaryBeautifyPageStyle(style),
         save: commitDiaryBeautifyDraft
     };
 })();

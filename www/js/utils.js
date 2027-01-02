@@ -1389,6 +1389,14 @@ function filterHistoryForAI(chat, historySlice, ignoreContextDisabled = false) {
     if (!ignoreContextDisabled) {
         filteredHistory = filteredHistory.filter(m => !m.isContextDisabled);
     }
+    // 时间感知间隔条只用于界面展示，不进入 AI 上下文（旧版插入的没有 isTimesenseGap 标记，按文本兜底识别）
+    filteredHistory = filteredHistory.filter(m => {
+        if (!m) return false;
+        if (m.isTimesenseGap) return false;
+        if (m.role === 'system' && typeof m.content === 'string'
+            && /^\[system-display:距离上次聊天已经过去/.test(m.content.trim())) return false;
+        return true;
+    });
     // 养崽小螃蟹在聊天里的插话：只做展示，不进入角色 AI 上下文
     filteredHistory = filteredHistory.filter(m => !m.isNurseryPet);
 

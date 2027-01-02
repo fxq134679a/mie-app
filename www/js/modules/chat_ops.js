@@ -8,7 +8,7 @@ let addingAfterMessageId = null;
 function copyMessagePlainText(messageId, messageWrapper) {
     let text = '';
     try {
-        const el = messageWrapper && messageWrapper.querySelector && messageWrapper.querySelector('.message-bubble .bubble-content');
+        const el = messageWrapper && messageWrapper.querySelector && messageWrapper.querySelector('.message-bubble .bubble-content, .a-bubble, .a-nb-me, .a-gu');
         if (el) text = String(el.innerText || el.textContent || '').trim();
     } catch (e) { /* ignore */ }
     if (!text) {

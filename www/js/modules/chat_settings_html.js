@@ -1047,8 +1047,8 @@ const chatSettingsHtml = `
                                     <span class="kkt-arrow" id="char-ui-style-arrow">›</span>
                                 </div>
                             </div>
-                            <!-- 聊天背景：折叠进「角色设置风格」，点这一行才展开；夜间风格不展开 -->
-                            <div id="chat-bg-fold" class="kkt-fold-body" style="display:none;">
+                            <!-- 聊天背景直接显示；「玻璃质感」仅液态玻璃风格时出现在这里 -->
+                            <div id="chat-bg-fold" class="kkt-fold-body">
                             <!-- 玻璃质感：仅「液态玻璃」风格时出现在折叠区内，与 Claude 模式共用材质设置 -->
                             <div class="kkt-item b-only-item" id="setting-glass-mode-item" style="display:none;">
                                 <div class="kkt-item-label">玻璃质感</div>
@@ -1059,12 +1059,20 @@ const chatSettingsHtml = `
                                     </select>
                                 </div>
                             </div>
-                            <div class="kkt-item">
+                            <div class="kkt-item" id="setting-chat-bg-item" role="button" tabindex="0" aria-label="更换聊天背景">
                                 <div class="kkt-item-label">聊天背景</div>
-                                <div class="kkt-item-control">
-                                    <span onclick="document.getElementById('setting-chat-bg-upload').click()" style="cursor:pointer; color:#000;">点击更换</span>
-                                    <span style="margin: 0 8px; color: #eee;">|</span>
-                                    <span id="reset-chat-bg-btn" style="cursor:pointer; color:#999;">恢复默认</span>
+                                <div class="kkt-item-control cs-bg-control">
+                                    <div class="cs-bg-thumb" id="setting-chat-bg-thumb">
+                                        <svg class="cs-bg-placeholder" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+                                            <circle cx="8.5" cy="9.5" r="1.5"></circle>
+                                            <path d="M4 17l5-4.5 3.5 3 2.5-2 5 3.5"></path>
+                                        </svg>
+                                        <button type="button" id="reset-chat-bg-btn" class="cs-bg-reset" aria-label="恢复默认背景" style="display:none;">
+                                            <svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9"></path></svg>
+                                        </button>
+                                    </div>
+                                    <span class="kkt-arrow">›</span>
                                 </div>
                                 <input type="file" id="setting-chat-bg-upload" accept="image/*" style="display:none;">
                             </div>

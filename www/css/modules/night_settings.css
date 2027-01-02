@@ -246,13 +246,13 @@
     color: var(--nt-ink-sub) !important;
 }
 
-/* 折叠区在夜间主题下用暗色分隔线 */
+/* 聊天背景在夜间主题下用暗色分隔线 */
 #chat-settings-screen.night-theme #chat-bg-fold .kkt-item:last-child { border-bottom: 1px solid var(--nt-divider); }
-#chat-settings-screen.night-theme #setting-char-ui-style-item.fold-closed { border-bottom-color: transparent !important; }
-
-/* 夜间：聊天背景里的「点击更换」用主文字色，恢复默认保持次级色 */
-#chat-settings-screen.night-theme #chat-bg-fold .kkt-item-control > span[onclick] { color: var(--nt-ink) !important; }
-#chat-settings-screen.night-theme #chat-bg-fold .kkt-item-control > span:nth-child(2) { color: var(--nt-ink-faint) !important; }
+#chat-settings-screen.night-theme .cs-bg-thumb {
+    border-color: var(--nt-divider);
+    background-color: rgba(255, 255, 255, .06);
+    color: var(--nt-ink-faint);
+}
 
 /* ============================================================================
    功能页：互动功能控制中心（角色状态栏 / 主动发消息 / 朋友圈 / 商城 / 通话 …）

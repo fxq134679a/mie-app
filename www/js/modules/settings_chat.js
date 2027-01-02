@@ -234,26 +234,7 @@ function setupChatSettings() {
         });
     }
 
-    // 点「角色设置风格」整行展开/收起聊天背景（点下拉本身、或刚操作过下拉都不算）
-    const uiStyleRow = document.getElementById('setting-char-ui-style-item');
-    if (uiStyleRow) {
-        uiStyleRow.addEventListener('click', (ev) => {
-            if (ev.target.closest('#setting-char-ui-style')) return;
-            // 真机上选完下拉会补发一次 click，用时间窗挡掉，避免“选完就展开”
-            if (Date.now() - lastUiStyleSelectTouch < 500) return;
-            toggleChatBgFold();
-        });
-    }
-    if (uiStyleSelect) {
-        const markTouch = () => { lastUiStyleSelectTouch = Date.now(); };
-        uiStyleSelect.addEventListener('pointerdown', markTouch, true);
-        uiStyleSelect.addEventListener('mousedown', markTouch, true);
-        uiStyleSelect.addEventListener('touchstart', markTouch, { capture: true, passive: true });
-        uiStyleSelect.addEventListener('click', (ev) => {
-            lastUiStyleSelectTouch = Date.now();
-            ev.stopPropagation();
-        });
-    }
+    // 「角色设置风格」只负责切换风格，聊天背景常驻显示，不再折叠
 
     // 显示时间戳 → 时间戳位置：只有开着开关时，点这一行才展开/收起
     const tsRow = document.getElementById('setting-show-timestamp-item');
@@ -511,7 +492,23 @@ function setupChatSettings() {
         }
     });
     
-    document.getElementById('setting-chat-bg-upload').addEventListener('change', async (e) => {
+    // 聊天背景：整行点击换图，已设置时右上角小叉恢复默认
+    const chatBgRow = document.getElementById('setting-chat-bg-item');
+    const chatBgUpload = document.getElementById('setting-chat-bg-upload');
+    if (chatBgRow && chatBgUpload) {
+        chatBgRow.addEventListener('click', (ev) => {
+            if (ev.target.closest('#reset-chat-bg-btn')) return;
+            chatBgUpload.click();
+        });
+        chatBgRow.addEventListener('keydown', (ev) => {
+            if (ev.key !== 'Enter' && ev.key !== ' ') return;
+            if (ev.target.closest('#reset-chat-bg-btn')) return;
+            ev.preventDefault();
+            chatBgUpload.click();
+        });
+    }
+
+    chatBgUpload?.addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (file) {
             const char = db.characters.find(c => c.id === currentChatId);
@@ -525,6 +522,7 @@ function setupChatSettings() {
                     char.chatBg = compressedUrl;
                     setChatRoomBgImage(compressedUrl);
                     syncPhoneGlassBg(char, effectiveCharUiStyle(char));
+                    syncChatBgRowUi(char);
                     if (window.AMode && window.AMode.refreshChatBg) window.AMode.refreshChatBg();
                     if (window.AGlassPanels) window.AGlassPanels.refresh();
                     await saveData();
@@ -534,16 +532,19 @@ function setupChatSettings() {
                 }
             }
         }
+        e.target.value = '';
     });
 
     const resetChatBgBtn = document.getElementById('reset-chat-bg-btn');
     if (resetChatBgBtn) {
-        resetChatBgBtn.addEventListener('click', async () => {
+        resetChatBgBtn.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
             const char = db.characters.find(c => c.id === currentChatId);
             if (char) {
                 char.chatBg = '';
                 delete char.chatBgBlur;
                 syncPhoneGlassBg(char, effectiveCharUiStyle(char));
+                syncChatBgRowUi(char);
                 if (window.AGlassPanels) window.AGlassPanels.refresh();
                 const chatRoomScreen = document.getElementById('chat-room-screen');
                 if (chatRoomScreen) {
@@ -2179,13 +2180,14 @@ function applySketchbookTheme(char) {
     groupSettings && groupSettings.classList.remove('sketchbook-theme', 'liquidglass-theme', 'night-theme');
     groupSettings && groupSettings.removeAttribute('data-night');
 
-    // 「聊天背景」折叠在「角色设置风格」里：夜间风格不可展开
+    // 聊天背景常驻显示；这里同步缩略图/小叉与「玻璃质感」行（仅液态玻璃风格出现）
     syncChatBgFold(uiStyle);
+    syncChatBgRowUi(char);
 
     // 液态玻璃 + 已设置聊天背景：把背景铺到设置页玻璃卡片下方（没有背景时保持冷白渐变）
     syncPhoneGlassBg(char, uiStyle);
 
-    // 液态玻璃：同步折叠区里的「玻璃质感」选项与 WebGL 材质档位
+    // 液态玻璃：同步聊天背景区域里的「玻璃质感」选项与 WebGL 材质档位
     const glassModeSelect = document.getElementById('setting-glass-mode');
     if (glassModeSelect) glassModeSelect.value = phoneGlassMode();
     const chatSettingsForMode = document.getElementById('chat-settings-screen');
@@ -2206,26 +2208,8 @@ function applySketchbookTheme(char) {
     }
 }
 
-// ===== 角色设置风格 → 聊天背景折叠 =====
+// ===== 角色设置风格：聊天背景常驻显示 =====
 const NIGHT_UI_STYLES = ['night_black', 'night_blue', 'night_amber'];
-// 最近一次操作「角色设置风格」下拉的时间（真机会补发 click，靠它区分“点行”和“选选项”）
-let lastUiStyleSelectTouch = 0;
-
-function setChatBgFoldOpen(open) {
-    const body = document.getElementById('chat-bg-fold');
-    const row = document.getElementById('setting-char-ui-style-item');
-    if (!body || !row) return;
-    body.style.display = open ? '' : 'none';
-    row.classList.toggle('is-open', open);
-    row.classList.toggle('fold-closed', !open);
-}
-
-function toggleChatBgFold() {
-    const row = document.getElementById('setting-char-ui-style-item');
-    const body = document.getElementById('chat-bg-fold');
-    if (!row || !body) return;
-    setChatBgFoldOpen(body.style.display === 'none');
-}
 
 // 玻璃质感档位：与 Claude 模式同一份设置（db.aModeGlass >= 92 为通透，否则磨砂）
 function phoneGlassMode() {
@@ -2253,14 +2237,31 @@ function syncPhoneGlassBg(char, uiStyle) {
     }
 }
 
-// 夜间风格也照样可以展开聊天背景：这里只负责把行恢复成可点状态
+// 聊天背景常驻显示，这里只控制「玻璃质感」行：仅液态玻璃风格出现
 function syncChatBgFold(uiStyle) {
     const row = document.getElementById('setting-char-ui-style-item');
-    if (!row) return;
-    row.classList.remove('is-disabled');
-    // 玻璃质感只在「液态玻璃」风格下出现；其它风格沿用聊天背景折叠项
+    if (row) row.classList.remove('is-disabled');
     const glassItem = document.getElementById('setting-glass-mode-item');
     if (glassItem) glassItem.style.display = (uiStyle === 'liquidglass') ? '' : 'none';
+}
+
+// 聊天背景行：右侧显示当前背景缩略图；设置了背景才出现恢复默认的小叉
+function syncChatBgRowUi(char) {
+    const row = document.getElementById('setting-chat-bg-item');
+    const thumb = document.getElementById('setting-chat-bg-thumb');
+    const reset = document.getElementById('reset-chat-bg-btn');
+    const url = (char && char.chatBg) ? String(char.chatBg).trim() : '';
+    if (thumb) {
+        if (url) {
+            thumb.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+            thumb.classList.add('has-bg');
+        } else {
+            thumb.style.removeProperty('background-image');
+            thumb.classList.remove('has-bg');
+        }
+    }
+    if (reset) reset.style.display = url ? '' : 'none';
+    if (row) row.classList.toggle('has-bg', !!url);
 }
 
 // ===== 显示时间戳 → 时间戳位置折叠 =====

@@ -291,6 +291,7 @@
         /* 滑动消息列表时先临时关掉顶栏/输入栏的实时毛玻璃，停手一会儿再恢复：
            模糊每帧都要重算，滚动长列表时最吃手机 GPU；这个开关只影响滑动那一下 */
         const aLogEl = document.getElementById('a-log');
+        bindAMessageLongPress(aLogEl);
         let aScrollIdleTimer = 0;
         if (aLogEl) {
             aLogEl.addEventListener('scroll', () => {
@@ -2445,6 +2446,189 @@ function aSlGlassWanted(o) {
             console.error('[AMode] regenerate failed:', e);
             hideTyping();
         }
+    }
+
+    // ==================== 长按气泡：功能菜单（复制/编辑/收藏/撤回/接收照片/新增/删除/分支） ====================
+    // A 模式消息是独立 DOM（.a-row[data-mid]），B 模式绑在 #message-area 上的长按收不到；
+    // 这里在 #a-log 上单独绑一套，菜单沿用全局液态玻璃 createContextMenu（锚点＝气泡本体）。
+    function aMessageInvisibleRegex(chat) {
+        if (chat && chat.showStatusUpdateMsg) {
+            return /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[.*?将.*?设为群管理员\]|\[.*?取消了.*?的群管理员身份\]|\[群管理员.*?修改了群公告\]|\[(?:群主|群管理员.*?)将.*?禁言了[^\]]+\]|\[(?:群主|群管理员.*?)解除了.*?的禁言，禁言时长[^\]]+\]|\[.*?的禁言已到期，禁言时长[^\]]+\]|\[system-display:.*?\]/;
+        }
+        return /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?邀请了.*?进入了群聊\]|\[.*?已将.*?移出了群聊\]|\[.*?修改群名为：.*?\]|\[.*?将.*?设为群管理员\]|\[.*?取消了.*?的群管理员身份\]|\[群管理员.*?修改了群公告\]|\[(?:群主|群管理员.*?)将.*?禁言了[^\]]+\]|\[(?:群主|群管理员.*?)解除了.*?的禁言，禁言时长[^\]]+\]|\[.*?的禁言已到期，禁言时长[^\]]+\]|\[system-display:.*?\]/;
+    }
+
+    // 消息编辑 / 新增弹窗是 Phone 页面里的绝对定位弹层，会被 A 外壳（z-index 1400）压住：
+    // 打开期间搬进 #a-app，关掉后放回原位，再通知 A 重画并提示保存结果。
+    function aOpenPhoneModalForChat(modal, successText) {
+        if (!modal) return;
+        const app = document.getElementById('a-app');
+        if (!modal._aChatHome) modal._aChatHome = modal.parentElement;
+        if (app && modal.parentElement !== app) app.appendChild(modal);
+        modal.style.zIndex = '5000';
+        const form = modal.querySelector('form');
+        if (form && !form._aChatSubmitHooked) {
+            form._aChatSubmitHooked = true;
+            form.addEventListener('submit', () => {
+                const ta = modal.querySelector('#message-edit-textarea');
+                if (ta && ta.value.trim()) modal._aChatSaved = true;
+            });
+        }
+        if (!modal._aChatBackdrop) {
+            modal._aChatBackdrop = true;
+            modal.addEventListener('click', (ev) => {
+                if (ev.target !== modal) return;
+                modal.classList.remove('visible');
+                if (typeof cancelMessageEdit === 'function') { try { cancelMessageEdit(); } catch (e) { /* ignore */ } }
+            });
+        }
+        modal.classList.add('visible');
+        clearInterval(modal._aChatWatch);
+        modal._aChatWatch = setInterval(() => {
+            if (modal.classList.contains('visible')) return;
+            clearInterval(modal._aChatWatch);
+            modal._aChatWatch = null;
+            const saved = !!modal._aChatSaved;
+            modal._aChatSaved = false;
+            if (modal._aChatHome && modal.parentElement === app) modal._aChatHome.appendChild(modal);
+            modal.style.zIndex = '';
+            aSyncDirty = true;
+            scheduleSync();
+            if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
+            if (saved && successText && typeof showToast === 'function') showToast(successText);
+        }, 200);
+        setTimeout(() => {
+            if (modal._aChatWatch) { clearInterval(modal._aChatWatch); modal._aChatWatch = null; }
+        }, 120000);
+    }
+
+    function aEditMessage(messageId) {
+        if (typeof startMessageEdit !== 'function') return;
+        startMessageEdit(messageId);
+        aOpenPhoneModalForChat(document.getElementById('message-edit-modal'), '已保存');
+    }
+
+    function aAddNewMessage(messageId) {
+        if (typeof startAddNewMessage !== 'function') return;
+        startAddNewMessage(messageId);
+        aOpenPhoneModalForChat(document.getElementById('message-edit-modal'), '已添加');
+    }
+
+    // 删除：先立刻从历史和界面拿掉（不等 saveData 的防抖/写库），再后台落盘
+    function aDeleteMessage(messageId) {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat || typeof purgeDeletedMessages !== 'function') return;
+        if (typeof removeContextMenu === 'function') { try { removeContextMenu(); } catch (e) { /* ignore */ } }
+        const removed = purgeDeletedMessages(chat, new Set([messageId]));
+        if (!removed) return;
+        if (currentChatType === 'private' && typeof recalculateChatStatus === 'function') {
+            try { recalculateChatStatus(chat); } catch (e) { /* ignore */ }
+        }
+        aSyncDirty = true;
+        scheduleSync();
+        if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
+        if (typeof showToast === 'function') showToast('已删除');
+        Promise.resolve().then(() => (typeof saveData === 'function' ? saveData() : null)).catch(() => { /* ignore */ });
+    }
+
+    function openAMessageMenu(row, x, y) {
+        const chat = chatOf(currentChatId, currentChatType);
+        const messageId = row && row.dataset ? row.dataset.mid : '';
+        const message = chat && (chat.history || []).find(m => m.id === messageId);
+        if (!chat || !message) return;
+        if (typeof removeContextMenu === 'function') { try { removeContextMenu(); } catch (e) { /* ignore */ } }
+        if (window.getSelection) { try { window.getSelection().removeAllRanges(); } catch (e) { /* ignore */ } }
+
+        const content = String(message.content || '');
+        const isImageRecognitionMsg = message.parts && message.parts.some(p => p.type === 'image');
+        const isVoiceMessage = /\[.*?的语音：.*?\]/.test(content);
+        const isStickerMessage = /\[.*?的表情包：.*?\]|\[.*?发送的表情包：.*?\]/.test(content);
+        const isPhotoVideoMessage = /\[.*?发来的照片\/视频：.*?\]/.test(content);
+        const isTransferMessage = /\[.*?给你转账：.*?\]|\[.*?的转账：.*?\]|\[.*?向.*?转账：.*?\]/.test(content);
+        const isGiftMessage = /\[.*?送来的礼物：.*?\]|\[.*?向.*?送来了礼物：.*?\]/.test(content);
+        const isInvisibleMessage = aMessageInvisibleRegex(chat).test(content);
+        const isWithdrawn = !!message.isWithdrawn;
+        const canEditText = !isImageRecognitionMsg && !isVoiceMessage && !isStickerMessage && !isPhotoVideoMessage && !isTransferMessage && !isGiftMessage && !isInvisibleMessage;
+
+        const items = [];
+        if (!isWithdrawn && canEditText) {
+            items.push({ label: '复制', action: () => { if (typeof copyMessageText === 'function') copyMessageText(messageId, row); } });
+            items.push({ label: '编辑', action: () => aEditMessage(messageId) });
+        }
+        if (!isWithdrawn && !isInvisibleMessage && window.Keepsake && typeof window.Keepsake.openSaveDialog === 'function') {
+            items.push({ label: '收藏', action: () => window.Keepsake.openSaveDialog(currentChatId, currentChatType, messageId) });
+        }
+        if (!isWithdrawn && message.role === 'user') {
+            items.push({ label: '撤回', action: () => { if (typeof withdrawMessage === 'function') withdrawMessage(messageId); } });
+        }
+        if (!isWithdrawn && message.role === 'assistant') {
+            items.push({ label: '接收照片', action: () => { if (typeof receiveAirDropPhoto === 'function') receiveAirDropPhoto(messageId); } });
+            items.push({ label: '新增', action: () => aAddNewMessage(messageId) });
+        }
+        items.push({ label: '删除', danger: true, action: () => aDeleteMessage(messageId) });
+        items.push({ label: '从这里创建分支', action: () => { if (typeof createBranchArchiveAtMessage === 'function') createBranchArchiveAtMessage(messageId); } });
+        if (!items.length || typeof createContextMenu !== 'function') return;
+
+        const anchor = row.querySelector('.a-bubble, .a-gu, .a-nb-me, .a-touch, .a-imgs, .a-voice') || row.querySelector('.a-body') || row;
+        try { if (typeof triggerHapticFeedback === 'function') triggerHapticFeedback('medium'); } catch (e) { /* ignore */ }
+        createContextMenu(items, x, y, anchor, null);
+    }
+
+    function bindAMessageLongPress(log) {
+        if (!log || log._aLongPressBound) return;
+        log._aLongPressBound = true;
+        let timer = null, fired = false, mouseStart = null;
+        const pickRow = (e) => {
+            const t = e.target;
+            if (!t || typeof t.closest !== 'function') return null;
+            if (t.closest('button, a, input, textarea, select, .a-mact, .a-load-more-btn')) return null;
+            const row = t.closest('.a-row[data-mid]');
+            return row || null;
+        };
+        const fire = (row, x, y) => {
+            if (!row || !row.dataset.mid) return;
+            fired = true;
+            setTimeout(() => { fired = false; }, 600); // 吞掉长按松手的那一下 click
+            try { openAMessageMenu(row, x, y); }
+            catch (e) { console.error('[AMode] long press failed:', e); }
+        };
+        log.addEventListener('touchstart', (e) => {
+            const row = pickRow(e);
+            if (!row) return;
+            const touch = e.touches && e.touches[0];
+            if (!touch) return;
+            clearTimeout(timer);
+            timer = setTimeout(() => fire(row, touch.clientX, touch.clientY), 400);
+        }, { passive: true });
+        ['touchend', 'touchmove', 'touchcancel'].forEach(ev => log.addEventListener(ev, () => clearTimeout(timer), { passive: true }));
+        log.addEventListener('contextmenu', (e) => {
+            const row = pickRow(e);
+            if (!row) return;
+            e.preventDefault();
+            clearTimeout(timer);
+            if (document.querySelector('.context-menu')) return; // 触摸长按已弹出菜单时，压掉紧随其后的系统 contextmenu
+            fire(row, e.clientX, e.clientY);
+        });
+        // 桌面端：鼠标左键按住 500ms 触发长按菜单（右键 contextmenu 上面已接）
+        log.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            const row = pickRow(e);
+            if (!row) return;
+            mouseStart = { x: e.clientX, y: e.clientY };
+            clearTimeout(timer);
+            timer = setTimeout(() => fire(row, e.clientX, e.clientY), 500);
+        });
+        log.addEventListener('mousemove', (e) => {
+            if (mouseStart && (Math.abs(e.clientX - mouseStart.x) > 10 || Math.abs(e.clientY - mouseStart.y) > 10)) clearTimeout(timer);
+        });
+        ['mouseup', 'mouseleave'].forEach(ev => log.addEventListener(ev, () => clearTimeout(timer)));
+        // 长按松手后的 click 会顺手触发语音/星尘/把刚弹的菜单关掉，拦掉这一下
+        log.addEventListener('click', (e) => {
+            if (!fired) return;
+            fired = false;
+            e.stopPropagation();
+            e.preventDefault();
+        }, true);
     }
 
     function scheduleSync() { requestAnimationFrame(aSync); }

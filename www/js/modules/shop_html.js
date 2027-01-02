@@ -205,6 +205,62 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
         </div>
     </div>
+
+    <div id="wh-edit-modal" class="fav-modal-mask">
+        <div class="fav-modal wh-edit-modal">
+            <div class="fav-modal-grabber"></div>
+            <div class="fav-modal-head">
+                <h3 class="fav-modal-title">编辑商品</h3>
+                <button type="button" class="fav-modal-close" id="wh-edit-close" aria-label="关闭">×</button>
+            </div>
+            <div class="wh-edit-body">
+            <div class="wh-edit-field">
+                <label>商品图片</label>
+                <div class="wh-media-tabs">
+                    <button type="button" class="wh-media-tab" data-wh-media-tab="image">上传图片</button>
+                    <button type="button" class="wh-media-tab" data-wh-media-tab="code">输入代码</button>
+                </div>
+                <div class="wh-media-pane" id="wh-media-pane-image">
+                    <input type="file" id="wh-edit-image-input" accept="image/*" hidden>
+                    <label class="wh-media-upload" id="wh-edit-upload-box" for="wh-edit-image-input">
+                        <img id="wh-edit-image-preview" class="wh-media-preview" alt="" hidden>
+                        <span id="wh-edit-upload-hint" class="wh-media-upload-hint">点击上传图片</span>
+                    </label>
+                </div>
+                <div class="wh-media-pane" id="wh-media-pane-code" hidden>
+                    <textarea id="wh-edit-code" rows="4" placeholder="粘贴 HTML 或 CSS 代码"></textarea>
+                </div>
+            </div>
+            <div class="wh-edit-field">
+                <label>名称</label>
+                <input type="text" id="wh-edit-name" autocomplete="off">
+            </div>
+            <div class="wh-edit-grid">
+                <div class="wh-edit-field">
+                    <label>价格</label>
+                    <input type="text" id="wh-edit-price" inputmode="decimal" placeholder="39.9" autocomplete="off">
+                </div>
+                <div class="wh-edit-field">
+                    <label>副标题</label>
+                    <input type="text" id="wh-edit-style" placeholder="如：超薄 · 10只装" autocomplete="off">
+                </div>
+            </div>
+            <div class="wh-edit-field">
+                <label>描述</label>
+                <textarea id="wh-edit-desc" rows="3"></textarea>
+            </div>
+            <div class="wh-edit-field">
+                <label>规格</label>
+                <div id="wh-edit-specs" class="wh-edit-specs"></div>
+                <button type="button" id="wh-edit-add-spec" class="wh-spec-add">+ 添加规格</button>
+            </div>
+            </div>
+            <div class="wh-edit-actions">
+                <button type="button" id="wh-edit-cancel" class="wh-edit-btn">取消</button>
+                <button type="button" id="wh-edit-save" class="wh-edit-btn is-primary">保存</button>
+            </div>
+        </div>
+    </div>
     `;
 
     const container = document.getElementById('shop-screen');

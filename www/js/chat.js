@@ -1243,36 +1243,69 @@ function buildQuoteReplyPromptHint(historySlice, chat, chatType) {
     return hint;
 }
 
-// 时间感知间隔条：距上一条消息（任意角色）超过 30 分钟时，插入"距离上次聊天已经过去 X"显示条。
-// 同一段时间隔只会显示一次——插入后它本身就是最后一条消息，再次检查时间差会归零，不会重复。
-// 返回值：插入了间隔条时返回格式化的间隔文本（供触发回复时给 AI 注入提示用），否则返回 null。
+// 找到最后一条真正参与对话的消息（跳过系统间隔条、拍一拍等仅展示消息）
+function findLastRealChatMessage(history) {
+    if (!Array.isArray(history)) return null;
+    for (let i = history.length - 1; i >= 0; i--) {
+        const m = history[i];
+        if (!m || m.isContextDisabled || m.isNurseryPet) continue;
+        if (m.role !== 'user' && m.role !== 'assistant') continue;
+        const c = typeof m.content === 'string' ? m.content.trim() : '';
+        if (c && /^\[system-display:/.test(c)) continue;
+        if (!c && !(Array.isArray(m.parts) && m.parts.length)) continue;
+        return m;
+    }
+    return null;
+}
+
+// 时间感知间隔条：距上一条真实消息（任意角色）超过 30 分钟时，插入"距离上次聊天已经过去 X"显示条。
+// 同一段时间隔只会显示一次；间隔条只用于界面展示，不算作新的聊天消息。
+// 返回值：插入了/已存在间隔条时返回 { gapText, gapMs, lastMsgTime, lastMsgRole }（供触发回复时给 AI 注入提示用），否则返回 null。
 function maybeInsertTimesenseGap(chat, chatId, chatType) {
     if (typeof isTimePerceptionEnabled !== 'function' || !isTimePerceptionEnabled()) return null;
     if (!chat || !Array.isArray(chat.history) || !chat.history.length) return null;
     const now = new Date();
-    const lastMsg = chat.history[chat.history.length - 1];
-    const lastMessageTime = lastMsg && lastMsg.timestamp;
-    if (!lastMessageTime) return null;
-    const timeGap = now.getTime() - lastMessageTime;
+    const lastRealMsg = findLastRealChatMessage(chat.history);
+    if (!lastRealMsg || !lastRealMsg.timestamp) return null;
+    const timeGap = now.getTime() - lastRealMsg.timestamp;
     const thirtyMinutes = 30 * 60 * 1000;
     if (timeGap <= thirtyMinutes) return null;
 
-    const displayContent = `[system-display:距离上次聊天已经过去 ${formatTimeGap(timeGap)}]`;
-    const visualMessage = {
-        id: `msg_visual_timesense_${Date.now()}`,
-        role: 'system',
-        content: displayContent,
-        parts: [],
-        timestamp: now.getTime() - 2
-    };
+    const tail = chat.history[chat.history.length - 1];
+    const tailIsGap = !!(tail && tail.role === 'system' && typeof tail.content === 'string'
+        && /^\[system-display:距离上次聊天已经过去/.test(tail.content.trim()));
+    if (!tailIsGap) {
+        const displayContent = `[system-display:距离上次聊天已经过去 ${formatTimeGap(timeGap)}]`;
+        const visualMessage = {
+            id: `msg_visual_timesense_${Date.now()}`,
+            role: 'system',
+            content: displayContent,
+            parts: [],
+            timestamp: now.getTime() - 2,
+            isTimesenseGap: true
+        };
 
-    if (chatType === 'group') {
-        visualMessage.senderId = 'user_me';
+        if (chatType === 'group') {
+            visualMessage.senderId = 'user_me';
+        }
+
+        chat.history.push(visualMessage);
+        addMessageBubble(visualMessage, chatId, chatType);
     }
-
-    chat.history.push(visualMessage);
-    addMessageBubble(visualMessage, chatId, chatType);
-    return formatTimeGap(timeGap);
+    return {
+        gapText: formatTimeGap(timeGap),
+        gapMs: timeGap,
+        lastMsgTime: lastRealMsg.timestamp,
+        lastMsgRole: lastRealMsg.role,
+        lastMsgText: (() => {
+            let t = (typeof lastRealMsg.content === 'string') ? lastRealMsg.content : '';
+            if (!t && Array.isArray(lastRealMsg.parts)) {
+                t = lastRealMsg.parts.map(p => (p && p.type === 'text') ? (p.text || '') : (p && p.type === 'image' ? '[图片]' : '')).join(' ');
+            }
+            t = String(t).replace(/\[发送时间:[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+            return t.length > 160 ? (t.slice(0, 160) + '…') : t;
+        })()
+    };
 }
 
 async function sendMessage() {

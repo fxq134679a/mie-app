@@ -145,6 +145,48 @@
       px(cs.borderBottomRightRadius),
       0];
   }
+  function paintBinderPaper(ctx, w, h) {
+    const vw = (window.innerWidth || 390) / 100;
+    // inner spine shadow on the punched margin
+    const sg = ctx.createLinearGradient(0, 0, w * 0.11, 0);
+    sg.addColorStop(0, 'rgba(60,50,38,0.22)');
+    sg.addColorStop(1, 'rgba(60,50,38,0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, w * 0.11, h);
+    // ruled lines (matches repeating-linear-gradient in journal.css)
+    const gap = 3.05 * vw;
+    ctx.strokeStyle = 'rgba(114,132,148,0.22)';
+    ctx.lineWidth = 0.8;
+    for (let y = gap; y < h; y += gap) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    // six punched holes
+    const hx = 3.4 * vw;
+    const hr = 1.05 * vw;
+    [0.12, 0.272, 0.424, 0.576, 0.728, 0.88].forEach(f => {
+      const y = h * f;
+      ctx.beginPath();
+      ctx.arc(hx, y, hr + 0.3 * vw, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(150,136,116,0.28)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(hx, y, hr + 0.1 * vw, 0, Math.PI * 2);
+      ctx.fillStyle = '#1e1b18';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(hx, y, hr * 0.76, 0, Math.PI * 2);
+      ctx.fillStyle = '#141210';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(hx, y, hr + 0.08 * vw, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(224,216,200,0.8)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    });
+  }
   function makePageCanvas(pageEl) {
     const pr = pageEl.getBoundingClientRect();
     if (!pr.width || !pr.height) return null;
@@ -156,13 +198,16 @@
     ctx.scale(scale, scale);
     const cs = getComputedStyle(pageEl);
     const radii = pageRadii(cs);
+    const bookEl = pageEl.closest ? pageEl.closest('.dmb-book') : null;
+    const isBinder = !!(bookEl && bookEl.dataset && bookEl.dataset.pageStyle === 'binder');
     ctx.save();
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') ctx.roundRect(0, 0, pr.width, pr.height, radii);
     else ctx.rect(0, 0, pr.width, pr.height);
     ctx.clip();
-    ctx.fillStyle = '#fefdf7';
+    ctx.fillStyle = isBinder ? '#fcfaf2' : '#fefdf7';
     ctx.fillRect(0, 0, pr.width, pr.height);
+    if (isBinder) paintBinderPaper(ctx, pr.width, pr.height);
     return { can, ctx, pr, cs, pageEl };
   }
 
@@ -513,50 +558,89 @@
   }
 
   /* ---------- blank paper back (leaf reverse side, matches .dmb-page-back) ---------- */
-  function paintBackPage(ratio) {
+  function paintBackPage(ratio, binder) {
     const W = TEX_BACK_W, H = Math.max(1, Math.round(W * ratio));
     const can = document.createElement('canvas');
     can.width = W; can.height = H;
     const ctx = can.getContext('2d');
-    const g = ctx.createLinearGradient(0, 0, W, 0);
-    g.addColorStop(0, '#f1eadc');
-    g.addColorStop(0.45, '#f8f3e8');
-    g.addColorStop(0.78, '#fbf7ee');
-    g.addColorStop(0.84, '#f4ecde');
-    g.addColorStop(0.90, '#e9decb');
-    g.addColorStop(0.96, '#d8c7ab');
-    g.addColorStop(1, '#b9a485');
-    ctx.fillStyle = g;
+    // 与右侧纸页保持同一种纸色，只保留很轻的书脊内阴影和纸边叠层
+    ctx.fillStyle = binder ? '#fcfaf2' : '#fefdf7';
     ctx.fillRect(0, 0, W, H);
-    // soft light patch
-    const rg = ctx.createRadialGradient(W * 0.8, H * 0.24, 0, W * 0.8, H * 0.24, W * 0.75);
-    rg.addColorStop(0, 'rgba(255,255,255,0.32)');
-    rg.addColorStop(0.56, 'rgba(255,255,255,0)');
-    ctx.fillStyle = rg;
-    ctx.fillRect(0, 0, W, H);
-    // spine side shadow (right end of texture -> near the spine once the leaf lies on the left)
-    const sg = ctx.createLinearGradient(W * 0.72, 0, W, 0);
-    sg.addColorStop(0, 'rgba(58,42,25,0)');
-    sg.addColorStop(0.55, 'rgba(58,42,25,0.16)');
-    sg.addColorStop(0.82, 'rgba(58,42,25,0.36)');
-    sg.addColorStop(1, 'rgba(58,42,25,0.62)');
+    const edgeG = ctx.createLinearGradient(0, 0, W * 0.09, 0);
+    edgeG.addColorStop(0, 'rgba(235,228,215,0.22)');
+    edgeG.addColorStop(1, 'rgba(235,228,215,0)');
+    ctx.fillStyle = edgeG;
+    ctx.fillRect(0, 0, W * 0.09, H);
+    if (binder) {
+      // ruled lines on the reverse side
+      const gap = H / 22.8;
+      ctx.strokeStyle = 'rgba(114,132,148,0.20)';
+      ctx.lineWidth = 1.6;
+      for (let y = gap; y < H; y += gap) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+      // punched holes sit near the spine edge (right side of the back texture)
+      const hx = W - W * 0.0445;
+      const hr = W * 0.014;
+      [0.12, 0.272, 0.424, 0.576, 0.728, 0.88].forEach(f => {
+        const y = H * f;
+        ctx.beginPath();
+        ctx.arc(hx, y, hr + W * 0.003, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(150,136,116,0.24)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(hx, y, hr, 0, Math.PI * 2);
+        ctx.fillStyle = '#3a3530';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(hx, y, hr * 0.72, 0, Math.PI * 2);
+        ctx.fillStyle = '#2f2b27';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(hx, y, hr, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(220,211,195,0.65)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      });
+    }
+    // 靠近书脊（贴图右端）的柔和内阴影，和右页的 inset 阴影对称
+    const sg = ctx.createLinearGradient(W * 0.86, 0, W, 0);
+    sg.addColorStop(0, 'rgba(120,108,90,0)');
+    sg.addColorStop(0.6, 'rgba(120,108,90,0.10)');
+    sg.addColorStop(1, 'rgba(120,108,90,0.20)');
     ctx.fillStyle = sg;
-    ctx.fillRect(0, 0, W, H);
-    // subtle page-edge lines
-    ctx.fillStyle = 'rgba(150,135,110,0.055)';
-    [0.21, 0.48, 0.75].forEach(f => ctx.fillRect(Math.round(W * f), 0, Math.max(1, W / 128), H));
-    // top / bottom edge shading
-    const tg = ctx.createLinearGradient(0, 0, 0, H);
-    tg.addColorStop(0, 'rgba(110,92,68,0.12)');
-    tg.addColorStop(0.07, 'rgba(110,92,68,0)');
-    tg.addColorStop(0.93, 'rgba(110,92,68,0)');
-    tg.addColorStop(1, 'rgba(92,75,52,0.16)');
-    ctx.fillStyle = tg;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(W * 0.86, 0, W * 0.14, H);
     return can;
   }
 
   /* ---------- state + prepare ---------- */
+  function setSpread(book, cur) {
+    if (!book) return 0;
+    const leaves = Array.prototype.slice.call(book.querySelectorAll('.dmb-leaf'));
+    if (!leaves.length) return 0;
+    cur = Math.max(0, Math.min(leaves.length - 1, parseInt(cur, 10) || 0));
+    leaves.forEach((lf, i) => {
+      const left = i < cur;
+      lf.classList.toggle('is-left', left);
+      lf.classList.toggle('is-current', i === cur);
+      lf.style.zIndex = String(left ? (10 + i) : (100 - i));
+      const page = lf.querySelector('.dmb-right-page');
+      if (page) page.setAttribute('aria-hidden', i === cur ? 'false' : 'true');
+    });
+    book.dataset.cur = String(cur);
+    book.classList.toggle('is-flipped', cur >= 1);
+    book.classList.toggle('is-last-page', cur >= leaves.length - 1);
+    return cur;
+  }
+  function getSpread(book) {
+    if (!book) return 0;
+    const n = parseInt(book.dataset.cur, 10);
+    return isFinite(n) ? n : (book.classList.contains('is-flipped') ? 1 : 0);
+  }
+
   function ensureState(stage) {
     if (stage.__dpf) return stage.__dpf;
     const S = {
@@ -564,7 +648,7 @@
       pw: 293,
       ph: 462,
       cur: 0,
-      leaves: [{ style: {}, _front: null, _back: null }, { style: {}, _front: null, _back: null }],
+      leaves: [],
       viewX: 0, viewY: 0
     };
     const st = { stage, book: null, S, ready: false, busy: false, dragging: null, justDragged: 0, listeners: false, token: 0 };
@@ -585,10 +669,13 @@
     st.dragging = null;
     st.builtBeforeFont = stage.__dmbFontPending === true;
     st.S.cur = 0;
-    st.S.leaves[0].style.visibility = '';
+    book.classList.remove('is-turning', 'is-glflipping', 'is-cssflipping');
+    const leafEls = Array.prototype.slice.call(book.querySelectorAll('.dmb-leaf'));
+    if (!leafEls.length) return false;
+    setSpread(book, 0);
     const oldCv = document.getElementById('dmb-gl-canvas');
     if (oldCv) { oldCv.style.transition = ''; oldCv.style.opacity = ''; }
-    const statsPage = book.querySelector('.dmb-stats-leaf .dmb-stats-page');
+    const statsPage = leafEls[0].querySelector('.dmb-right-page');
     if (!statsPage) return false;
     const sr = stage.getBoundingClientRect();
     const pr = statsPage.getBoundingClientRect();
@@ -609,16 +696,19 @@
     G.resize(sr.width, sr.height, spineX, pageCY);
 
     try {
-      const statsCanvas = paintStatsPage(statsPage);
-      const notesCanvas = paintNotesPage(book.querySelector('.dmb-notes-page'));
-      if (!statsCanvas || !notesCanvas) return false;
-      const backCanvas = paintBackPage(ph / pw);
-      st.S.leaves[0]._front = statsCanvas; st.S.leaves[0]._back = backCanvas;
-      st.S.leaves[1]._front = notesCanvas; st.S.leaves[1]._back = backCanvas;
-      if (!G.setPages([
-        { front: statsCanvas, back: backCanvas },
-        { front: notesCanvas, back: backCanvas }
-      ])) return false;
+      const isBinder = !!(book.dataset && book.dataset.pageStyle === 'binder');
+      const backCanvas = paintBackPage(ph / pw, isBinder);
+      const specs = [];
+      for (let i = 0; i < leafEls.length; i++) {
+        const pageEl = leafEls[i].querySelector('.dmb-right-page');
+        if (!pageEl) return false;
+        // 第 0 张是月度盖章页，其余每一张都是分好页的 Diary 纸页
+        const front = i === 0 ? paintStatsPage(pageEl) : paintNotesPage(pageEl);
+        if (!front) return false;
+        specs.push({ front: front, back: backCanvas });
+      }
+      st.S.leaves = specs.map(sp => ({ style: {}, _front: sp.front, _back: sp.back }));
+      if (!G.setPages(specs)) return false;
       st.ready = true;
     } catch (e) {
       console.warn('[diary paper flip] texture build failed, CSS flip stays', e);
@@ -629,27 +719,22 @@
   }
 
   /* ---------- turn ---------- */
-  function applyFlipped(book) {
-    book.classList.remove('is-glflipping', 'is-turning');
-    book.classList.add('is-flipped');
-    const notesPage = book.querySelector('.dmb-notes-page');
-    if (notesPage) notesPage.setAttribute('aria-hidden', 'false');
-  }
   function revertTurn(st, T) {
     const G = getGL();
     try { if (G && T) G.end(T); } catch (e) {}
-    st.book.classList.remove('is-glflipping');
-    st.S.cur = 0;
+    st.book.classList.remove('is-glflipping', 'is-cssflipping');
     st.busy = false;
     st.dragging = null;
   }
   function completeTurn(st, T, token) {
     const G = getGL();
     const cv = document.getElementById('dmb-gl-canvas');
-    st.S.cur = 1;
+    const next = Math.min(st.S.leaves.length - 1, st.S.cur + 1);
+    st.S.cur = next;
+    setSpread(st.book, next);
     // DOM final page is shown underneath at once; the GL final frame fades out over it
     // so the paper grain/lighting never pops when control returns to the live DOM page.
-    applyFlipped(st.book);
+    st.book.classList.remove('is-glflipping', 'is-turning');
     const cleanup = () => {
       if (st.token !== token) return;
       try { if (G) G.end(T); } catch (e) {}
@@ -663,6 +748,12 @@
       requestAnimationFrame(() => { if (st.token === token) cv.style.opacity = '0'; });
       setTimeout(cleanup, 300);
     } else cleanup();
+  }
+
+  function leafPageAt(book, idx) {
+    const leaves = book.querySelectorAll('.dmb-leaf');
+    const lf = leaves[idx] || leaves[0];
+    return lf ? (lf.querySelector('.dmb-right-page') || lf) : null;
   }
 
   function turn(book, ev) {
@@ -681,10 +772,12 @@
     }
     const G = getGL();
     if (!G || !G.ok) return false;
-    if (st.busy || book.classList.contains('is-turning') || book.classList.contains('is-flipped')) return true;
+    if (st.busy || book.classList.contains('is-turning') || book.classList.contains('is-glflipping')) return true;
     if (!st.ready) return false;
+    const cur = st.S.cur;
+    if (cur >= st.S.leaves.length - 1) return true;   // 已经翻到本月最后一页日记，不再翻
 
-    const page = book.querySelector('.dmb-stats-leaf .dmb-stats-page');
+    const page = leafPageAt(book, cur);
     const pr = page ? page.getBoundingClientRect() : { top: 0, height: 1 };
     let vg = 0.88;
     if (ev && typeof ev.clientY === 'number') vg = Math.min(0.98, Math.max(0.06, (ev.clientY - pr.top) / pr.height));
@@ -692,7 +785,7 @@
     st.busy = true;
     st.book.classList.add('is-glflipping');
     const token = ++st.token;
-    const T = G.begin(st.S.leaves[0], 0, 1, vg);
+    const T = G.begin(st.S.leaves[cur], cur, 1, vg);
     if (!T) { revertTurn(st, null); return false; }
     try { G.poseClick(T, 0, 1); } catch (e) {}   // show the first GL frame before the next paint (no blank flash)
     G.playClick(T, 1).then(() => {
@@ -716,9 +809,10 @@
       if (ev.button != null && ev.button !== 0) return;
       const book = ev.target.closest && ev.target.closest('.dmb-book');
       if (!book || book !== st.book) return;
-      if (book.classList.contains('is-flipped') || book.classList.contains('is-turning') || book.classList.contains('is-glflipping')) return;
+      if (book.classList.contains('is-turning') || book.classList.contains('is-glflipping')) return;
       const G = getGL();
       if (!G || !G.ok || !st.ready || st.busy) return;
+      if (st.S.cur >= st.S.leaves.length - 1) return;   // 最后一页：拖不动
       drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, vg: 0.7, active: false, T: null };
     }, { passive: true });
 
@@ -733,14 +827,15 @@
         }
         if (dx < 0) return; // only right-page -> left turn
         const G = getGL();
-        const page = st.book.querySelector('.dmb-stats-leaf .dmb-stats-page');
+        const cur = st.S.cur;
+        const page = leafPageAt(st.book, cur);
         const pr = page ? page.getBoundingClientRect() : { top: 0, height: 1 };
         drag.vg = Math.min(0.98, Math.max(0.06, (drag.sy - pr.top) / pr.height));
         st.busy = true;
         st.dragging = drag;
         st.book.classList.add('is-glflipping');
         drag.token = ++st.token;
-        drag.T = G.begin(st.S.leaves[0], 0, 1, drag.vg);
+        drag.T = G.begin(st.S.leaves[cur], cur, 1, drag.vg);
         if (!drag.T) { revertTurn(st, null); drag = null; return; }
         try { G.pose(drag.T, 0, performance.now()); } catch (e) {}
         drag.active = true;
@@ -783,6 +878,8 @@
     isSupported,
     prepare,
     turn,
+    setSpread,
+    getSpread,
     _paint: { paintStatsPage, paintNotesPage, paintBackPage }
   };
 })();

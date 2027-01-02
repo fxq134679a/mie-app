@@ -38,6 +38,8 @@ let shopState = {
     cart: [],
     favorites: [],
     orders: [],
+    inventory: [],
+    bought: [],
     bottomTab: 'home'
 };
 
@@ -197,6 +199,7 @@ const SHOP_BAR_ICONS = {
     delivery: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>`,
     cart: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>`,
     favorite: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`,
+    warehouse: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg>`,
     pickup: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg>`,
     category: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>`,
     add: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path><line x1="12" y1="8" x2="12" y2="14"></line><line x1="9" y1="11" x2="15" y2="11"></line></svg>`,
@@ -213,11 +216,10 @@ function mountShopGlassBar() {
             { id: 'home', label: '首页', icon: SHOP_BAR_ICONS.home },
             { id: 'delivery', label: '收货', icon: SHOP_BAR_ICONS.delivery },
             { id: 'cart', label: '购物车', icon: SHOP_BAR_ICONS.cart, badgeable: true },
-            { id: 'favorite', label: '收藏', icon: SHOP_BAR_ICONS.favorite }
+            { id: 'warehouse', label: '收藏', icon: SHOP_BAR_ICONS.favorite, badgeable: true }
         ],
         actions: [
             { id: 'pickup', label: '提取商品', icon: SHOP_BAR_ICONS.pickup },
-            { id: 'favorite_add', label: '添加收藏', icon: SHOP_BAR_ICONS.add },
             { id: 'clear', label: '清空商品', icon: SHOP_BAR_ICONS.clear }
         ],
         columns: 2,
@@ -972,6 +974,7 @@ async function openShopScreen() {
     shopState.currentTab = 'all';
     shopState.bottomTab = 'home';
     closeFavoriteDetail();
+    closeWarehouseDetail();
     shopGlassBar?.close();
     renderShopTabs();
     updateBottomTabbar('home');
@@ -983,6 +986,9 @@ async function openShopScreen() {
     // 加载收藏和订单数据
     loadFavorites();
     loadOrders();
+    syncWarehouseFromOrders();
+    loadWarehouse();
+    updateWarehouseBadge();
     
     if (shopState.isLoading) {
         renderShopLoading();
@@ -1146,6 +1152,55 @@ function renderShopInitialState() {
     `;
 }
 
+// 解析 AI 返回的单个商品节点（含款式、描述、规格）
+function parseShopItemXmlNode(itemNode) {
+    if (!itemNode) return null;
+    const findChildByTag = (parent, tag) => {
+        if (!parent) return null;
+        const lower = String(tag).toLowerCase();
+        return Array.from(parent.children || []).find((el) => el.tagName && el.tagName.toLowerCase() === lower) || null;
+    };
+    const getText = (node, tag) => {
+        const el = findChildByTag(node, tag);
+        return el ? String(el.textContent || '').trim() : '';
+    };
+    const name = getText(itemNode, 'name');
+    if (!name) return null;
+
+    const specs = [];
+    const pushSpec = (label, value) => {
+        const l = String(label == null ? '' : label).trim();
+        const v = String(value == null ? '' : value).trim();
+        if (l && v) specs.push({ label: l, value: v });
+    };
+    const specsNode = findChildByTag(itemNode, 'specs');
+    if (specsNode) {
+        Array.from(specsNode.children || []).forEach((node) => {
+            const tag = (node.tagName || '').toLowerCase();
+            if (tag !== 'spec') return;
+            const labelNode = findChildByTag(node, 'label');
+            const valueNode = findChildByTag(node, 'value');
+            if (labelNode && valueNode) {
+                pushSpec(labelNode.textContent, valueNode.textContent);
+            } else {
+                const text = String(node.textContent || '').trim();
+                const m = text.match(/^([^：:]{1,10})[：:]\s*(.+)$/);
+                if (m) pushSpec(m[1], m[2]);
+            }
+        });
+    }
+
+    return {
+        name,
+        style: getText(itemNode, 'style'),
+        desc: getText(itemNode, 'desc'),
+        specs,
+        price: getText(itemNode, 'price') || '0',
+        type: getText(itemNode, 'type') || 'mystery',
+        isAd: getText(itemNode, 'isAd') === 'true'
+    };
+}
+
 // 获取 AI 数据
 async function fetchShopData() {
     // 构造 Prompt
@@ -1193,9 +1248,17 @@ async function fetchShopData() {
         <all>
           <item>
             <name>商品标题</name>
-            <desc>商品规格</desc>
+            <style>经典金装 · 超薄 · 10只装</style>
+            <desc>经典金装超薄款。天然乳胶，柔软贴合，自带润滑。十只独立包装，干净便携，是亲密时刻的一份心意。</desc>
             <price>9.9</price>
-            <type>food</type>
+            <type>gift</type>
+            <specs>
+              <spec><label>品牌</label><value>杜蕾斯</value></spec>
+              <spec><label>规格</label><value>10只装</value></spec>
+              <spec><label>颜色</label><value>金色</value></spec>
+              <spec><label>材质</label><value>天然乳胶</value></spec>
+              <spec><label>特点</label><value>超薄润滑</value></spec>
+            </specs>
             <isAd>false</isAd>
           </item>
           ... (共${itemCount}个)
@@ -1225,8 +1288,10 @@ async function fetchShopData() {
     2.  **商品分类与数量**：必须严格生成以下分类，每个分类 **必须包含 ${itemCount} 个商品**：
         ${categoryPrompt}
     3.  **商品内容**：
-        *   name: 商品标题。
-        *   desc: 商品规格。（禁止学习角色口吻，需客观平然）
+        *   name: 商品标题（简洁具体，带品牌或系列更好）。
+        *   style: 款式/副标题，2～4 个短词用“ · ”连接（如“经典金装 · 超薄 · 10只装”）。
+        *   desc: 商品描述，1～2 句话，客观平实写出材质、特点、用途或使用体验。（禁止学习角色口吻，不要写成参数列表）
+        *   specs: 商品规格，每个商品必须生成 3～5 条具体规格，按 <spec><label>项目</label><value>内容</value></spec> 输出；项目按商品自行选择（如 品牌、规格、颜色、材质、特点、口味、尺寸、适用人群 等），内容必须具体，不要写“无”“暂无”“未知”。
         *   price: 价格（数字）。
         *   type: 图标类型，只能从以下选择一个：'food', 'gift', 'gadget', 'pill', 'mystery', 'flower', 'clothes'。
         *   isAd: 是否为广告商品 (true/false)。
@@ -1326,17 +1391,8 @@ async function fetchShopData() {
             if (catNode) {
                 Array.from(catNode.children || []).forEach(itemNode => {
                     if (!itemNode.tagName || itemNode.tagName.toLowerCase() !== 'item') return;
-                    const getChildText = (tag) => {
-                        const node = findChildByTag(itemNode, tag);
-                        return node ? node.textContent : '';
-                    };
-                    items[catId].push({
-                        name: getChildText('name'),
-                        desc: getChildText('desc'),
-                        price: getChildText('price') || '0',
-                        type: getChildText('type') || 'mystery',
-                        isAd: getChildText('isAd') === 'true'
-                    });
+                    const parsedItem = parseShopItemXmlNode(itemNode);
+                    if (parsedItem) items[catId].push(parsedItem);
                 });
             }
         });
@@ -1503,12 +1559,32 @@ function confirmPurchase() {
             });
             if (!paid) { showToast('钱包余额不足'); return; }
         }
-        // 创建订单记录
+        // 创建订单记录（带商品快照，入库时保留图标/描述/价格/规格）
+        const itemsDetail = shopState.cart.map((entry) => {
+            const src = entry.item || {};
+            const detail = {
+                name: src.name,
+                desc: src.desc || '',
+                price: src.price == null ? '' : String(src.price),
+                type: src.type || 'mystery',
+                qty: entry.quantity
+            };
+            if (src.style) detail.style = String(src.style);
+            const itemSpecs = normalizeWarehouseSpecs(src.specs);
+            if (itemSpecs.length) detail.specs = itemSpecs;
+            if (src.image) detail.image = String(src.image);
+            if (src.htmlCode) detail.htmlCode = String(src.htmlCode);
+            if (src.htmlSrc) detail.htmlSrc = String(src.htmlSrc);
+            return detail;
+        });
         const order = addOrder({
             items: itemsStr,
             totalPrice: totalPrice.toFixed(2),
-            deliveryType: deliveryName
+            deliveryType: deliveryName,
+            itemsDetail
         });
+        // 正常下单的商品默认进仓库（代付请求等付款后再入库）
+        syncWarehouseFromOrders();
         // 格式生成
         let messageText = '';
         if (deliveryType === 'pay-for-me') {
@@ -1648,12 +1724,13 @@ function setShopPageMode(page) {
     if (screen) screen.classList.toggle('shop-page-plain', plain);
     if (content) {
         content.classList.toggle('shop-content-cart', page === 'cart');
-        content.classList.toggle('shop-content-fav', page === 'favorite');
+        content.classList.toggle('shop-content-fav', page === 'warehouse');
     }
 }
 
 function handleBottomTab(tab) {
     shopState.bottomTab = tab;
+    closeWarehouseDetail();
     updateBottomTabbar(tab);
     setShopPageMode(tab);
 
@@ -1663,8 +1740,8 @@ function handleBottomTab(tab) {
         renderShopContent();
     } else if (tab === 'delivery') {
         renderDeliveryPage();
-    } else if (tab === 'favorite') {
-        renderFavoritePage();
+    } else if (tab === 'warehouse') {
+        renderWarehousePage(warehouseSubTab);
     } else if (tab === 'cart') {
         renderCartPage();
     }
@@ -1730,6 +1807,9 @@ function renderDeliveryPage() {
     
     // 加载订单数据
     loadOrders();
+    syncWarehouseFromOrders();
+    loadWarehouse();
+    updateWarehouseBadge();
     
     if (shopState.orders.length === 0) {
         container.innerHTML = `
@@ -1789,18 +1869,830 @@ function renderDeliveryPage() {
     `;
 }
 
-// 收藏页内置的 HTML 商品：整个页面原样作为物品图片展示
+// 仓库页内置的 HTML 商品：整个页面原样作为物品图片展示
 const FAV_DEFAULT_HTML_ITEM = {
     id: 'fav_seed_package_tear',
-    name: '包装撕开粒子消散',
-    style: '金装',
-    desc: '撕开金色包装，粉末粒子在空气中消散的完整交互页面。',
-    price: '',
+    name: '杜蕾斯',
+    style: '经典金装 · 超薄 · 10只装',
+    desc: '经典金装超薄款。天然乳胶，柔软贴合，自带润滑。十只独立包装，干净便携，是亲密时刻的一份心意。',
+    price: '39.9',
+    specs: [
+        { label: '品牌', value: '杜蕾斯' },
+        { label: '规格', value: '10只装' },
+        { label: '颜色', value: '金色' },
+        { label: '材质', value: '天然乳胶' },
+        { label: '特点', value: '超薄润滑' }
+    ],
     quantity: 1,
     image: '',
     htmlCode: '',
     htmlSrc: 'assets/fav-items/package-tear.html',
     createdAt: 0
+};
+const LEGACY_DEFAULT_HTML_NAME = '包装撕开粒子消散';
+const LEGACY_DEFAULT_HTML_DESC = '撕开金色包装，粉末粒子在空气中消散的完整交互页面。';
+
+function normalizeWarehouseSpecs(raw) {
+    let arr = raw;
+    if (typeof arr === 'string') {
+        try { arr = JSON.parse(arr); } catch (e) { arr = []; }
+    }
+    if (!Array.isArray(arr)) return [];
+    return arr.map((x) => ({
+        label: x && x.label != null ? String(x.label).trim() : '',
+        value: x && x.value != null ? String(x.value).trim() : ''
+    })).filter((x) => x.label && x.value);
+}
+
+function isDefaultDurexItem(raw) {
+    return !!raw && (raw.id === FAV_DEFAULT_HTML_ITEM.id
+        || raw.name === LEGACY_DEFAULT_HTML_NAME || raw.key === LEGACY_DEFAULT_HTML_NAME
+        || raw.name === FAV_DEFAULT_HTML_ITEM.name || raw.key === FAV_DEFAULT_HTML_ITEM.name
+        || (raw.htmlSrc && raw.htmlSrc === FAV_DEFAULT_HTML_ITEM.htmlSrc));
+}
+
+// ========== 仓库：商城买到的物品默认入库，送礼物从仓库扣减 ==========
+const SHOP_WAREHOUSE_ICON_FALLBACK = ShopIcons.mystery;
+const SHOP_TYPE_LABELS = {
+    food: '美食',
+    gift: '礼物',
+    gadget: '数码',
+    pill: '药品',
+    mystery: '盲盒',
+    flower: '鲜花',
+    clothes: '服饰'
+};
+let warehouseSubTab = 'stock';
+
+function normalizeWarehouseType(type) {
+    return ShopIcons[type] ? type : 'mystery';
+}
+
+// 商城买来的普通商品没有手填规格时，用已有信息补出规格行
+function buildFallbackWarehouseSpecs(raw) {
+    const out = [];
+    if (!raw) return out;
+    const style = raw.style == null ? '' : String(raw.style).trim();
+    const desc = raw.desc == null ? '' : String(raw.desc).trim();
+    if (!style && desc) out.push({ label: '规格', value: desc });
+    if (raw.type) {
+        const typeLabel = SHOP_TYPE_LABELS[normalizeWarehouseType(raw.type)];
+        if (typeLabel) out.push({ label: '分类', value: typeLabel });
+    }
+    return out;
+}
+
+function normalizeWarehouseEntry(raw, isBought) {
+    if (!raw || !raw.name) return null;
+    const isLegacyDefault = raw.name === LEGACY_DEFAULT_HTML_NAME || raw.key === LEGACY_DEFAULT_HTML_NAME || raw.id === FAV_DEFAULT_HTML_ITEM.id;
+    const isDurex = isDefaultDurexItem(raw);
+    const descRaw = raw.desc == null ? '' : String(raw.desc);
+    const base = {
+        key: isLegacyDefault ? FAV_DEFAULT_HTML_ITEM.name : String(raw.key || raw.name),
+        name: isLegacyDefault ? FAV_DEFAULT_HTML_ITEM.name : String(raw.name),
+        desc: descRaw === LEGACY_DEFAULT_HTML_DESC ? '' : descRaw,
+        style: raw.style == null ? '' : String(raw.style),
+        price: raw.price == null ? '' : String(raw.price),
+        specs: normalizeWarehouseSpecs(raw.specs),
+        type: normalizeWarehouseType(raw.type),
+        image: raw.image ? String(raw.image) : '',
+        htmlSrc: raw.htmlSrc ? String(raw.htmlSrc) : '',
+        htmlCode: raw.htmlCode ? String(raw.htmlCode) : '',
+        lastAt: Number(raw.lastAt) || Date.now()
+    };
+    if (raw.specsAuto !== undefined) base.specsAuto = raw.specsAuto;
+    if (isDurex) {
+        if (!base.style || base.style === '金装') base.style = FAV_DEFAULT_HTML_ITEM.style;
+        if (!base.specs.length) base.specs = FAV_DEFAULT_HTML_ITEM.specs.map((s) => ({ ...s }));
+    } else if (!base.specs.length && raw.specsAuto !== false) {
+        const autoSpecs = buildFallbackWarehouseSpecs(base);
+        if (autoSpecs.length) {
+            base.specs = autoSpecs;
+            base.specsAuto = true;
+        }
+    }
+    if (isBought) {
+        return {
+            ...base,
+            boughtCount: Math.max(0, parseInt(raw.boughtCount, 10) || 0),
+            giftCount: Math.max(0, parseInt(raw.giftCount, 10) || 0),
+            lastGiftAt: Number(raw.lastGiftAt) || 0
+        };
+    }
+    return {
+        ...base,
+        qty: Math.max(0, parseInt(raw.qty, 10) || 0),
+        firstAt: Number(raw.firstAt) || Date.now()
+    };
+}
+
+function loadWarehouse() {
+    const chat = getShopChat();
+    migrateLegacyDefaultName();
+    migrateFavoritesIntoWarehouse();
+    restoreDefaultHtmlItem();
+    upgradeDefaultDurexItem();
+    const inv = (chat && Array.isArray(chat.shopInventory)) ? chat.shopInventory : [];
+    const bought = (chat && Array.isArray(chat.shopBought)) ? chat.shopBought : [];
+    shopState.inventory = inv.map((x) => normalizeWarehouseEntry(x, false)).filter((x) => x && x.qty > 0);
+    shopState.bought = bought.map((x) => normalizeWarehouseEntry(x, true)).filter(Boolean);
+}
+
+// 给旧数据里的杜蕾斯补上新的副标题、描述、价格和规格
+function upgradeDefaultDurexItem() {
+    const chat = getShopChat();
+    if (!chat || chat.shopWarehouseDurexV2) return;
+    const d = FAV_DEFAULT_HTML_ITEM;
+    let changed = false;
+    const fix = (x) => {
+        if (!isDefaultDurexItem(x)) return x;
+        changed = true;
+        const out = { ...x, name: d.name, key: x.key !== undefined ? d.name : undefined };
+        if (out.key === undefined) delete out.key;
+        if (!out.style || out.style === '金装') out.style = d.style;
+        if (!out.desc || out.desc === LEGACY_DEFAULT_HTML_DESC) out.desc = d.desc;
+        if (!out.price) out.price = d.price;
+        if (!normalizeWarehouseSpecs(out.specs).length) out.specs = d.specs.map((s) => ({ ...s }));
+        return out;
+    };
+    const inv = (chat.shopInventory || []).map(fix);
+    const bought = (chat.shopBought || []).map(fix);
+    const favs = (chat.shopFavorites || []).map(fix);
+    chat.shopWarehouseDurexV2 = true;
+    chat.shopInventory = inv;
+    chat.shopBought = bought;
+    chat.shopFavorites = favs;
+    if (changed) {
+        dexieDB.characters.update(chat.id, { shopInventory: inv, shopBought: bought, shopFavorites: favs, shopWarehouseDurexV2: true });
+    }
+}
+
+// 把旧名字「包装撕开粒子消散」统一改成「杜蕾斯」，并去掉旧描述
+function migrateLegacyDefaultName() {
+    const chat = getShopChat();
+    if (!chat || chat.shopWarehouseRenameDurex) return;
+    const isLegacy = (x) => x && (x.name === LEGACY_DEFAULT_HTML_NAME || x.key === LEGACY_DEFAULT_HTML_NAME || x.id === FAV_DEFAULT_HTML_ITEM.id || x.name === FAV_DEFAULT_HTML_ITEM.name || x.key === FAV_DEFAULT_HTML_ITEM.name);
+    const fixEntry = (x) => (isLegacy(x) ? { ...x, name: FAV_DEFAULT_HTML_ITEM.name, key: x.key !== undefined ? FAV_DEFAULT_HTML_ITEM.name : undefined, desc: '' } : x);
+    const mergeList = (arr, countField) => {
+        const out = [];
+        const byKey = new Map();
+        (arr || []).forEach((raw) => {
+            const x = fixEntry(raw);
+            if (!x) return;
+            const k = String(x.key || x.name);
+            if (byKey.has(k)) {
+                const cur = byKey.get(k);
+                cur[countField] = (Number(cur[countField]) || 0) + (Number(x[countField]) || 0);
+                if (countField === 'qty') cur.giftCount = (Number(cur.giftCount) || 0) + (Number(x.giftCount) || 0);
+                cur.lastAt = Math.max(Number(cur.lastAt) || 0, Number(x.lastAt) || 0);
+            } else {
+                const copy = { ...x };
+                if (copy.key === undefined) delete copy.key;
+                byKey.set(k, copy);
+                out.push(copy);
+            }
+        });
+        return out;
+    };
+    const inv = mergeList(chat.shopInventory, 'qty');
+    const bought = mergeList(chat.shopBought, 'boughtCount');
+    const favs = (Array.isArray(chat.shopFavorites) ? chat.shopFavorites : []).map(fixEntry);
+    const changed = JSON.stringify(inv) !== JSON.stringify(chat.shopInventory || [])
+        || JSON.stringify(bought) !== JSON.stringify(chat.shopBought || [])
+        || JSON.stringify(favs) !== JSON.stringify(chat.shopFavorites || []);
+    chat.shopWarehouseRenameDurex = true;
+    chat.shopInventory = inv;
+    chat.shopBought = bought;
+    chat.shopFavorites = favs;
+    if (changed) {
+        dexieDB.characters.update(chat.id, { shopInventory: inv, shopBought: bought, shopFavorites: favs, shopWarehouseRenameDurex: true });
+    }
+}
+
+// 修复部署时被删掉的默认 HTML 商品「杜蕾斯」：一次性补回收藏与全部订单
+function restoreDefaultHtmlItem() {
+    const chat = getShopChat();
+    if (!chat || chat.shopWarehouseDefaultSeedV2 || warehouseFavMigrating) return;
+    const item = FAV_DEFAULT_HTML_ITEM;
+    const name = item.name;
+    chat.shopWarehouseDefaultSeedV2 = true;
+    let inv = Array.isArray(chat.shopInventory) ? chat.shopInventory.slice() : [];
+    let bought = Array.isArray(chat.shopBought) ? chat.shopBought.slice() : [];
+    let favs = Array.isArray(chat.shopFavorites) ? chat.shopFavorites.slice() : [];
+    if (!inv.some((x) => x && x.name === name)) {
+        inv.unshift(normalizeWarehouseEntry({
+            key: name, name, desc: item.desc, style: item.style, price: item.price, type: 'gift', qty: 1,
+            specs: item.specs,
+            image: item.image, htmlSrc: item.htmlSrc, htmlCode: item.htmlCode
+        }, false));
+    }
+    if (!bought.some((x) => x && x.name === name)) {
+        bought.unshift(normalizeWarehouseEntry({
+            key: name, name, desc: item.desc, style: item.style, price: item.price, type: 'gift', boughtCount: 1, giftCount: 0,
+            specs: item.specs,
+            image: item.image, htmlSrc: item.htmlSrc, htmlCode: item.htmlCode
+        }, true));
+    }
+    if (!favs.some((x) => x && x.name === name)) {
+        favs.unshift({ ...item });
+    }
+    chat.shopInventory = inv;
+    chat.shopBought = bought;
+    chat.shopFavorites = favs;
+    chat.shopFavSeedPackageV1 = true;
+    dexieDB.characters.update(chat.id, {
+        shopInventory: inv,
+        shopBought: bought,
+        shopFavorites: favs,
+        shopFavSeedPackageV1: true,
+        shopWarehouseDefaultSeedV2: true
+    });
+}
+
+let warehouseFavMigrating = false;
+
+// 旧收藏页的收藏物品（含默认 HTML 商品）一次性并入收藏/全部订单，不重复补回
+function migrateFavoritesIntoWarehouse() {
+    const chat = getShopChat();
+    if (!chat || chat.shopWarehouseFavMerged) return;
+    chat.shopWarehouseFavMerged = true;
+    warehouseFavMigrating = true;
+    try {
+        loadFavorites();
+        const favs = Array.isArray(shopState.favorites) ? shopState.favorites.slice() : [];
+        if (favs.length) {
+            const entries = favs.map((f) => {
+                const isD = f.htmlSrc === FAV_DEFAULT_HTML_ITEM.htmlSrc || f.id === FAV_DEFAULT_HTML_ITEM.id
+                    || f.name === FAV_DEFAULT_HTML_ITEM.name || f.name === LEGACY_DEFAULT_HTML_NAME;
+                const specs = normalizeWarehouseSpecs(f.specs);
+                return {
+                    name: f.name || '未命名物品',
+                    desc: f.desc || (isD ? FAV_DEFAULT_HTML_ITEM.desc : ''),
+                    style: f.style || (isD ? FAV_DEFAULT_HTML_ITEM.style : ''),
+                    price: f.price || (isD ? FAV_DEFAULT_HTML_ITEM.price : ''),
+                    specs: specs.length ? specs : (isD ? FAV_DEFAULT_HTML_ITEM.specs.map((s) => ({ ...s })) : []),
+                    type: 'gift',
+                    qty: 1,
+                    image: f.image || '',
+                    htmlSrc: f.htmlSrc || '',
+                    htmlCode: f.htmlCode || ''
+                };
+            });
+            applyWarehouseEntries(entries);
+        }
+    } finally {
+        warehouseFavMigrating = false;
+    }
+    dexieDB.characters.update(chat.id, { shopWarehouseFavMerged: true });
+}
+
+function persistWarehouse() {
+    const chat = getShopChat();
+    if (!chat) return;
+    chat.shopInventory = shopState.inventory;
+    chat.shopBought = shopState.bought;
+    dexieDB.characters.update(chat.id, {
+        shopInventory: shopState.inventory,
+        shopBought: shopState.bought
+    });
+}
+
+function updateWarehouseBadge() {
+    if (!shopGlassBar || typeof shopGlassBar.setBadge !== 'function') return;
+    const total = shopState.inventory.reduce((sum, item) => sum + (item.qty || 0), 0);
+    shopGlassBar.setBadge('warehouse', total);
+}
+
+function applyWarehouseEntries(entries) {
+    if (!Array.isArray(entries) || !entries.length) return false;
+    loadWarehouse();
+    let changed = false;
+    entries.forEach((entry) => {
+        const name = entry && entry.name ? String(entry.name).trim() : '';
+        if (!name) return;
+        const qty = Math.max(1, parseInt(entry.qty, 10) || 1);
+        const key = name;
+        let inv = shopState.inventory.find((x) => x.key === key);
+        if (!inv) {
+            inv = normalizeWarehouseEntry({
+                key, name, desc: entry.desc, style: entry.style, price: entry.price, specs: entry.specs, type: entry.type, qty: 0,
+                image: entry.image, htmlSrc: entry.htmlSrc, htmlCode: entry.htmlCode
+            }, false);
+            shopState.inventory.unshift(inv);
+        }
+        inv.qty += qty;
+        inv.lastAt = Date.now();
+        if (entry.desc) inv.desc = String(entry.desc);
+        if (entry.style) inv.style = String(entry.style);
+        if (Array.isArray(entry.specs) && entry.specs.length) inv.specs = normalizeWarehouseSpecs(entry.specs);
+        if (entry.price != null && entry.price !== '') inv.price = String(entry.price);
+        if (entry.type) inv.type = normalizeWarehouseType(entry.type);
+        if (entry.image) inv.image = String(entry.image);
+        if (entry.htmlSrc) inv.htmlSrc = String(entry.htmlSrc);
+        if (entry.htmlCode) inv.htmlCode = String(entry.htmlCode);
+
+        let bought = shopState.bought.find((x) => x.key === key);
+        if (!bought) {
+            bought = normalizeWarehouseEntry({
+                key, name, desc: entry.desc, style: entry.style, price: entry.price, specs: entry.specs, type: entry.type, boughtCount: 0, giftCount: 0,
+                image: entry.image, htmlSrc: entry.htmlSrc, htmlCode: entry.htmlCode
+            }, true);
+            shopState.bought.unshift(bought);
+        }
+        bought.boughtCount += qty;
+        bought.lastAt = Date.now();
+        if (entry.desc) bought.desc = String(entry.desc);
+        if (entry.style) bought.style = String(entry.style);
+        if (Array.isArray(entry.specs) && entry.specs.length) bought.specs = normalizeWarehouseSpecs(entry.specs);
+        if (entry.price != null && entry.price !== '') bought.price = String(entry.price);
+        if (entry.type) bought.type = normalizeWarehouseType(entry.type);
+        if (entry.image) bought.image = String(entry.image);
+        if (entry.htmlSrc) bought.htmlSrc = String(entry.htmlSrc);
+        if (entry.htmlCode) bought.htmlCode = String(entry.htmlCode);
+        changed = true;
+    });
+    if (changed) persistWarehouse();
+    return changed;
+}
+
+function findShopItemMetaByName(name) {
+    const pools = Object.values(shopState.items || {});
+    for (const arr of pools) {
+        if (!Array.isArray(arr)) continue;
+        const hit = arr.find((x) => x && x.name === name);
+        if (hit) return hit;
+    }
+    return null;
+}
+
+function parseOrderItemEntries(order) {
+    if (Array.isArray(order && order.itemsDetail) && order.itemsDetail.length) {
+        return order.itemsDetail.map((entry) => {
+            const meta = findShopItemMetaByName(entry.name) || {};
+            const specs = normalizeWarehouseSpecs(entry.specs);
+            const metaSpecs = specs.length ? [] : normalizeWarehouseSpecs(meta.specs);
+            return {
+                name: entry.name,
+                desc: entry.desc || meta.desc || '',
+                style: entry.style || meta.style || '',
+                price: entry.price != null && entry.price !== '' ? entry.price : (meta.price == null ? '' : String(meta.price)),
+                type: entry.type || meta.type || 'mystery',
+                qty: Math.max(1, parseInt(entry.qty, 10) || 1),
+                specs: specs.length ? specs : metaSpecs,
+                image: entry.image || meta.image || '',
+                htmlCode: entry.htmlCode || '',
+                htmlSrc: entry.htmlSrc || ''
+            };
+        }).filter((x) => x.name);
+    }
+    const raw = String((order && order.items) || '');
+    return raw.split(/[,，]\s*/).map((part) => {
+        const text = part.trim();
+        if (!text) return null;
+        const m = text.match(/^(.*?)\s*[xX×]\s*(\d+)$/);
+        const name = (m ? m[1] : text).trim();
+        const qty = m ? (parseInt(m[2], 10) || 1) : 1;
+        const meta = findShopItemMetaByName(name) || {};
+        return {
+            name,
+            desc: meta.desc || '',
+            style: meta.style || '',
+            price: meta.price == null ? '' : String(meta.price),
+            type: meta.type || 'mystery',
+            specs: normalizeWarehouseSpecs(meta.specs),
+            qty
+        };
+    }).filter(Boolean);
+}
+
+function orderCountsForWarehouse(order) {
+    if (!order) return false;
+    const dt = String(order.deliveryType || '');
+    const isPay = /代付/.test(dt);
+    if (order.status === 'rejected' || order.status === 'cancelled') return false;
+    if (isPay && order.status !== 'shipping' && order.status !== 'delivered') return false;
+    return true;
+}
+
+function syncWarehouseFromOrders() {
+    const chat = getShopChat();
+    if (!chat) return;
+    if (!Array.isArray(shopState.orders)) shopState.orders = [];
+    loadWarehouse();
+    let ordersChanged = false;
+    let warehouseChanged = false;
+    shopState.orders.forEach((order) => {
+        if (!order || order.warehouseSynced) return;
+        if (orderCountsForWarehouse(order)) {
+            const entries = parseOrderItemEntries(order);
+            if (entries.length && applyWarehouseEntries(entries)) warehouseChanged = true;
+        }
+        order.warehouseSynced = true;
+        ordersChanged = true;
+    });
+    if (ordersChanged) {
+        chat.shopOrders = shopState.orders;
+        dexieDB.characters.update(chat.id, { shopOrders: shopState.orders });
+    }
+    loadWarehouse();
+    updateWarehouseBadge();
+}
+
+function consumeWarehouseItem(name, qty) {
+    const need = Math.max(1, parseInt(qty, 10) || 1);
+    loadWarehouse();
+    const inv = shopState.inventory.find((x) => x.name === name || x.key === name);
+    if (!inv || inv.qty < need) return false;
+    inv.qty -= need;
+    const key = inv.key;
+    if (inv.qty <= 0) {
+        shopState.inventory = shopState.inventory.filter((x) => x.key !== key);
+    }
+    const bought = shopState.bought.find((x) => x.key === key);
+    if (bought) {
+        bought.giftCount = (bought.giftCount || 0) + need;
+        bought.lastGiftAt = Date.now();
+    }
+    persistWarehouse();
+    updateWarehouseBadge();
+    if (shopState.bottomTab === 'warehouse') renderWarehousePage(warehouseSubTab);
+    return true;
+}
+
+function warehouseIconHtml(type) {
+    const svg = ShopIcons[type] || SHOP_WAREHOUSE_ICON_FALLBACK;
+    return `<div class="wh-thumb">${svg}</div>`;
+}
+
+function warehouseMediaHtml(item, index) {
+    if (item.htmlSrc) {
+        return `<div class="wh-media-wrap"><div class="fav-html-wrap"><iframe class="fav-html-frame" src="${escapeShopText(bustHtmlSrc(item.htmlSrc))}" sandbox="allow-scripts" scrolling="no" loading="eager" tabindex="-1"></iframe></div></div>`;
+    }
+    if (item.htmlCode) {
+        return `<div class="wh-media-wrap"><div class="fav-html-wrap"><iframe class="fav-html-frame" data-wh-html-index="${index}" sandbox="allow-scripts" scrolling="no" loading="eager" tabindex="-1"></iframe></div></div>`;
+    }
+    if (item.image) {
+        return `<div class="wh-media-wrap"><img class="wh-media-img" src="${escapeShopText(item.image)}" alt="${escapeShopText(item.name)}"></div>`;
+    }
+    return warehouseIconHtml(item.type);
+}
+
+function renderWarehousePage(subTab) {
+    const container = document.getElementById('shop-content-container');
+    if (!container) return;
+    if (subTab === 'stock' || subTab === 'bought') warehouseSubTab = subTab;
+
+    if (Array.isArray(shopState.orders)) syncWarehouseFromOrders();
+    loadWarehouse();
+    updateWarehouseBadge();
+
+    let bodyHtml = '';
+    if (warehouseSubTab === 'stock') {
+        bodyHtml = shopState.inventory.length === 0
+            ? `<div class="fav-empty"><div class="fav-empty-icon">📦</div><div class="fav-empty-title">仓库还是空的</div><div class="fav-empty-sub">去商城下单，买的东西会放到这里</div></div>`
+            : `<div class="wh-grid">${shopState.inventory.map((item, index) => `
+                <article class="wh-card" data-wh-open="${index}" data-wh-source="stock">
+                    ${warehouseMediaHtml(item, index)}
+                    <div class="wh-name">${escapeShopText(item.name)}</div>
+                    <div class="wh-foot">
+                        <span class="wh-price">${item.price ? `¥${escapeShopText(item.price)}` : ''}</span>
+                        <span class="wh-qty">×${item.qty}</span>
+                    </div>
+                </article>`).join('')}</div>`;
+    } else {
+        bodyHtml = shopState.bought.length === 0
+            ? `<div class="fav-empty"><div class="fav-empty-icon">🧾</div><div class="fav-empty-title">还没有订单</div></div>`
+            : `<div class="wh-grid">${shopState.bought.map((item, index) => {
+                const stock = shopState.inventory.find((x) => x.key === item.key);
+                return `
+                <article class="wh-card wh-card-bought" data-wh-open="${index}" data-wh-source="bought">
+                    ${warehouseMediaHtml(item, index)}
+                    <div class="wh-name">${escapeShopText(item.name)}</div>
+                    <div class="wh-bought-line">买过 ${item.boughtCount} 次${item.giftCount ? ` · 送过 ${item.giftCount}` : ''}</div>
+                    <div class="wh-foot">
+                        <span class="wh-price">${item.price ? `¥${escapeShopText(item.price)}` : ''}</span>
+                        <span class="wh-qty wh-qty-stock">${stock ? `仓库存 ${stock.qty}` : '已送完'}</span>
+                    </div>
+                </article>`;
+            }).join('')}</div>`;
+    }
+
+    container.innerHTML = `
+        <div class="shop-fav-page shop-wh-page">
+            <div class="fav-topbar">
+                <div>
+                    <h1 class="fav-title">仓库</h1>
+                </div>
+            </div>
+            <div class="wh-seg" role="tablist">
+                <button type="button" class="wh-seg-btn ${warehouseSubTab === 'stock' ? 'active' : ''}" data-wh-sub="stock">收藏</button>
+                <button type="button" class="wh-seg-btn ${warehouseSubTab === 'bought' ? 'active' : ''}" data-wh-sub="bought">全部订单</button>
+            </div>
+            <div class="wh-body">${bodyHtml}</div>
+        </div>
+    `;
+
+    container.querySelectorAll('[data-wh-sub]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            closeWarehouseDetail();
+            renderWarehousePage(btn.dataset.whSub);
+        });
+    });
+
+    container.querySelectorAll('[data-wh-open]').forEach((card) => {
+        card.addEventListener('click', () => {
+            const index = Number(card.dataset.whOpen);
+            const source = card.dataset.whSource;
+            const list = source === 'stock' ? shopState.inventory : shopState.bought;
+            openWarehouseDetail(list[index], source);
+        });
+    });
+
+    const activeList = warehouseSubTab === 'stock' ? shopState.inventory : shopState.bought;
+    container.querySelectorAll('[data-wh-html-index]').forEach((frame) => {
+        const item = activeList[Number(frame.dataset.whHtmlIndex)];
+        if (item && item.htmlCode) frame.srcdoc = item.htmlCode;
+    });
+    scaleFavoriteFrames(container);
+}
+
+// 仓库/全部订单 商品详情页
+let whDetailKey = '';
+let whDetailSource = 'stock';
+
+function wrapWhHtmlCode(code) {
+    return `<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;box-sizing:border-box}</style>${code || ''}`;
+}
+
+function openWarehouseDetail(item, source) {
+    if (!item) return;
+    closeWarehouseDetail();
+    const screen = document.getElementById('shop-screen');
+    if (!screen) return;
+    whDetailKey = item.key || item.name;
+    whDetailSource = source === 'bought' ? 'bought' : 'stock';
+
+    let mediaHtml = '';
+    if (item.htmlSrc) {
+        mediaHtml = `<iframe class="fav-detail-frame" src="${escapeShopText(bustHtmlSrc(item.htmlSrc))}" sandbox="allow-scripts allow-same-origin" scrolling="no"></iframe>`;
+    } else if (item.htmlCode) {
+        mediaHtml = `<iframe class="fav-detail-frame" data-wh-detail-html sandbox="allow-scripts" scrolling="no"></iframe>`;
+    } else if (item.image) {
+        mediaHtml = `<img class="fav-detail-img" src="${escapeShopText(item.image)}" alt="${escapeShopText(item.name)}">`;
+    } else {
+        mediaHtml = `<div class="fav-detail-media-empty wh-detail-icon">${ShopIcons[item.type] || SHOP_WAREHOUSE_ICON_FALLBACK}</div>`;
+    }
+
+    let stockText = '';
+    let countsText = '';
+    if (whDetailSource === 'stock') {
+        stockText = `库存 ×${item.qty}`;
+    } else {
+        const stock = shopState.inventory.find((x) => x.key === item.key);
+        stockText = stock ? `仓库存 ${stock.qty}` : '已送完';
+        countsText = `买过 ${item.boughtCount || 0} 次${item.giftCount ? ` · 送过 ${item.giftCount} 次` : ''}`;
+    }
+    const styleText = (item.style || '').trim();
+    const priceText = (item.price || '').trim();
+    const specs = normalizeWarehouseSpecs(item.specs);
+    const descText = String(item.desc || '').trim();
+    const specValues = new Set(specs.map((s) => s.value));
+    const showDesc = descText && !specValues.has(descText);
+
+    const overlay = document.createElement('div');
+    overlay.className = 'fav-detail wh-detail';
+    overlay.innerHTML = `
+        <div class="fav-detail-head">
+            <button class="fav-detail-back" id="wh-detail-back" aria-label="返回">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <button class="wh-detail-edit" id="wh-detail-edit" type="button" aria-label="编辑商品">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+            </button>
+        </div>
+        <div class="fav-detail-media">
+            <div class="fav-detail-frame-wrap">${mediaHtml}</div>
+        </div>
+        <div class="fav-detail-body">
+            <div class="wh-detail-title-row">
+                <h2 class="fav-detail-name">${escapeShopText(item.name || '未命名物品')}</h2>
+                <span class="wh-detail-stock">${stockText}</span>
+            </div>
+            ${(styleText || priceText) ? `
+            <div class="wh-detail-subrow">
+                <span class="wh-detail-sub">${escapeShopText(styleText)}</span>
+                ${priceText ? `<span class="wh-detail-price"><small>¥</small>${escapeShopText(priceText)}</span>` : ''}
+            </div>` : ''}
+            <div class="wh-detail-rule"></div>
+            ${showDesc ? `<p class="fav-detail-desc">${escapeShopText(descText)}</p>` : ''}
+            ${specs.length ? `
+            <div class="wh-detail-specs">
+                ${specs.map((s) => `<div class="wh-detail-spec"><span class="wh-spec-label">${escapeShopText(s.label)}</span><span class="wh-spec-value">${escapeShopText(s.value)}</span></div>`).join('')}
+            </div>` : ''}
+            ${countsText ? `<div class="wh-detail-counts">${countsText}</div>` : ''}
+        </div>
+    `;
+    screen.appendChild(overlay);
+
+    document.getElementById('wh-detail-back')?.addEventListener('click', closeWarehouseDetail);
+    document.getElementById('wh-detail-edit')?.addEventListener('click', () => openWarehouseEditModal(whDetailKey));
+    const htmlFrame = overlay.querySelector('[data-wh-detail-html]');
+    if (htmlFrame && item.htmlCode) htmlFrame.srcdoc = wrapWhHtmlCode(item.htmlCode);
+    fitFavoriteDetailFrame();
+}
+
+function closeWarehouseDetail() {
+    document.querySelector('.wh-detail')?.remove();
+    whDetailKey = '';
+    whDetailSource = 'stock';
+}
+
+// 商品信息编辑弹窗（图片/名称/价格/副标题/描述/规格）
+function openWarehouseEditModal(itemKey) {
+    const item = shopState.inventory.find((x) => x.key === itemKey) || shopState.bought.find((x) => x.key === itemKey);
+    if (!item) return;
+    const modal = document.getElementById('wh-edit-modal');
+    if (!modal) return;
+    const nameInput = document.getElementById('wh-edit-name');
+    const priceInput = document.getElementById('wh-edit-price');
+    const styleInput = document.getElementById('wh-edit-style');
+    const descInput = document.getElementById('wh-edit-desc');
+    const specsBox = document.getElementById('wh-edit-specs');
+    const oldKey = item.key || item.name;
+
+    nameInput.value = item.name || '';
+    priceInput.value = item.price || '';
+    styleInput.value = item.style || '';
+    descInput.value = item.desc || '';
+
+    // 商品图片：上传图片 / 输入 HTML·CSS 代码
+    const imageInput = document.getElementById('wh-edit-image-input');
+    const imagePreview = document.getElementById('wh-edit-image-preview');
+    const uploadHint = document.getElementById('wh-edit-upload-hint');
+    const codeInput = document.getElementById('wh-edit-code');
+    const paneImage = document.getElementById('wh-media-pane-image');
+    const paneCode = document.getElementById('wh-media-pane-code');
+    const mediaTabs = Array.from(modal.querySelectorAll('[data-wh-media-tab]'));
+    const initialCode = item.htmlCode || '';
+    let imageDraft = item.image || '';
+    let mediaDirty = '';
+    let mediaMode = initialCode ? 'code' : 'image';
+
+    codeInput.value = initialCode;
+    if (imageDraft) {
+        imagePreview.src = imageDraft;
+        imagePreview.hidden = false;
+        uploadHint.textContent = '点击更换图片';
+    } else {
+        imagePreview.removeAttribute('src');
+        imagePreview.hidden = true;
+        uploadHint.textContent = '点击上传图片';
+    }
+    if (imageInput) imageInput.value = '';
+
+    const setMediaTab = (mode) => {
+        mediaMode = mode;
+        mediaTabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.whMediaTab === mode));
+        if (paneImage) paneImage.hidden = mode !== 'image';
+        if (paneCode) paneCode.hidden = mode !== 'code';
+    };
+    mediaTabs.forEach((tab) => {
+        tab.onclick = () => setMediaTab(tab.dataset.whMediaTab);
+    });
+    setMediaTab(mediaMode);
+
+    if (imageInput) {
+        imageInput.onchange = () => {
+            const file = imageInput.files && imageInput.files[0];
+            if (!file) return;
+            readFavoriteImage(file).then((dataUrl) => {
+                imageDraft = dataUrl;
+                mediaDirty = 'image';
+                imagePreview.src = dataUrl;
+                imagePreview.hidden = false;
+                uploadHint.textContent = '点击更换图片';
+                setMediaTab('image');
+            }).catch(() => {
+                showToast('图片读取失败');
+            }).finally(() => { imageInput.value = ''; });
+        };
+    }
+    codeInput.oninput = () => {
+        const val = codeInput.value.trim();
+        if (val && val !== initialCode.trim()) mediaDirty = 'code';
+        else if (!val && mediaDirty === 'code') mediaDirty = '';
+    };
+
+    const renderSpecRow = (spec = { label: '', value: '' }) => {
+        const row = document.createElement('div');
+        row.className = 'wh-spec-edit-row';
+        row.innerHTML = `
+            <input type="text" class="wh-spec-edit-label" placeholder="项目，如 颜色" value="${escapeShopText(spec.label || '')}">
+            <input type="text" class="wh-spec-edit-value" placeholder="内容，如 金色" value="${escapeShopText(spec.value || '')}">
+            <button type="button" class="wh-spec-edit-del" aria-label="删除这一项">×</button>
+        `;
+        row.querySelector('.wh-spec-edit-del').addEventListener('click', () => row.remove());
+        return row;
+    };
+    specsBox.innerHTML = '';
+    const specs = normalizeWarehouseSpecs(item.specs);
+    if (specs.length) specs.forEach((s) => specsBox.appendChild(renderSpecRow(s)));
+    else specsBox.appendChild(renderSpecRow());
+
+    document.getElementById('wh-edit-add-spec').onclick = () => {
+        const row = renderSpecRow();
+        specsBox.appendChild(row);
+        row.querySelector('.wh-spec-edit-label').focus();
+    };
+    document.getElementById('wh-edit-close').onclick = () => modal.classList.remove('visible');
+    document.getElementById('wh-edit-cancel').onclick = () => modal.classList.remove('visible');
+    modal.onclick = (e) => { if (e.target === modal) modal.classList.remove('visible'); };
+    document.getElementById('wh-edit-save').onclick = () => {
+        const newName = nameInput.value.trim() || item.name;
+        const newSpecs = Array.from(specsBox.querySelectorAll('.wh-spec-edit-row')).map((row) => ({
+            label: row.querySelector('.wh-spec-edit-label').value.trim(),
+            value: row.querySelector('.wh-spec-edit-value').value.trim()
+        })).filter((s) => s.label && s.value);
+        const patch = {
+            name: newName,
+            key: newName,
+            price: priceInput.value.trim(),
+            style: styleInput.value.trim(),
+            desc: descInput.value.trim(),
+            specs: newSpecs,
+            specsAuto: false
+        };
+        if (mediaDirty === 'image' && imageDraft) {
+            patch.image = imageDraft;
+            patch.htmlCode = '';
+            patch.htmlSrc = '';
+        } else if (mediaDirty === 'code') {
+            const codeVal = codeInput.value.trim();
+            if (codeVal) {
+                patch.htmlCode = codeVal;
+                patch.image = '';
+                patch.htmlSrc = '';
+            }
+        }
+        saveWarehouseEdit(oldKey, patch);
+        modal.classList.remove('visible');
+        loadWarehouse();
+        const updated = shopState.inventory.find((x) => x.key === newName) || shopState.bought.find((x) => x.key === newName);
+        renderWarehousePage(warehouseSubTab);
+        if (updated) openWarehouseDetail(updated, whDetailSource || 'stock');
+    };
+    modal.classList.add('visible');
+    const editBody = modal.querySelector('.wh-edit-body');
+    if (editBody) editBody.scrollTop = 0;
+}
+
+function saveWarehouseEdit(oldKey, patch) {
+    const chat = getShopChat();
+    if (!chat) return;
+    const oldEntry = shopState.inventory.find((x) => x.key === oldKey) || shopState.bought.find((x) => x.key === oldKey);
+    const oldName = oldEntry ? oldEntry.name : oldKey;
+    const applyEntry = (x) => {
+        if (!x) return x;
+        const match = x.key === oldKey || x.name === oldKey || x.name === oldName;
+        if (!match) return x;
+        return Object.assign({}, x, patch, { key: patch.key || oldKey, name: patch.name || oldName });
+    };
+    const inv = (chat.shopInventory || []).map(applyEntry);
+    const bought = (chat.shopBought || []).map(applyEntry);
+    const favs = (chat.shopFavorites || []).map((x) => {
+        if (!x) return x;
+        const isDurex = isDefaultDurexItem(x) && (isDefaultDurexItem({ name: oldName, id: FAV_DEFAULT_HTML_ITEM.id }));
+        if (!(x.name === oldName || (isDurex && x.id === FAV_DEFAULT_HTML_ITEM.id))) return x;
+        return Object.assign({}, x, patch);
+    });
+    chat.shopInventory = inv;
+    chat.shopBought = bought;
+    chat.shopFavorites = favs;
+    dexieDB.characters.update(chat.id, { shopInventory: inv, shopBought: bought, shopFavorites: favs });
+}
+
+// 将仓库能力暴露给微信送礼弹窗
+window.ShopWarehouse = {
+    getInventory() {
+        loadWarehouse();
+        return shopState.inventory.map((item) => ({ ...item }));
+    },
+    getBought() {
+        loadWarehouse();
+        return shopState.bought.map((item) => ({ ...item }));
+    },
+    consume(name, qty) {
+        return consumeWarehouseItem(name, qty);
+    },
+    iconSvg(type) {
+        return ShopIcons[type] || SHOP_WAREHOUSE_ICON_FALLBACK;
+    },
+    syncFromOrders() {
+        if (Array.isArray(shopState.orders)) syncWarehouseFromOrders();
+    },
+    open() {
+        handleBottomTab('warehouse');
+    }
 };
 
 // 渲染收藏页面（液态玻璃风格，每行最多 3 个，只显示图片 + 名称）
@@ -2063,7 +2955,8 @@ function saveFavoriteItem() {
 
     saveFavorites();
     closeFavoriteAddModal();
-    renderFavoritePage();
+    if (shopState.bottomTab === 'warehouse') renderWarehousePage('favorites');
+    else renderFavoritePage();
     // 详情页开着时实时刷新内容（改名/改图后立即生效）
     if (favoriteDetailIndex >= 0 && shopState.favorites[favoriteDetailIndex]) {
         openFavoriteDetail(favoriteDetailIndex);
@@ -2081,7 +2974,8 @@ function deleteFavoriteItem(index) {
     else if (favoriteDetailIndex > index) favoriteDetailIndex -= 1;
     saveFavorites();
     closeFavoriteAddModal();
-    renderFavoritePage();
+    if (shopState.bottomTab === 'warehouse') renderWarehousePage('favorites');
+    else renderFavoritePage();
     if (favoriteDetailIndex >= 0 && shopState.favorites[favoriteDetailIndex]) {
         openFavoriteDetail(favoriteDetailIndex);
     }
@@ -2168,6 +3062,8 @@ function addOrder(orderData) {
         status: orderData.status || 'pending',
         kind: orderData.kind || 'mall',
         sourceMsgId: orderData.sourceMsgId || '',
+        itemsDetail: Array.isArray(orderData.itemsDetail) ? orderData.itemsDetail : [],
+        warehouseSynced: false,
         createdAt: orderData.createdAt || Date.now()
     };
     if (!Array.isArray(shopState.orders)) shopState.orders = [];
@@ -2336,6 +3232,7 @@ function confirmOrderDelivery(index) {
         }
     }
     saveOrders();
+    syncWarehouseFromOrders();
     renderDeliveryPage();
     showToast(isPickup ? '已确认提取' : '已确认送达');
 }

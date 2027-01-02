@@ -298,10 +298,22 @@ async function getAiReply(chatId, chatType, isBackground = false) {
     // 主动发消息后台唤醒），若距上一条消息已超过 30 分钟，先插入间隔显示条，
     // 并把间隔文本带回去给 system prompt 注入提示，让角色对这段时间做出反应。
     let triggerTimesenseGap = null;
+    let triggerTimesenseInfo = null;
     if (typeof maybeInsertTimesenseGap === 'function') {
-        try { triggerTimesenseGap = maybeInsertTimesenseGap(chat, chatId, chatType); }
-        catch (e) { console.warn('[TimeSense] 触发回复间隔条插入失败', e); }
+        try {
+            const _tsInfo = maybeInsertTimesenseGap(chat, chatId, chatType);
+            if (_tsInfo) {
+                if (typeof _tsInfo === 'string') {
+                    triggerTimesenseGap = _tsInfo;
+                    triggerTimesenseInfo = { gapText: _tsInfo, lastMsgRole: '' };
+                } else {
+                    triggerTimesenseInfo = _tsInfo;
+                    triggerTimesenseGap = _tsInfo.gapText || '';
+                }
+            }
+        } catch (e) { console.warn('[TimeSense] 触发回复间隔条插入失败', e); }
     }
+    const triggerStaleUserMsg = !!(triggerTimesenseGap && triggerTimesenseInfo && triggerTimesenseInfo.lastMsgRole === 'user');
 
     if (!isBackground) {
         const sendSound = (chat.charSoundEnabled && chat.charSendSound) ? chat.charSendSound : db.globalSendSound;
@@ -654,7 +666,16 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             const nowDateObj = new Date();
             const nowTimeStr = `${pad(nowDateObj.getMonth() + 1)}-${pad(nowDateObj.getDate())} ${pad(nowDateObj.getHours())}:${pad(nowDateObj.getMinutes())}`;
             const who = (chatType === 'private') ? '对方' : '大家';
-            systemPrompt += `\n\n[system: 当前真实时间是 ${nowTimeStr}。注意：距离上一条消息已经过去 ${triggerTimesenseGap}，这段时间${who}一直没有说话——现在是你主动来找${(chatType === 'private') ? 'TA' : '大家'}聊天。这段时间${who}没回消息的原因你并不知道，不要替${who}编造，也不要把之前提到的活动说成持续了这么久。请根据你的人设自然处理这段间隔：如果之前的话题还没聊完，可以按你的性格追问或调侃${who}为什么这么久没回；如果话题已经自然结束，就正常开启你现在想聊的话题。不要生硬地复述时间，也不要跳出人设。]`;
+            let staleHint = '';
+            if (triggerStaleUserMsg) {
+                const _lm = Number(triggerTimesenseInfo && triggerTimesenseInfo.lastMsgTime) || 0;
+                const _ld = _lm ? new Date(_lm) : null;
+                const lastTimeStr = _ld
+                    ? `${pad(_ld.getMonth() + 1)}-${pad(_ld.getDate())} ${pad(_ld.getHours())}:${pad(_ld.getMinutes())}`
+                    : '';
+                staleHint = `注意：${who}最后一条消息${lastTimeStr ? `（${lastTimeStr}）` : ''}是 ${triggerTimesenseGap} 前发的旧消息，不是刚刚发的；那条旧消息里如果提到“今天/现在/刚才”，指的是 ${triggerTimesenseGap} 前的那个时间，不是现在。千万不要把旧消息当成${who}刚刚告诉你的事来回应当前状态（例如不要回“今天怎么这么困/怎么没睡觉”）。`;
+            }
+            systemPrompt += `\n\n[system: 当前真实时间是 ${nowTimeStr}。距离上一条消息已经过去 ${triggerTimesenseGap}。${staleHint}现在没有新消息，是你触发回复、主动来找${who}：请根据你的人设自然处理这段间隔。如果${triggerStaleUserMsg ? '要回应那条旧消息，要明确它是之前说的，用“那天/之前你说…”这类带时间感的说法，而不是把它当成刚刚发生；也可以' : '之前的话题还没聊完，可以按你的性格追问或调侃；也可以'}关心${who}现在怎么样、轻轻问一句之前在忙什么，或开启你现在想聊的新话题。${who}这段时间没回消息的原因你并不知道，不要替${who}编造，也不要把之前提到的活动说成持续了这么久。不要生硬地复述时间，也不要跳出人设。]`;
         }
 
         // 系统提示词中是否包含聊天记录占位符（红包待领取提示需要在最终请求前注入，见下）
@@ -777,10 +798,52 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             if (cotInstruction) _cotRequestOn = true;
         }
 
+        /* 触发回复且最后一条真实消息是对方很久前发的旧消息：
+           把旧消息明确标成「旧消息」，并在请求末尾追加一条当前时刻的系统通知，
+           避免旧消息继续被 <user_input> 包成“刚刚发来的用户输入”，让模型误以为那是今天刚说的。 */
+        const _staleTriggerFrame = !!(triggerStaleUserMsg && !isBackground);
+        let historyForRequest = historySlice;
+        if (_staleTriggerFrame) {
+            historyForRequest = historySlice.slice();
+            const _staleTs = Number(triggerTimesenseInfo && triggerTimesenseInfo.lastMsgTime) || 0;
+            let _staleIdx = -1;
+            for (let i = historyForRequest.length - 1; i >= 0; i--) {
+                const m = historyForRequest[i];
+                if (m && m.role === 'user' && !m._presetDepthInject && (!_staleTs || Number(m.timestamp) === _staleTs)) {
+                    m._staleGapNote = triggerTimesenseGap;
+                    _staleIdx = i;
+                    break;
+                }
+            }
+            const _now = new Date();
+            const _nowStr = `${pad(_now.getMonth() + 1)}-${pad(_now.getDate())} ${pad(_now.getHours())}:${pad(_now.getMinutes())}`;
+            const _ld = _staleTs ? new Date(_staleTs) : null;
+            const _lastStr = _ld
+                ? `${pad(_ld.getMonth() + 1)}-${pad(_ld.getDate())} ${pad(_ld.getHours())}:${pad(_ld.getMinutes())}`
+                : '';
+            const _who = (chatType === 'private') ? '对方' : '大家';
+            const _lastRawText = String((triggerTimesenseInfo && triggerTimesenseInfo.lastMsgText) || '').trim();
+            const _quotePart = _lastRawText ? `旧消息原话是：「${_lastRawText}」。` : '';
+            // 没走【动态插入: 聊天记录】占位符的模板：历史直接按消息数组发。把这条旧 user 消息从末尾挪进系统通知里引用，
+            // 避免它继续作为最后一条 user 消息被模型当成“刚刚说的话”；旧消息内容仍通过通知完整带给模型。
+            if (!hasHistoryPlaceholder && _staleIdx >= 0) {
+                const _sm = historyForRequest[_staleIdx];
+                const _hasImg = _sm && Array.isArray(_sm.parts) && _sm.parts.some(p => p && p.type === 'image');
+                if (!_hasImg) historyForRequest.splice(_staleIdx, 1);
+            }
+            historyForRequest.push({
+                id: `sys_stale_trigger_${Date.now()}`,
+                role: 'user',
+                timestamp: _now.getTime(),
+                _isSystemTrigger: true,
+                content: `[系统通知：现在是 ${_nowStr}。距离${_who}上一条消息已经过去 ${triggerTimesenseGap}。${_who}上一条消息${_lastStr ? `（${_lastStr}）` : ''}是 ${triggerTimesenseGap} 前发的旧消息，不是刚刚发的；${_quotePart}旧消息里如果提到“今天/现在/刚才”，指的是 ${_lastStr || '那时候'}，不是现在。现在没有新消息，是你在触发回复、主动找${_who}。请按你的人设自然处理这 ${triggerTimesenseGap} 的间隔：可以关心${_who}现在怎么样、问一句之前在忙什么，或开启你现在想聊的新话题；如果要回应那条旧消息，要用“之前/那天你说…”这类带时间感的说法，不要把旧消息当成${_who}刚刚告诉你的事，不要直接说“今天怎么…”。]`
+            });
+        }
+
         if (provider === 'gemini') {
             let lastMsgTimeForAI = 0;
             let lastTimeMarkerForAI = 0;
-            const contents = historySlice.map(msg => {
+            const contents = historyForRequest.map(msg => {
                 const role = msg.role === 'assistant' ? 'model' : 'user';
                 
                 let prefix = '';
@@ -801,13 +864,16 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                    prefix += '\n';
                    lastTimeMarkerForAI = currentMsgTime;
                }
+               if (msg._staleGapNote) {
+                   prefix = `[system: 注意：这条是对方在 ${msg._staleGapNote} 前发的旧消息，不是刚刚/今天发的；不要把它当成当前刚发生的事来回应。]\n` + prefix;
+               }
                 lastMsgTimeForAI = currentMsgTime;
 
                 let parts;
                 const applyUserRegex = (text) => {
                     let t = text;
-                    if (msg.role === 'user' && typeof applyChatPresetRegex === 'function') t = applyChatPresetRegex(t, chat, 'user');
-                    if (window.Alchemy && typeof window.Alchemy.applyText === 'function') {
+                    if (msg.role === 'user' && !msg._isSystemTrigger && typeof applyChatPresetRegex === 'function') t = applyChatPresetRegex(t, chat, 'user');
+                    if (!msg._isSystemTrigger && window.Alchemy && typeof window.Alchemy.applyText === 'function') {
                         try { t = window.Alchemy.applyText(t, 'prompt', 'user', chat); } catch (e) { /* 忽略 */ }
                     }
                     return t;
@@ -865,7 +931,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                     break;
                 }
             }
-            if (lastUserEndIndex !== -1) {
+            if (lastUserEndIndex !== -1 && !_staleTriggerFrame) {
                 let firstUserStartIndex = lastUserEndIndex;
                 while (firstUserStartIndex > 0 && contents[firstUserStartIndex - 1].role === 'user') {
                     firstUserStartIndex--;
@@ -1002,7 +1068,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             let lastTimeMarkerForAI = 0;
             let lastMsgTimeForAI = 0;
 
-            historySlice.forEach(msg => {
+            historyForRequest.forEach(msg => {
                let content;
                let prefix = '';
 
@@ -1018,6 +1084,9 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                    }
                    prefix += '\n';
                    lastTimeMarkerForAI = currentMsgTime;
+               }
+               if (msg._staleGapNote) {
+                   prefix = `[system: 注意：这条是对方在 ${msg._staleGapNote} 前发的旧消息，不是刚刚/今天发的；不要把它当成当前刚发生的事来回应。]\n` + prefix;
                }
                lastMsgTimeForAI = currentMsgTime;
 
@@ -1050,8 +1119,8 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                if (!handledQuote) {
                    const applyUserRegex = (text) => {
                     let t = text;
-                    if (msg.role === 'user' && typeof applyChatPresetRegex === 'function') t = applyChatPresetRegex(t, chat, 'user');
-                    if (window.Alchemy && typeof window.Alchemy.applyText === 'function') {
+                    if (msg.role === 'user' && !msg._isSystemTrigger && typeof applyChatPresetRegex === 'function') t = applyChatPresetRegex(t, chat, 'user');
+                    if (!msg._isSystemTrigger && window.Alchemy && typeof window.Alchemy.applyText === 'function') {
                         try { t = window.Alchemy.applyText(t, 'prompt', 'user', chat); } catch (e) { /* 忽略 */ }
                     }
                     return t;
@@ -1075,7 +1144,12 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                        content = prefix + applyUserRegex(msg.content);
                    }
                    
-                   pushOrMergeMessage(msg.role, content);
+                   if (msg._isSystemTrigger && hasHistoryPlaceholder) {
+                       // 占位符模式会把最后一条 user 单独留下；这里保持新旧两条 user 分开，旧消息才能被收进 <chat_history>
+                       messages.push({ role: msg.role, content });
+                   } else {
+                       pushOrMergeMessage(msg.role, content);
+                   }
                }
             });
 
@@ -1087,7 +1161,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                     break;
                 }
             }
-            if (lastUserIndex !== -1) {
+            if (lastUserIndex !== -1 && !_staleTriggerFrame) {
                 let msg = messages[lastUserIndex];
                 if (typeof msg.content === 'string') {
                     msg.content = "<user_input>\n" + msg.content + "\n</user_input>";
@@ -3090,7 +3164,15 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
 
             // 如果是后台模式，跳过延迟，直接处理
             if (!isBackground) {
-                const delay = firstMessageProcessed ? (900 + Math.random() * 1300) : (400 + Math.random() * 400);
+                let delay;
+                if (targetChatType === 'group') {
+                    /* 330 群聊节奏：每次生成的一轮群消息按顺序逐条显示，每条之间随机停 1~2.8 秒，模拟成员们陆续发出 */
+                    delay = 1000 + Math.random() * 1800;
+                } else if (!firstMessageProcessed) {
+                    delay = 400 + Math.random() * 400;
+                } else {
+                    delay = 900 + Math.random() * 1300;
+                }
                 await new Promise(resolve => setTimeout(resolve, delay));
                 
                 // 如果开启了多条消息提示音，且不是第一条消息（第一条已由系统默认逻辑播放），则播放提示音

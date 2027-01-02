@@ -5721,16 +5721,67 @@ body.a-mode #chat-settings-screen .b-only-item { display: none !important; }
 #sound-settings-modal .ss-mini-danger { color: #d0342c; border-color: rgba(208, 52, 44, .25); }
 #sound-settings-modal .ss-save-btn { width: 100%; justify-content: center; }
 
-/* ===== 角色设置风格 → 聊天背景折叠 ===== */
-/* 「聊天背景 / 背景模糊度」收在#chat-bg-fold里，默认收起；点「角色设置风格」整行展开 */
-#setting-char-ui-style-item { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-#setting-char-ui-style-item .kkt-arrow { transition: transform .2s ease; }
-#setting-char-ui-style-item.is-open .kkt-arrow { transform: rotate(90deg); }
-#setting-char-ui-style-item.fold-closed { border-bottom-color: transparent !important; }
-#setting-char-ui-style-item.is-disabled { cursor: default; }
-#setting-char-ui-style-item.is-disabled .kkt-arrow { visibility: hidden; }
-/* 折叠区最后一行不是卡片末尾，保留分隔线 */
+/* ===== 聊天背景常驻显示 ===== */
+/* 「聊天背景」直接显示在「角色设置风格」下面，不再折叠；玻璃质感仅液态玻璃风格时出现 */
+#setting-char-ui-style-item { -webkit-tap-highlight-color: transparent; }
+/* 聊天背景区域最后一行不是卡片末尾，保留分隔线 */
 #chat-bg-fold .kkt-item:last-child { border-bottom: 1px solid #f0f0f0; }
+/* 聊天背景行：整行点按换图，右侧只显示缩略图和恢复默认小叉 */
+#setting-chat-bg-item {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    cursor: pointer;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cs-bg-control { gap: 8px; }
+.cs-bg-thumb {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid #ececec;
+    background-color: #f5f5f5;
+    background-size: cover;
+    background-position: center;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #c2c2c2;
+    flex-shrink: 0;
+}
+.cs-bg-thumb.has-bg .cs-bg-placeholder { display: none; }
+.cs-bg-reset {
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #333;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.cs-bg-reset::before {
+    content: '';
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, .16);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .14);
+    box-sizing: border-box;
+}
+.cs-bg-reset svg { position: relative; z-index: 1; display: block; }
+.cs-bg-reset:active::before { background: #f0f0f0; }
 
 /* 显示时间戳 → 时间戳位置：折叠箭头 */
 #setting-show-timestamp-item .kkt-arrow { transition: transform .2s ease; }

@@ -23,10 +23,10 @@
     };
     var STAGE_ACTIONS = [
         ['feed', 'soothe', 'diaper', 'burp', 'touch', 'hold'],
-        ['soothe', 'play', 'teach', 'discipline', 'touch'],
-        ['soothe', 'play', 'teach', 'talk', 'discipline', 'touch'],
-        ['soothe', 'play', 'talk', 'discipline', 'touch'],
-        ['soothe', 'talk', 'touch']
+        ['feed', 'soothe', 'play', 'teach', 'discipline', 'touch'],
+        ['feed', 'soothe', 'play', 'teach', 'talk', 'discipline', 'touch'],
+        ['feed', 'soothe', 'play', 'talk', 'discipline', 'touch'],
+        ['feed', 'soothe', 'talk', 'touch']
     ];
     var ACTION_META = {
         feed: { label: '喂奶', icon: '🍼' },
@@ -40,6 +40,30 @@
         talk: { label: '聊聊天', icon: '…' },
         discipline: { label: '管教', icon: '!' }
     };
+    // 每个成长阶段都有喂食动作，名称、台词按阶段来
+    var FEED_META = {
+        0: { label: '喂奶', line: '你把它抱起来，慢慢喂了一小瓶奶。', cry: '饿醒了，哭声一阵一阵的，是要喝奶的那种哭法。' },
+        1: { label: '喂饭', line: '你盛了一小碗软饭，一口一口喂它吃完了。', cry: '饿醒了，哭声一阵一阵的，小肚子空空的，得赶紧喂点吃的。' },
+        2: { label: '喂饭', line: '你端来一碗热饭，它自己拿着勺子吃得干干净净。', cry: '饿醒了，肚子咕咕叫，得赶紧喂点吃的。' },
+        3: { label: '投喂', line: '你给它带了份热乎的吃食，它嘴上不说，吃得挺快。', cry: '饿醒了，肚子咕咕叫，得赶紧找点吃的。' },
+        4: { label: '做饭', line: '你下了碗面端过去，它放下手里的事，安安静静吃完了。', cry: '饿醒了，肚子咕咕叫，得赶紧做点吃的。' }
+    };
+    function feedMetaFor(stage) {
+        return FEED_META[stage] || FEED_META[0];
+    }
+    function actionMeta(kind, stage) {
+        var base = ACTION_META[kind];
+        if (!base) return null;
+        if (kind === 'feed') {
+            var fm = feedMetaFor(stage);
+            return { label: fm.label, icon: base.icon };
+        }
+        return { label: base.label, icon: base.icon };
+    }
+    function actionLabel(kind, stage) {
+        var m = actionMeta(kind, stage);
+        return m ? m.label : '';
+    }
     var LOCKED_HINTS = {
         diaper: '它早就不用尿布了。',
         burp: '它早过了要拍嗝的年纪了。',
@@ -651,8 +675,8 @@
         var i = stageIdx(pet, now || nowMs());
         return { idx: i, stage: STAGES[i], days: d, ageDays: d };
     }
-    function availableActions(pet) {
-        return STAGE_ACTIONS[stageIdx(pet)].slice();
+    function availableActions(pet, now) {
+        return STAGE_ACTIONS[stageIdx(pet, now)].slice();
     }
 
     // ---------- settle / time ----------
@@ -905,8 +929,9 @@
             delta.mood = 2 * mult;
             delta.intimacy = 2 * mult;
             bond = { close: 1, secure: 2, steady: 1 };
-            line = '你把它抱起来，慢慢喂了一小瓶奶。';
-            pet.pending.burp = { at: now, expiresAt: now + BURP_WINDOW };
+            line = feedMetaFor(stage).line;
+            if (stage === 0) pet.pending.burp = { at: now, expiresAt: now + BURP_WINDOW };
+            else pet.pending.burp = null;
         } else if (kind === 'soothe') {
             var calm = pet.state.mood < 45 || pet.pending && pet.pending.cry;
             delta.mood = (calm ? 7 : 3.5) * mult;
@@ -1327,7 +1352,7 @@
             return;
         }
         var texts = {
-            hungry: '饿醒了，哭声一阵一阵的，是要喝奶的那种哭法。',
+            hungry: feedMetaFor(stage).cry,
             diaper: '哭得很委屈——一查，拉了。得起来收拾。',
             hold: '不饿也没拉，就是醒了要人抱。不抱会越哭越凶。',
             sick: '它病着，半夜难受醒了，哼哼唧唧地要人。'
@@ -1871,7 +1896,7 @@
     }
 
     window.CrabNurseryCore = {
-        DAY: DAY, STAGES: STAGES, STAGE_KEYS: STAGE_KEYS, ACTION_META: ACTION_META, ENDING_CN: ENDING_CN, CHOICE_OPTIONS: CHOICE_OPTIONS,
+        DAY: DAY, STAGES: STAGES, STAGE_KEYS: STAGE_KEYS, ACTION_META: ACTION_META, FEED_META: FEED_META, actionMeta: actionMeta, actionLabel: actionLabel, ENDING_CN: ENDING_CN, CHOICE_OPTIONS: CHOICE_OPTIONS,
         getPet: getPet, allPets: allPets, createPet: createPet, ensureShape: ensureShape,
         ageDays: ageDays, stageIdx: stageIdx, stageInfo: stageInfo, availableActions: availableActions,
         tick: tick, feed: feed, act: act, speak: speak, learnOverheard: learnOverheard,
